@@ -1,101 +1,237 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.about
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.PackageInfoCompat
 import com.lumierexx.myoon.R
-import com.lumierexx.myoon.ui.components.MyoonIconButton
-import com.lumierexx.myoon.ui.components.MyoonIcons
+import com.lumierexx.myoon.ui.components.BackgroundWaves
+import com.lumierexx.myoon.ui.components.IconButton48
+import com.lumierexx.myoon.ui.components.RowDivider
+import com.lumierexx.myoon.ui.components.Symbols
+import com.lumierexx.myoon.ui.components.WaveSets
+import com.lumierexx.myoon.ui.components.androidxHeading
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Radius
+import com.lumierexx.myoon.ui.theme.Space
 
-/** Tentang: opened from the account button; holds the unofficial-app disclaimer. */
+/** Components Myōon ships, with their licences (full texts in NOTICE and the source). */
+private val Credits = listOf(
+    "Myōon" to "GPL-3.0-or-later",
+    "Jetpack Compose & Material 3" to "Apache 2.0",
+    "AndroidX Media3" to "Apache 2.0",
+    "NewPipe Extractor" to "GPL-3.0-or-later",
+    "Mozilla Rhino" to "MPL 2.0",
+    "jsoup" to "MIT",
+    "OkHttp & Okio" to "Apache 2.0",
+    "Coil" to "Apache 2.0",
+    "Haze" to "Apache 2.0",
+    "Material Symbols" to "Apache 2.0",
+    "Figtree Typeface" to "SIL OFL 1.1",
+)
+
+/** Tentang Myōon: identity, app info, "Mode ringan", licences and the unofficial-app disclaimer. */
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(lightMode: Boolean, onLightModeChange: (Boolean) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val version = remember(context) {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    val (versionName, versionCode) = remember {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        info.versionName.orEmpty() to PackageInfoCompat.getLongVersionCode(info).toInt()
     }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MyoonColors.Background)
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp),
+    Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
+        BackgroundWaves(WaveSets.Two220, areaHeight = 320.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = Space.page, vertical = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.xl),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                IconButton48(Symbols.ArrowBack, stringResource(R.string.action_back), onBack, iconSize = 24.dp)
+                Text(
+                    stringResource(R.string.about_title),
+                    style = MyoonType.SectionHeading,
+                    color = MyoonColors.TextPrimary,
+                    modifier = Modifier.androidxHeading(),
+                )
+            }
+
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = Space.lg),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                Box(
+                    Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(Radius.xl))
+                        .background(MyoonColors.SurfaceSecondary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // The silver launcher icon itself (adaptive background + foreground), outline on top.
+                    Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.matchParentSize().border(1.dp, MyoonColors.Outline, RoundedCornerShape(Radius.xl)))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(stringResource(R.string.app_name), style = MyoonType.PageHeading, color = MyoonColors.TextPrimary)
+                    Text(
+                        stringResource(R.string.about_version, versionName, versionCode),
+                        style = MyoonType.ArtistName.copy(fontFeatureSettings = "tnum"),
+                        color = MyoonColors.TextSecondary,
+                    )
+                }
+                Text(
+                    stringResource(R.string.about_tagline),
+                    style = MyoonType.BodyMd,
+                    color = MyoonColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 300.dp),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                SectionLabel(stringResource(R.string.about_info), Modifier.padding(bottom = Space.xs))
+                Bordered {
+                    InfoRow(stringResource(R.string.about_architecture), stringResource(R.string.about_architecture_value))
+                    RowDivider()
+                    InfoRow(stringResource(R.string.about_audio_engine), stringResource(R.string.about_audio_engine_value))
+                    RowDivider()
+                    InfoRow(stringResource(R.string.about_typography), "Figtree")
+                    RowDivider()
+                    InfoRow(stringResource(R.string.about_catalog), stringResource(R.string.about_catalog_value))
+                    RowDivider()
+                    LightModeRow(lightMode, onLightModeChange)
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                SectionLabel(stringResource(R.string.about_licenses))
+                Bordered {
+                    Credits.forEachIndexed { i, (name, license) ->
+                        if (i > 0) RowDivider()
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = Space.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.md),
+                        ) {
+                            Text(name, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary, modifier = Modifier.weight(1f))
+                            Text(license, style = MyoonType.MetaSm, color = MyoonColors.TextSecondary)
+                        }
+                    }
+                }
+            }
+
+            Text(
+                stringResource(R.string.about_disclaimer),
+                style = MyoonType.ArtistName,
+                color = MyoonColors.TextSecondary,
+                modifier = Modifier.padding(top = Space.sm, bottom = Space.xl),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) =
+    Text(text, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary, modifier = modifier.androidxHeading())
+
+/** `divide-y border-y border-outline` list. */
+@Composable
+private fun Bordered(content: @Composable () -> Unit) {
+    Column {
+        RowDivider()
+        content()
+        RowDivider()
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        MyoonIconButton(
-            icon = MyoonIcons.ChevronLeft,
-            contentDescription = stringResource(R.string.action_back),
-            onClick = onBack,
-            visualSize = 44.dp,
-            background = MyoonColors.SurfaceHighest,
-            modifier = Modifier.padding(top = 16.dp),
-        )
-        Text(
-            stringResource(R.string.about_title),
-            style = MyoonType.ScreenTitle,
-            color = MyoonColors.OnBackground,
-            modifier = Modifier
-                .padding(top = 20.dp)
-                .semantics { heading() },
-        )
-        Image(
-            painterResource(R.drawable.myoon_logo),
-            contentDescription = stringResource(R.string.app_name),
-            modifier = Modifier
-                .padding(top = 24.dp)
-                .width(160.dp),
-        )
-        Text(
-            stringResource(R.string.about_version, version),
-            style = MyoonType.ListArtist,
-            color = MyoonColors.OnBackgroundMuted,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Heading(stringResource(R.string.about_disclaimer_title))
-        Paragraph(stringResource(R.string.about_disclaimer))
-        Paragraph(stringResource(R.string.about_trademark))
-        Heading(stringResource(R.string.about_license_title))
-        Paragraph(stringResource(R.string.about_license))
-        Spacer(Modifier.height(32.dp))
+        Text(label, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary, modifier = Modifier.weight(1f))
+        Text(value, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary, textAlign = TextAlign.End)
     }
 }
 
+/** "Mode Ringan": solid surfaces instead of blurred glass. 48 × 28 switch. */
 @Composable
-private fun Heading(text: String) {
-    Text(
-        text,
-        style = MyoonType.SectionTitle,
-        color = MyoonColors.OnBackground,
-        modifier = Modifier
-            .padding(top = 28.dp, bottom = 8.dp)
-            .semantics { heading() },
-    )
-}
-
-@Composable
-private fun Paragraph(text: String) {
-    Text(text, style = MyoonType.Body, color = MyoonColors.OnBackgroundMuted, modifier = Modifier.padding(bottom = 12.dp))
+private fun LightModeRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val a11y = stringResource(R.string.about_light_mode_a11y)
+    val track by animateColorAsState(if (on) MyoonColors.Primary else MyoonColors.SurfaceElevated, label = "track")
+    val knob by animateColorAsState(if (on) MyoonColors.OnPrimary else MyoonColors.Primary, label = "knob")
+    val shift by animateDpAsState(if (on) 20.dp else 0.dp, label = "shift")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = a11y }
+            .padding(vertical = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.about_light_mode), style = MyoonType.BodyMd, color = MyoonColors.TextPrimary)
+            Text(
+                stringResource(if (on) R.string.about_light_mode_on else R.string.about_light_mode_off),
+                style = MyoonType.ArtistName,
+                color = MyoonColors.TextSecondary,
+            )
+        }
+        Box(
+            Modifier
+                .size(48.dp, 28.dp)
+                .background(track, CircleShape)
+                .border(1.dp, MyoonColors.Outline, CircleShape)
+                .padding(Space.xs),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.offset(x = shift).size(20.dp).background(knob, CircleShape))
+        }
+    }
 }

@@ -3,6 +3,7 @@ package com.lumierexx.myoon.ui.player
 
 import android.app.Application
 import android.content.ComponentName
+import android.os.Bundle
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,14 +12,13 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.playback.PlaybackService
-import com.lumierexx.myoon.playback.TrackUnavailableException
+import com.lumierexx.myoon.playback.SessionContract
+import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
 import com.lumierexx.myoon.playback.toMediaItem
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +28,30 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-data class QueueEntry(val mediaId: String, val title: String, val artist: String)
+data class QueueEntry(
+    val mediaId: String,
+    val title: String,
+    val artist: String,
+    val album: String? = null,
+    val artworkUrl: String? = null,
+    /** Public link for "Bagikan"; null for tracks without one (debug test tones). */
+    val shareUrl: String? = null,
+) {
+    /** "Artist · Album" as under the Pemutar title. */
+    val subtitle: String get() = listOfNotNull(artist.takeIf { it.isNotBlank() }, album?.takeIf { it.isNotBlank() }).joinToString(" · ")
+}
+
+/** Why the current track stopped, as far as Myōon can tell. */
+data class PlaybackFailure(val reason: Reason)
+
+sealed interface SleepTimerOption {
+    data class Minutes(val minutes: Int) : SleepTimerOption
+    data object EndOfTrack : SleepTimerOption
+    data object Off : SleepTimerOption
+}
+
+/** Active sleep timer; [endsAtElapsed] is SystemClock.elapsedRealtime() for minute timers. */
+data class SleepTimer(val option: SleepTimerOption, val endsAtElapsed: Long? = null)
 
 data class PlayerUiState(
     val connected: Boolean = false,
@@ -41,38 +64,34 @@ data class PlayerUiState(
     @param:Player.RepeatMode val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
-    val error: String? = null,
-    val searchQuery: String = "",
-    val searchResults: List<Track> = emptyList(),
+    val failure: PlaybackFailure? = null,
+    val sleepTimer: SleepTimer? = null,
 ) {
     val current: QueueEntry? get() = queue.getOrNull(currentIndex)
     val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }
 
-/** "1.28" style (minutes.seconds), as in the design. */
-fun formatTime(ms: Long): String {
-    val total = (ms / 1000).coerceAtLeast(0)
-    return "%d.%02d".format(total / 60, total % 60)
-}
-
 @UnstableApi
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val catalog = app.appGraph.catalog
-    private val _state = MutableStateFlow(PlayerUiState(library = app.appGraph.testAudio.tracks))
+    private val _state = MutableStateFlow(PlayerUiState(library = app.appGraph.testAudio?.tracks.orEmpty()))
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
     private val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
-    private val controllerFuture = MediaController.Builder(app, token).buildAsync()
+    private val controllerFuture = MediaController.Builder(app, token)
+        .setListener(
+            object : MediaController.Listener {
+                override fun onExtrasChanged(controller: MediaController, extras: Bundle) = sync(controller)
+            },
+        )
+        .buildAsync()
     private var controller: MediaController? = null
-    private var searchJob: Job? = null
+
+    /** Error the user closed; hidden until a different error happens. */
+    private var dismissedError: PlaybackException? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = sync(player)
-
-        override fun onPlayerError(error: PlaybackException) {
-            _state.update { it.copy(error = describe(error)) }
-        }
     }
 
     init {
@@ -100,6 +119,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun enqueue(track: Track) = withController { c ->
         c.addMediaItem(track.toMediaItem())
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+    }
+
+    /** Inserts [track] right after the current one. */
+    fun playNext(track: Track) = withController { c ->
+        val at = if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1
+        c.addMediaItem(at, track.toMediaItem())
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
     }
 
@@ -141,29 +167,26 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeQueueItem(index: Int) = withController { it.removeMediaItem(index) }
 
+    fun setSleepTimer(option: SleepTimerOption) = withController { c ->
+        val args = Bundle()
+        when (option) {
+            is SleepTimerOption.Minutes -> args.putInt(SessionContract.ARG_MINUTES, option.minutes)
+            SleepTimerOption.EndOfTrack -> args.putBoolean(SessionContract.ARG_END_OF_TRACK, true)
+            SleepTimerOption.Off -> Unit
+        }
+        c.sendCustomCommand(SessionContract.SLEEP_TIMER, args)
+    }
+
     /** "Coba lagi" after an error: prepare the same item again and play. */
     fun retry() = withController { c ->
-        _state.update { it.copy(error = null) }
+        dismissedError = null
         c.prepare()
         c.play()
     }
 
-    fun dismissError() = _state.update { it.copy(error = null) }
-
-    /** Results while typing, debounced 300 ms (DESIGN.md). */
-    fun onSearchQueryChange(query: String) {
-        _state.update { it.copy(searchQuery = query) }
-        searchJob?.cancel()
-        if (query.isBlank()) {
-            _state.update { it.copy(searchResults = emptyList()) }
-            return
-        }
-        searchJob = viewModelScope.launch {
-            delay(300)
-            // Error states come with the full Search screen; never crash on a failed search.
-            val results = runCatching { catalog.search(query.trim()) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else emptyList() }
-            _state.update { it.copy(searchResults = results) }
-        }
+    fun dismissError() {
+        dismissedError = controller?.playerError
+        _state.update { it.copy(failure = null) }
     }
 
     /**
@@ -182,12 +205,18 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private fun sync(p: Player) {
         val queue = List(p.mediaItemCount) { i ->
             val item = p.getMediaItemAt(i)
+            val meta = item.mediaMetadata
             QueueEntry(
                 mediaId = item.mediaId,
-                title = item.mediaMetadata.title?.toString() ?: item.mediaId,
-                artist = item.mediaMetadata.artist?.toString().orEmpty(),
+                title = meta.title?.toString() ?: item.mediaId,
+                artist = meta.artist?.toString().orEmpty(),
+                album = meta.albumTitle?.toString(),
+                artworkUrl = meta.artworkUri?.toString(),
+                shareUrl = shareUrl(item.mediaId),
             )
         }
+        val extras = (p as? MediaController)?.sessionExtras ?: Bundle.EMPTY
+        val error = p.playerError?.takeUnless { it === dismissedError }
         _state.update {
             it.copy(
                 queue = queue,
@@ -198,38 +227,43 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 repeatMode = p.repeatMode,
                 positionMs = p.currentPosition,
                 durationMs = p.duration.coerceAtLeast(0),
-                error = p.playerError?.let(::describe) ?: it.error,
+                failure = error?.let { e -> PlaybackFailure(reasonOf(e, extras)) },
+                sleepTimer = sleepTimerOf(extras),
             )
         }
     }
 
-    private fun describe(error: PlaybackException): String {
-        val ctx = getApplication<Application>()
-        var cause: Throwable? = error
-        while (cause != null) {
-            if (cause is TrackUnavailableException) {
-                return ctx.getString(
-                    when (cause.resolveError.reason) {
-                        Reason.LOGIN_REQUIRED -> R.string.error_login_required
-                        Reason.BOT_CHECK -> R.string.error_bot_check
-                        Reason.NOT_FOUND -> R.string.error_not_found
-                        Reason.UNAVAILABLE -> R.string.error_unavailable
-                        Reason.NETWORK -> R.string.error_network
-                        Reason.UNKNOWN -> R.string.error_generic
-                    },
-                )
-            }
-            cause = cause.cause
-        }
-        return ctx.getString(R.string.error_playback)
-    }
-
-    override fun onCleared() {
-        controller?.removeListener(listener)
-        MediaController.releaseFuture(controllerFuture)
-    }
-
     private companion object {
         const val TAG = "MyoonPlayback"
+
+        /** The provider's reason (from the service) or, failing that, the player's error code. */
+        fun reasonOf(error: PlaybackException, extras: Bundle): Reason {
+            extras.getString(SessionContract.EXTRA_ERROR_REASON)
+                ?.let { name -> Reason.entries.firstOrNull { it.name == name } }
+                ?.let { return it }
+            return when (error.errorCode) {
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                PlaybackException.ERROR_CODE_TIMEOUT,
+                -> Reason.NETWORK
+                PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+                PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+                -> Reason.UNAVAILABLE
+                else -> Reason.UNKNOWN
+            }
+        }
+
+        fun sleepTimerOf(extras: Bundle): SleepTimer? = when {
+            extras.getInt(SessionContract.EXTRA_TIMER_MINUTES, 0) > 0 -> SleepTimer(
+                SleepTimerOption.Minutes(extras.getInt(SessionContract.EXTRA_TIMER_MINUTES)),
+                extras.getLong(SessionContract.EXTRA_TIMER_ENDS_AT),
+            )
+            extras.getBoolean(SessionContract.EXTRA_TIMER_END_OF_TRACK, false) -> SleepTimer(SleepTimerOption.EndOfTrack)
+            else -> null
+        }
+
+        /** Public YouTube Music link for catalog tracks; none for local test tones. */
+        fun shareUrl(id: String): String? =
+            if (id.isBlank() || id.startsWith(TestAudioProvider.ID_PREFIX)) null else "https://music.youtube.com/watch?v=$id"
     }
 }

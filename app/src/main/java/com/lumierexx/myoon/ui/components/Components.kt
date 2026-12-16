@@ -1,189 +1,328 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Radius
+import com.lumierexx.myoon.ui.theme.Space
 
-/** Silver circular play/pause button (DESIGN.md: accent, circle). */
+/** A 48 dp circular icon button (`w-3xl h-3xl rounded-full`). */
 @Composable
-fun PlayButton(
-    isPlaying: Boolean,
+fun IconButton48(
+    icon: ImageVector,
+    contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    iconSize: Dp = 20.dp,
+    tint: Color = MyoonColors.TextSecondary,
     size: Dp = 48.dp,
-    enabled: Boolean = true,
+    background: Modifier = Modifier,
 ) {
     Box(
         modifier
-            .size(maxOf(size, 48.dp))
+            .size(size)
+            .then(background)
             .clip(CircleShape)
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClickLabel = null,
-                onClick = onClick,
-            ),
+            .clickable(onClick = onClick, role = Role.Button, onClickLabel = null)
+            .then(if (contentDescription != null) Modifier.semanticsLabel(contentDescription) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(if (enabled) MyoonColors.Accent else MyoonColors.SurfaceHighest),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = stringResource(if (isPlaying) R.string.action_pause else R.string.action_play),
-                tint = MyoonColors.OnAccent,
-                modifier = Modifier.size(size * 0.5f),
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
+    }
+}
+
+private fun Modifier.semanticsLabel(label: String) = semantics { contentDescription = label }
+
+/** Header account button: graphite circle with outline and the person icon. */
+@Composable
+fun AccountButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton48(
+        icon = Symbols.Person,
+        contentDescription = stringResource(R.string.action_account),
+        onClick = onClick,
+        iconSize = 22.dp,
+        modifier = modifier,
+        background = Modifier
+            .background(MyoonColors.SurfaceSecondary, CircleShape)
+            .border(1.dp, MyoonColors.Outline, CircleShape),
+    )
+}
+
+/** Screen header: `px-page pt-xl pb-md`, page heading plus trailing actions. */
+@Composable
+fun PageHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(start = Space.page, end = Space.page, top = Space.xl, bottom = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MyoonType.PageHeading,
+                color = MyoonColors.TextPrimary,
+                modifier = Modifier.androidxHeading(),
+            )
+            if (subtitle != null) {
+                Text(subtitle, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), content = actions)
+    }
+}
+
+fun Modifier.androidxHeading() = semantics { heading() }
+
+/** Section heading (20 sp / 600). */
+@Composable
+fun SectionHeading(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, modifier = modifier.androidxHeading())
+}
+
+/** Album art from the provider, or a graphite tile with a note while loading/missing. */
+@Composable
+fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.default)) {
+    Box(
+        modifier
+            .clip(shape)
+            .background(MyoonColors.SurfaceElevated)
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(20.dp))
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
             )
         }
     }
 }
 
+/** `mm:ss` with two-digit minutes, as in the design ("03:42"). */
+fun formatDuration(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val h = total / 3600
+    return if (h > 0) "%d:%02d:%02d".format(h, total % 3600 / 60, total % 60) else "%02d:%02d".format(total / 60, total % 60)
+}
+
 /**
- * Icon button with a guaranteed 48 dp touch target. [background] draws a
- * circle of [visualSize] behind the icon (e.g. the account / collapse buttons).
+ * `list-two-line`: 64 dp row, 48 dp art (12 dp corners), title, "artist ·
+ * duration" and a more button with working actions only.
  */
 @Composable
-fun MyoonIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    tint: Color = MyoonColors.OnBackground,
-    iconSize: Dp = 24.dp,
-    visualSize: Dp = 48.dp,
-    background: Color = Color.Transparent,
-    border: Boolean = false,
-) {
-    Box(
-        modifier
-            .size(maxOf(48.dp, visualSize))
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(visualSize)
-                .clip(CircleShape)
-                .background(background)
-                .then(if (border) Modifier.border(1.dp, MyoonColors.Outline, CircleShape) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(iconSize))
-        }
-    }
-}
-
-/** Cover art, or the #1F1F21 placeholder with a music note when there is none. */
-@Composable
-fun Artwork(
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(6.dp),
-    iconSize: Dp = 24.dp,
-) {
-    // Stage 3 adds real artwork loading; test audio has none.
-    Box(
-        modifier
-            .clip(shape)
-            .background(MyoonColors.SurfaceHigh),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = MyoonColors.OnBackgroundMuted, modifier = Modifier.size(iconSize))
-    }
-}
-
-/** 64 dp list row: 52 dp artwork, title 16/600, artist 14/400. */
-@Composable
 fun TrackRow(
-    title: String,
-    artist: String,
+    track: Track,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    active: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null,
+    isCurrent: Boolean = false,
+    menu: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClick = onClick)
-            .padding(start = 20.dp, end = if (trailing != null) 8.dp else 20.dp, top = 6.dp, bottom = 6.dp),
+            .padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Artwork(Modifier.size(52.dp))
-        Column(
+        Row(
             Modifier
                 .weight(1f)
-                .padding(start = 14.dp, end = 8.dp),
+                .clip(RoundedCornerShape(Radius.sm))
+                .clickable(onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            Text(
-                title,
-                style = MyoonType.ListTitle,
-                color = MyoonColors.OnBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                artist,
-                style = MyoonType.ListArtist,
-                color = MyoonColors.OnBackgroundMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Artwork(track.artworkUrl, Modifier.size(48.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track.title,
+                    style = MyoonType.SongTitle,
+                    color = if (isCurrent) MyoonColors.Primary else MyoonColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // "Artist · Album" (design); duration when the provider has no album.
+                val second = track.album?.takeIf { it.isNotBlank() } ?: track.durationMs?.let(::formatDuration)
+                val sub = second?.let { stringResource(R.string.track_subtitle, track.artist, it) } ?: track.artist
+                Text(sub, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        if (active) {
-            Icon(
-                MyoonIcons.Wave,
-                contentDescription = stringResource(R.string.now_playing),
-                tint = MyoonColors.OnBackground,
-                modifier = Modifier.padding(end = 8.dp).size(20.dp),
-            )
+        if (menu.isNotEmpty()) {
+            var open by remember { mutableStateOf(false) }
+            Box {
+                IconButton48(Symbols.MoreVert, stringResource(R.string.action_more, track.title), { open = true })
+                MyoonMenu(open, { open = false }, menu)
+            }
         }
-        trailing?.invoke()
     }
 }
 
+/** Solid graphite menu (never glass). */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MyoonType.SectionTitle,
-        color = MyoonColors.OnBackground,
-        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 10.dp),
-    )
+fun MyoonMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Pair<String, () -> Unit>>) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        containerColor = MyoonColors.SurfaceSecondary,
+        shape = RoundedCornerShape(Radius.lg),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MyoonColors.Outline),
+    ) {
+        items.forEach { (label, action) ->
+            DropdownMenuItem(
+                text = { Text(label, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary) },
+                onClick = {
+                    onDismiss()
+                    action()
+                },
+            )
+        }
+    }
 }
+
+/** `divide-outline` between list rows. */
+@Composable
+fun RowDivider() = HorizontalDivider(thickness = 1.dp, color = MyoonColors.Outline)
+
+/** Pill buttons: primary silver, elevated graphite, or secondary graphite chip. */
+enum class PillStyle { Primary, Elevated, Secondary }
+
+@Composable
+fun PillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: PillStyle = PillStyle.Elevated,
+    icon: ImageVector? = null,
+    horizontalPadding: Dp = Space.xl,
+    minHeight: Dp = 48.dp,
+) {
+    val (bg, fg, border) = when (style) {
+        PillStyle.Primary -> Triple(MyoonColors.Primary, MyoonColors.OnPrimary, null)
+        PillStyle.Elevated -> Triple(MyoonColors.SurfaceElevated, MyoonColors.TextPrimary, MyoonColors.Outline)
+        PillStyle.Secondary -> Triple(MyoonColors.SurfaceSecondary, MyoonColors.TextSecondary, MyoonColors.Outline)
+    }
+    Row(
+        modifier
+            .defaultMinSize(minHeight = minHeight)
+            .clip(CircleShape)
+            .background(bg)
+            .then(if (border != null) Modifier.border(1.dp, border, CircleShape) else Modifier)
+            .clickable(onClick = onClick, role = Role.Button)
+            .padding(horizontal = horizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterHorizontally),
+    ) {
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+        Text(text, style = MyoonType.LabelMd, color = fg)
+    }
+}
+
+/** Centered empty / error state: 40 dp icon, title-lg, body and one action. */
+@Composable
+fun StatePanel(
+    icon: ImageVector,
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    iconTint: Color = MyoonColors.TextSecondary,
+    action: Pair<String, () -> Unit>? = null,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.x3l),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.md),
+    ) {
+        Icon(icon, null, tint = iconTint, modifier = Modifier.size(40.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(title, style = MyoonType.TitleLg, color = MyoonColors.TextPrimary, textAlign = TextAlign.Center)
+            Text(body, style = MyoonType.BodyMd, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center)
+        }
+        if (action != null) PillButton(action.first, action.second)
+    }
+}
+
+/** `animate-pulse` skeleton block. */
+@Composable
+fun SkeletonBlock(modifier: Modifier, shape: Shape) {
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.5f,
+        animationSpec = infiniteRepeatable(tween(1_000), RepeatMode.Reverse),
+        label = "alpha",
+    )
+    Box(modifier.alpha(pulse).background(MyoonColors.SurfaceSecondary, shape))
+}
+
+/** Text style helper for single-line labels. */
+@Composable
+fun OneLine(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) =
+    Text(text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+
+/** Height spacer shortcut. */
+@Composable
+fun VSpace(h: Dp) = Box(Modifier.height(h))

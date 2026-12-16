@@ -29,8 +29,10 @@ Fitur dan alurnya menargetkan aplikasi referensi internal, tetapi desainnya mili
 
 ## Desain
 
-Desain resmi ada di [myoon-desain/](myoon-desain/DESIGN.md). Baca `DESIGN.md` dan buka semua gambar di `layar/` sebelum menulis UI. Desain ini menggantikan ikon, warna, dan layar buatan sebelumnya. Jika gambar dan `DESIGN.md` berbeda, ikuti `DESIGN.md`. Judul lagu, artis, sampul, dan lirik di gambar hanya contoh dan tidak boleh masuk ke aplikasi.
+Desain final "Obsidian & Silver Glass" (diterapkan 2026-12-16) ada di `.myoon-internal/desain-final/`, di luar Git. Ringkasannya ada di [design.md](design.md). Buka 8 file `code.html` di 393 × 852 sebelum menulis UI. Jika dokumen sistem desain dan HTML berbeda, ikuti HTML. Terapkan persis, tanpa menafsirkan ulang. Dari paket lama hanya ikon perak dan font Figtree ([myoon-desain/](myoon-desain/)) yang dipertahankan. Nama, lagu, sampul, angka, dan versi di HTML hanya contoh; aplikasi memakai data asli. Komentar HTML yang menyebut aplikasi referensi tidak boleh masuk Git.
 
+- Keadaan layar (hasil, riwayat, saran, memuat, kosong, gagal; lirik sinkron, biasa, dan seterusnya) dipilih otomatis menurut kondisi, tanpa tab demo.
+- Layar yang datanya belum ada cukup dibuat sebagai `@Preview` dan belum masuk navigasi.
 - Jangan tampilkan tombol atau menu yang belum berfungsi. Menu Auto-DJ baru muncul di tahap 8.
 - Disclaimer aplikasi tidak resmi ada di halaman Tentang, yang dibuka dari tombol akun.
 
@@ -41,7 +43,7 @@ Desain resmi ada di [myoon-desain/](myoon-desain/DESIGN.md). Baca `DESIGN.md` da
 - **Koleksi:** lagu disukai, playlist, dan filter.
 - **Pemutar:** warna mengikuti sampul, antrean, acak, ulang, bagikan, dan pilihan perangkat output.
 - **Lirik:** tersinkron dari LRCLIB dan bisa layar penuh.
-- **Navigasi:** satu dock kaca blur (pustaka Haze) yang menyatukan mini player dan menu.
+- **Navigasi:** mini player dan menu sebagai dua kapsul kaca blur (pustaka Haze) yang terpisah.
 - **Bahasa antarmuka:** Indonesia.
 
 ## Batasan
@@ -67,6 +69,9 @@ Buat satu commit lokal per tahap dan jangan push. Berhenti untuk laporan singkat
    5. Pindahkan disclaimer ke halaman Tentang, yang dibuka dari tombol akun.
    - Uji di HP uji (Android 16): screenshot tiap layar dibandingkan dengan gambar desain; putar dengan ulang semua dan layar mati minimal 15 menit; cek ukuran font besar dan TalkBack pada dock dan garis gelombang.
 3. Provider YouTube: cari lagu, lalu putar. Tambahkan `SimpleCache` Media3 di folder cache aplikasi dengan batas 512 MB dan penghapusan otomatis lagu lama, tanpa fitur ekspor. **Layar: Cari dan hasilnya.**
+   - **3A.** Buktikan dulu: 5 lagu berbeda bersuara minimal 60 detik di HP uji (Android 16) lewat Wi-Fi, tanpa rute default lewat VPN.
+   - **3B.** Terapkan desain final ke semua layar yang ada. Bandingkan screenshot HP uji (Android 16) dengan screenshot HTML satu per satu.
+   - **3C.** Hubungkan Cari ke YouTube Music: hasil, sampul asli, riwayat, memuat, kosong, gagal. Tampilkan alasan gagal yang jelas; untuk verifikasi bot tambahkan "Kalau memakai VPN, coba matikan dulu." Tambahkan SimpleCache 512 MB; audio uji hanya di build debug. Uji lagu panjang, lagu tidak tersedia, mode pesawat, pindah Wi-Fi ke data seluler, build release di HP, dan layar mati 30 menit dengan lagu asli (tanya pengguna dulu kapan HP bebas).
 4. Koleksi dengan Room: lagu disukai, playlist lokal, dan riwayat. **Layar: Koleksi.**
 5. **Layar: Beranda dan warna dari sampul.**
 6. **Layar: Lirik** tersinkron dari LRCLIB.

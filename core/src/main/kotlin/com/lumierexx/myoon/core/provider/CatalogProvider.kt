@@ -11,4 +11,7 @@ interface CatalogProvider {
     suspend fun track(id: TrackId): Track?
 
     suspend fun related(id: TrackId): List<Track> = emptyList()
+
+    /** Query completions while typing. Failures may simply return an empty list. */
+    suspend fun suggestions(query: String): List<String> = emptyList()
 }

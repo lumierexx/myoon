@@ -37,15 +37,32 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 - **Layar mati dan aplikasi lain.** `PlaybackService` adalah foreground service bertipe `mediaPlayback`. Notifikasi media dibuat otomatis oleh Media3. ExoPlayer memakai `WAKE_MODE_NETWORK`, audio focus, dan berhenti saat headset dicabut.
 - **Cache media (tahap 3).** `SimpleCache` dengan `LeastRecentlyUsedCacheEvictor` 512 MB di `cacheDir`, tanpa ekspor.
 
-## UI (tahap 2B)
+## UI (desain final, tahap 3B)
 
-Acuan: [myoon-desain/DESIGN.md](myoon-desain/DESIGN.md).
+Acuan: [design.md](design.md).
 
-- `ui/theme`: token warna `MyoonColors` (hitam, abu-abu, silver; tanpa dynamic color) dan `MyoonType` (Figtree variable, semua ukuran dalam sp).
-- `ui/components`: `Dock` (panel kaca Haze 2.3: blur 24 dp + `#262629` 74% di API 31 ke atas, `#262629` solid di bawahnya), `WaveProgress` (garis gelombang baca-saja di dock), `WaveSeekBar` (garis gelombang yang bisa digeser di Pemutar, dengan aksi `SetProgress` untuk TalkBack), `TrackRow`, `PlayButton`, `MyoonIconButton` (area sentuh minimal 48 dp), dan `MyoonIcons`.
-- `ui/nav/MyoonAppUi`: tiga tab di bawah satu dock (Beranda, Cari, Koleksi). Pemutar dan Tentang tampil di atasnya. Daftar diberi padding bawah setinggi dock, dan ada pudar hitam di belakang dock.
-- Tombol yang belum berfungsi tidak ditampilkan (suka, bagikan, lirik, timer, Auto-DJ). Output memakai `MediaRouter2.showSystemOutputSwitcher()` dan hanya muncul di Android 14 ke atas.
-- `PlayerViewModel` menahan perintah sampai `MediaController` tersambung, jadi tap saat aplikasi baru dibuka tidak lagi hilang.
+- **`ui/theme`:** token `MyoonColors`, `Space`, `Radius`, dan `MyoonType`. Figtree, ukuran dalam sp, selalu gelap, tanpa dynamic color.
+- **`ui/components`:**
+  - `silverGlass`: Haze 2.3 dengan blur 28 dp, kilau, inner shadow, dan border. Solid di bawah API 31 atau saat Mode Ringan aktif.
+  - `BackgroundWaves`: garis latar diagonal.
+  - `FloatingDock`: `MiniPlayer` dan `NavPill` sebagai dua kapsul.
+  - `WavySeekBar`: target 48 dp, aksi `SetProgress`.
+  - Lainnya: `TrackRow` dengan sampul Coil, `StatePanel`, `SkeletonBlock`, `PlaybackErrorCard`, dan `Symbols` (49 Material Symbols sebagai `ImageVector`).
+- **`ui/nav/MyoonAppUi`:**
+  - Menu berisi Beranda dan Cari. Koleksi masuk di tahap 4, Auto-DJ di tahap 8.
+  - Pemutar dan Tentang tampil di atas menu.
+  - `LocalGlass` membawa `HazeState` dan Mode Ringan.
+- **`ui/search`:** `SearchViewModel` memilih keadaan layar dari kondisi:
+  - riwayat (`LocalPrefs`, SharedPreferences, maksimal 20, pindah ke Room di tahap 4);
+  - saran (`CatalogProvider.suggestions`, debounce 250 ms);
+  - memuat, hasil, kosong, atau gagal dengan alasan dari `CatalogException`.
+- **`ui/pending`:** Koleksi, Lirik, Auto-DJ, dan Profil hanya sebagai `@Preview`. Build debug punya `DesignGalleryActivity` (tanpa ikon launcher) untuk screenshot.
+- **Batas MediaSession:**
+  - Penyebab exception tidak menyeberang session. Karena itu `PlaybackService` menaruh alasan gagal dari provider (`myoon.error_reason`) dan status timer tidur di session extras (`SessionContract`).
+  - Timer diatur lewat custom command `SLEEP_TIMER`, yang hanya diterima dari paket Myōon sendiri.
+  - Timer hidup di service dan memakai `elapsedRealtime`, jadi tetap jalan saat UI ditutup. Mode "akhir lagu ini" memakai `pauseAtEndOfMediaItems`.
+- **Tombol yang disembunyikan:** like, tambah ke playlist, ⋮, dan lirik di Pemutar belum ditampilkan karena belum berfungsi. Output (API 34+), bagikan (tautan teks `music.youtube.com`), timer, dan antrean berfungsi.
+- **Audio uji:** hanya di build debug. `DevFeatures` di `src/debug` dan `src/release`; asetnya di `src/debug/assets`.
 
 ## Data (tahap 4)
 

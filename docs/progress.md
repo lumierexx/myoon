@@ -83,3 +83,51 @@
   - Percobaan 2: 4/5 lolos. Lagu pertama berhenti di detik 26 dalam keadaan READY tanpa error, bersamaan dengan perubahan jaringan Wi-Fi/VPN. Alasan pause belum dicatat waktu itu, lalu log alasan ditambahkan.
   - Percobaan 3: 5/5 lolos (log per lagu hilang karena buffer logcat).
   - Percobaan 4 (log direkam ke laptop): 5/5 lolos. Evaluasi – Hindia, Hati-Hati di Jalan – Tulus, Satu Bulan – Bernadya, Yellow – Coldplay, Ditto – NewJeans; masing-masing 60 detik, titik cek posisi [5–7, 15–17, 24–27, 35–37, 45–47, 55–57] detik, tanpa error dan tanpa pause.
+
+## 2026-12-16 — Tahap 3B: desain final "Obsidian & Silver Glass"
+
+**Yang dibuat**
+- **Desain baru:**
+  - Desain final dari `.myoon-internal/desain-final/` (di luar Git) menggantikan `docs/myoon-desain/`. Dari paket lama hanya ikon perak dan Figtree yang tersisa.
+  - Ringkasan token ada di [design.md](design.md).
+  - Screenshot acuan HTML dibuat dengan Chrome headless 393 × 852.
+- **Token, komponen, dan layar:**
+  - Tema, tipografi, jarak, dan radius ditulis ulang sesuai token.
+  - Komponen baru: kaca perak, garis latar, dock dua kapsul, seek bar bergelombang, dan 49 Material Symbols.
+  - Layar Beranda, Cari, Pemutar, dan Tentang ditulis ulang. Koleksi, Lirik, Auto-DJ, dan Profil menjadi `@Preview`.
+- **Cari tersambung ke YouTube Music:** riwayat, saran, memuat (skeleton), hasil dengan sampul asli, kosong, dan gagal. Pencarian suara tersedia lewat recognizer sistem (tombol mic disembunyikan jika recognizer tidak ada).
+- **Pemutar:**
+  - Hero artwork resolusi besar.
+  - Timer tidur (15/30/45/60 menit, akhir lagu) di service.
+  - Tombol bagikan dan kartu gagal dengan alasan dari provider lewat session extras.
+- **Tentang:** ikon launcher di kotak ikon, versi asli dari `PackageInfo`, Mode Ringan (mematikan blur), daftar lisensi asli, dan penafian bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
+- **Audio uji dan lisensi:**
+  - Audio uji pindah ke build debug saja; APK release tidak memuatnya.
+  - NOTICE ditambah Coil dan Material Symbols.
+
+**Build**
+- `:app:compileDebugKotlin :app:compileReleaseKotlin :app:compileDebugAndroidTestKotlin` dan `:app:assembleDebug` → sukses tanpa error.
+
+**Tes otomatis**
+- `:core:test` dan `:app:testDebugUnitTest`: semua lulus (core 11/11).
+- `:app:connectedDebugAndroidTest` di HP uji (Android 16): 14 lulus, 1 dilewati.
+  - `PlaybackServiceTest` 4, `TrackDataSourceTest` 6, `AccessibilityTest` 4.
+  - `YouTubePlaybackDeviceTest` dilewati tanpa argumen jaringan.
+  - `AccessibilityTest` diperbarui: tab Beranda/Cari berperan Tab, Koleksi dan Auto-DJ tidak muncul, target 48 dp untuk "Jeda lagu" dan "Lagu berikutnya", semua item dock tampil di skala font 2,0, dan `WavySeekBar` punya aksi `SetProgress`.
+
+**Manual di HP uji (Android 16)**
+
+HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Karena itu perbandingan dengan screenshot HTML (393 dp) dihitung dalam dp.
+
+- **Beranda:** header "Myōon" (teks Figtree) dengan salam waktu, garis latar, dan dua kapsul dock sesuai HTML. Rak konten di HTML belum punya data dan baru dibuat di tahap 4–5.
+- **Cari:**
+  - Riwayat, saran ("hindia" → 6 saran), skeleton, dan hasil "hindia cincin" tampil dengan sampul asli. Kaca dock memburamkan daftar di belakangnya.
+  - Perbaikan setelah perbandingan: teks input digeser 12 dp (padding `<input>` di HTML). Baris hasil memakai "Artis · Album", atau durasi jika provider tidak memberi album.
+- **Pemutar:**
+  - "Cincin – Hindia" diputar dengan hero sampul penuh. Posisi judul (330 dp) dan tombol putar (64 dp) cocok dengan HTML.
+  - Perbaikan: tint sampul dipindah ke atas artwork (urutan z di HTML) sehingga sambungan di bawah hero hilang.
+  - Sheet antrean dan timer sesuai desain. Timer 15 menit tercatat di service ("Timer tidur: 14:56 lagi" di UI), lalu dimatikan lagi.
+- **Tentang:**
+  - Perbaikan: isi tidak lagi menggulir ke bawah status bar. Kotak ikon memakai ikon launcher utuh, bukan wordmark kecil.
+  - Mode Ringan aktif membuat dock solid #121214 di atas daftar hasil. Setelah uji dikembalikan ke mati.
+- **Galeri debug:** Koleksi, Auto-DJ, Profil, dan Lirik (5 keadaan) dibandingkan dengan screenshot HTML. Tab demo tidak ditampilkan.

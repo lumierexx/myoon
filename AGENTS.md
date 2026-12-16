@@ -2,7 +2,7 @@
 
 Myōon adalah proyek open-source independen untuk streaming musik Android native dengan ID `com.lumierexx.myoon`. Prioritaskan pengalaman streaming inti dan desain orisinal. Gunakan bahasa Indonesia santai untuk diskusi keputusan, serta bahasa Inggris untuk source code, identifier, dan commit message. Bahasa antarmuka aplikasi adalah Indonesia.
 
-Acuan kerja utama adalah [docs/BRIEF.md](docs/BRIEF.md). Acuan tampilan adalah [docs/myoon-desain/DESIGN.md](docs/myoon-desain/DESIGN.md) beserta gambar di `docs/myoon-desain/layar/`. Jika gambar dan `DESIGN.md` berbeda, ikuti `DESIGN.md`. Jika brief dan file ini bertentangan, tanyakan ke pengguna.
+Acuan kerja utama adalah [docs/BRIEF.md](docs/BRIEF.md). Acuan tampilan adalah desain final di `.myoon-internal/desain-final/` (8 `code.html` dan dokumen sistem desain, di luar Git), dengan ringkasan di [docs/design.md](docs/design.md). Jika dokumen dan HTML berbeda, ikuti HTML. Terapkan persis tanpa menafsirkan ulang. Dari paket desain lama hanya ikon perak dan Figtree di `docs/myoon-desain/` yang dipertahankan. Jika brief dan file ini bertentangan, tanyakan ke pengguna.
 
 ## Persyaratan wajib
 
@@ -25,7 +25,7 @@ Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk haru
 ## Scope dan batasan
 
 - **Status: implementasi disetujui (2026-12-16).** Kerjakan tahap sesuai urutan di brief (1, 2, 2B, 3, …, 8). Buat satu commit lokal per tahap, berhenti untuk laporan di akhir setiap tahap, dan tunggu persetujuan pengguna sebelum lanjut. Mulai tahap 2B, setiap tahap langsung membuat layarnya sesuai desain.
-- Jangan tampilkan tombol atau menu yang belum berfungsi. Disclaimer ada di halaman Tentang (dari tombol akun).
+- Jangan tampilkan tombol atau menu yang belum berfungsi. Keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo. Layar yang datanya belum ada cukup jadi `@Preview` dan belum masuk navigasi. Disclaimer ada di halaman Tentang (dari tombol akun).
 - Katalog dan stream diambil langsung dari perangkat dengan NewPipe Extractor (akses tidak resmi). README wajib memuat disclaimer bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
 - Dilarang melakukan DRM bypass, pembuatan PoToken, atau menyediakan fitur unduh/ekspor. Jika YouTube meminta login atau verifikasi bot saat memutar lagu, tampilkan error yang jelas tanpa mencari jalan memutar.
 - Pertahankan katalog YouTube Music. Penggantian ke Audius, Jamendo, Internet Archive, file lokal, pemutar embed, atau companion mode membutuhkan perubahan arahan eksplisit dari pengguna. Audio uji hanya untuk tahap pengembangan pemutar.

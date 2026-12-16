@@ -69,6 +69,8 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.haze)
     implementation(libs.haze.blur)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)

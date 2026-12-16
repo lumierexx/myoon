@@ -35,6 +35,12 @@ NewPipe Extractor (com.github.TeamNewPipe:NewPipeExtractor) v0.27.1
   - protobuf-javalite 4.36.2: BSD 3-Clause License
   - Mozilla Rhino and rhino-engine 1.8.1: Mozilla Public License 2.0
 
+Coil (io.coil-kt.coil3: coil, coil-compose, coil-network-okhttp) 3.7.0
+  Copyright Coil Contributors
+  Apache License 2.0
+  Pulls in JetBrains Compose Multiplatform / lifecycle artifacts
+  (org.jetbrains.compose.*, org.jetbrains.androidx.*): Apache License 2.0.
+
 OkHttp 5.5.1 and Okio 3.18.1
   Copyright Square, Inc.
   Apache License 2.0
@@ -61,10 +67,16 @@ Figtree font (app/src/main/res/font/figtree.ttf)
   SIL Open Font License 1.1. Full text: docs/myoon-desain/font/OFL.txt,
   shipped in the APK as assets/licenses/Figtree-OFL.txt.
 
-Myōon logo, launcher icon and design references (docs/myoon-desain/):
-  Supplied by the Myōon project maintainer. The logo, launcher icon and
-  Auto-DJ disc are licensed GPL-3.0-or-later. The screen mockups in
-  docs/myoon-desain/layar/ are design references and are not shipped in the APK.
+Material Symbols (Outlined, weight 400), 49 icons converted to Compose
+  ImageVectors in app/src/main/java/com/lumierexx/myoon/ui/components/Symbols.kt
+  Copyright Google LLC (https://github.com/google/material-design-icons)
+  Apache License 2.0
+
+Myōon launcher icon (app/src/main/res/drawable-nodpi/ic_launcher_*.png,
+  docs/myoon-desain/ikon/): supplied by the Myōon project maintainer,
+  licensed GPL-3.0-or-later.
+Screen design: the final design references are kept outside Git; the shipped
+  UI is Myōon's own Compose implementation (GPL-3.0-or-later).
 Notification icon (single wave line): original work, GPL-3.0-or-later.
-Test tones (app/src/main/assets/test-audio/*.ogg): synthesized by
-tools/generate-test-audio.sh, original work, GPL-3.0-or-later.
+Test tones (app/src/debug/assets/test-audio/*.ogg, debug builds only):
+  synthesized by tools/generate-test-audio.sh, original work, GPL-3.0-or-later.

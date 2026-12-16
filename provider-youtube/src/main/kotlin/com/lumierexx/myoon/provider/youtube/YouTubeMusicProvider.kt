@@ -63,6 +63,14 @@ class YouTubeMusicProvider(
         }
     }
 
+    override suspend fun suggestions(query: String): List<String> = withContext(io) {
+        try {
+            service.suggestionExtractor.suggestionList(query).take(MAX_SUGGESTIONS)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     override suspend fun track(id: TrackId): Track? {
         synchronized(known) { known[id] }?.let { return it }
         return withContext(io) {
@@ -130,6 +138,7 @@ class YouTubeMusicProvider(
         private val LOCALIZATION = Localization("id", "ID")
         private val COUNTRY = ContentCountry("ID")
         private const val TOPIC_SUFFIX = " - Topic"
+        private const val MAX_SUGGESTIONS = 6
         private const val FALLBACK_TTL_MS = 60 * 60 * 1000L
         private val EXPIRE = Regex("[?&]expire=(\\d+)")
 

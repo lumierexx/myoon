@@ -1,148 +1,334 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.search
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Track
-import com.lumierexx.myoon.ui.components.MyoonIconButton
-import com.lumierexx.myoon.ui.components.MyoonIcons
+import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
+import com.lumierexx.myoon.ui.components.AccountButton
+import com.lumierexx.myoon.ui.components.BackgroundWaves
+import com.lumierexx.myoon.ui.components.IconButton48
+import com.lumierexx.myoon.ui.components.PageHeader
+import com.lumierexx.myoon.ui.components.RowDivider
+import com.lumierexx.myoon.ui.components.SectionHeading
+import com.lumierexx.myoon.ui.components.SkeletonBlock
+import com.lumierexx.myoon.ui.components.StatePanel
+import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
+import com.lumierexx.myoon.ui.components.WaveSets
+import com.lumierexx.myoon.ui.components.failureText
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Radius
+import com.lumierexx.myoon.ui.theme.Space
 
-/**
- * Cari. Stage 2B searches the test audio only. Mood tiles, search history
- * and voice search come with stage 3, when they can actually work.
- */
+/** Cari: graphite search field, then history, suggestions, results or a state panel. */
 @Composable
 fun SearchScreen(
-    query: String,
-    results: List<Track>,
-    currentId: String?,
-    contentPadding: PaddingValues,
+    state: SearchUiState,
+    currentTrackId: String?,
+    onQueryChange: (String) -> Unit,
+    onSubmit: (String) -> Unit,
+    onRetry: () -> Unit,
+    onRemoveHistory: (String) -> Unit,
+    onClearHistory: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
+    onEnqueue: (Track) -> Unit,
+    onPlayNext: (Track) -> Unit,
+    onAccount: () -> Unit,
+    bottomPadding: Dp,
+    modifier: Modifier = Modifier,
 ) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        item {
-            Text(
-                stringResource(R.string.search_title),
-                style = MyoonType.ScreenTitle,
-                color = MyoonColors.OnBackground,
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
-            )
-        }
-        when {
-            query.isBlank() -> item {
-                Text(
-                    stringResource(R.string.search_test_hint),
-                    style = MyoonType.ListArtist,
-                    color = MyoonColors.OnBackgroundMuted,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
+    val field = rememberTextFieldState(state.query)
+    val focus = LocalFocusManager.current
+    LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect(onQueryChange) }
+
+    val submit: (String) -> Unit = { text ->
+        field.setTextAndPlaceCursorAtEnd(text)
+        focus.clearFocus()
+        onSubmit(text)
+    }
+
+    Box(modifier.fillMaxSize()) {
+        BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
+        LazyColumn(
+            Modifier.fillMaxSize().statusBarsPadding(),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+        ) {
+            item(key = "header") {
+                PageHeader(stringResource(R.string.search_title)) { AccountButton(onAccount) }
             }
-            results.isEmpty() -> item {
-                Text(
-                    stringResource(R.string.search_no_results, query.trim()),
-                    style = MyoonType.ListArtist,
-                    color = MyoonColors.OnBackgroundMuted,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
+            item(key = "field") {
+                SearchField(field, onSubmit = { submit(field.text.toString()) }, onVoice = submit)
+                Spacer(Modifier.height(Space.lg))
             }
-            else -> itemsIndexed(results, key = { _, t -> t.id.value }) { index, track ->
-                TrackRow(
-                    title = track.title,
-                    artist = track.artist,
-                    active = track.id.value == currentId,
-                    onClick = { onPlay(results, index) },
-                )
+            when (val c = state.content) {
+                is SearchContent.History -> history(c.items, submit, onRemoveHistory, onClearHistory)
+                is SearchContent.Suggestions -> suggestions(c.items, submit)
+                SearchContent.Loading -> item(key = "loading") { LoadingSkeleton() }
+                is SearchContent.Results -> results(c.tracks, currentTrackId, onPlay, onEnqueue, onPlayNext)
+                SearchContent.Empty -> item(key = "empty") {
+                    StatePanel(
+                        Symbols.SearchOff,
+                        stringResource(R.string.search_empty_title),
+                        stringResource(R.string.search_empty_body),
+                        Modifier.padding(horizontal = Space.page).liveRegionPolite(),
+                    )
+                }
+                is SearchContent.Failed -> item(key = "failed") { FailurePanel(c.reason, onRetry) }
             }
         }
     }
 }
 
-/** The search field that takes the place of the player row inside the dock. */
+private fun Modifier.liveRegionPolite() = semantics { liveRegion = LiveRegionMode.Polite }
+
+/** `searchbar-standard`: #121214, 1 dp outline (silver when focused), 48 dp: search · input · clear · mic. */
 @Composable
-fun DockSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    focusRequester: FocusRequester,
-) {
-    val focus = LocalFocusManager.current
-    val fieldState = rememberTextFieldState(query)
-    LaunchedEffect(fieldState) {
-        snapshotFlow { fieldState.text.toString() }.collect { onQueryChange(it) }
-    }
-    val placeholder = stringResource(R.string.search_placeholder)
+private fun SearchField(field: TextFieldState, onSubmit: () -> Unit, onVoice: (String) -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val border by animateColorAsState(if (focused) MyoonColors.Primary else MyoonColors.Outline, label = "searchBorder")
+    val a11y = stringResource(R.string.search_a11y)
     Row(
         Modifier
+            .padding(horizontal = Space.page)
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .border(1.dp, MyoonColors.Track, RoundedCornerShape(28.dp))
-            .padding(start = 18.dp, end = 4.dp),
+            .heightIn(min = 48.dp)
+            .background(MyoonColors.SurfaceSecondary, CircleShape)
+            .border(1.dp, border, CircleShape)
+            .padding(horizontal = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        Icon(MyoonIcons.Search, contentDescription = null, tint = MyoonColors.OnBackgroundMuted, modifier = Modifier.size(22.dp))
-        Box(
-            Modifier
-                .weight(1f)
-                .padding(start = 14.dp, end = 8.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (fieldState.text.isEmpty()) {
-                Text(placeholder, style = MyoonType.Body.copy(fontSize = MyoonType.DockTitle.fontSize * 1.2f), color = MyoonColors.OnBackgroundMuted, maxLines = 1)
+        Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.padding(start = Space.sm).size(20.dp))
+        // The design's <input> keeps its own 12 dp inline padding.
+        Box(Modifier.weight(1f).padding(horizontal = Space.md, vertical = Space.md), contentAlignment = Alignment.CenterStart) {
+            if (field.text.isEmpty()) {
+                Text(
+                    stringResource(R.string.search_placeholder),
+                    style = MyoonType.BodyMd,
+                    color = MyoonColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             BasicTextField(
-                state = fieldState,
+                state = field,
+                textStyle = MyoonType.BodyMd.copy(color = MyoonColors.TextPrimary),
+                cursorBrush = SolidColor(MyoonColors.Primary),
                 lineLimits = TextFieldLineLimits.SingleLine,
-                textStyle = MyoonType.Body.copy(fontSize = MyoonType.DockTitle.fontSize * 1.2f, color = MyoonColors.OnBackground),
-                cursorBrush = SolidColor(MyoonColors.Accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                onKeyboardAction = { focus.clearFocus() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .semantics { contentDescription = placeholder },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Search),
+                onKeyboardAction = { onSubmit() },
+                interactionSource = interaction,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = a11y },
             )
         }
-        if (fieldState.text.isNotEmpty()) {
-            MyoonIconButton(Icons.Rounded.Close, stringResource(R.string.search_clear), onClick = { fieldState.clearText() })
+        if (field.text.isNotEmpty()) {
+            IconButton48(Symbols.Close, stringResource(R.string.search_clear), { field.setTextAndPlaceCursorAtEnd("") })
+        }
+        VoiceSearchButton(onResult = onVoice)
+    }
+}
+
+/** Mic: the system speech recognizer. Hidden when the device has none. */
+@Composable
+private fun VoiceSearchButton(onResult: (String) -> Unit) {
+    val context = LocalContext.current
+    val prompt = stringResource(R.string.search_voice_prompt)
+    val intent = remember(prompt) {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+    }
+    val available = remember { intent.resolveActivity(context.packageManager) != null }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onResult)
         }
     }
+    if (available) IconButton48(Symbols.Mic, stringResource(R.string.search_voice), { launcher.launch(intent) })
+}
+
+private fun LazyListScope.history(
+    items: List<String>,
+    onPick: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClearAll: () -> Unit,
+) {
+    if (items.isEmpty()) return
+    item(key = "historyHeader") {
+        Row(
+            Modifier.padding(horizontal = Space.page).fillMaxWidth().padding(bottom = Space.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeading(stringResource(R.string.search_history_title), Modifier.weight(1f))
+            Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onClearAll), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.search_history_clear_all), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
+            }
+        }
+    }
+    itemsIndexed(items, key = { _, q -> "h:$q" }) { i, q ->
+        Column(Modifier.padding(horizontal = Space.page)) {
+            if (i > 0) RowDivider()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clickable { onPick(q) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.md),
+                ) {
+                    Icon(Symbols.History, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+                    Text(q, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton48(Symbols.Close, stringResource(R.string.search_history_remove, q), { onRemove(q) }, iconSize = 18.dp)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.suggestions(items: List<String>, onPick: (String) -> Unit) {
+    if (items.isEmpty()) return
+    item(key = "suggestHeader") {
+        SectionHeading(stringResource(R.string.search_suggestions_title), Modifier.padding(horizontal = Space.page).padding(bottom = Space.sm))
+    }
+    itemsIndexed(items, key = { _, q -> "s:$q" }) { i, q ->
+        Column(Modifier.padding(horizontal = Space.page)) {
+            if (i > 0) RowDivider()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { onPick(q) }
+                    .padding(vertical = Space.md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+                Text(q, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.results(
+    tracks: List<Track>,
+    currentTrackId: String?,
+    onPlay: (List<Track>, Int) -> Unit,
+    onEnqueue: (Track) -> Unit,
+    onPlayNext: (Track) -> Unit,
+) {
+    item(key = "songsHeader") {
+        SectionHeading(stringResource(R.string.search_songs_title), Modifier.padding(horizontal = Space.page).padding(bottom = Space.xs))
+    }
+    itemsIndexed(tracks, key = { _, t -> "r:${t.id.value}" }) { i, t ->
+        Column(Modifier.padding(horizontal = Space.page)) {
+            if (i > 0) RowDivider()
+            TrackRow(
+                track = t,
+                onClick = { onPlay(tracks, i) },
+                isCurrent = t.id.value == currentTrackId,
+                menu = listOf(
+                    stringResource(R.string.action_play_next) to { onPlayNext(t) },
+                    stringResource(R.string.action_enqueue) to { onEnqueue(t) },
+                ),
+            )
+        }
+    }
+}
+
+/** Loading skeleton: a 48 dp bar and two placeholder rows, pulsing. */
+@Composable
+private fun LoadingSkeleton() {
+    val label = stringResource(R.string.search_loading)
+    Column(
+        Modifier.padding(horizontal = Space.page).semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(Space.md),
+    ) {
+        SkeletonBlock(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(Radius.lg))
+        repeat(2) { i ->
+            Row(
+                Modifier.padding(vertical = Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                SkeletonBlock(Modifier.size(48.dp), RoundedCornerShape(Radius.sm))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.66f else 0.75f).height(16.dp), RoundedCornerShape(Radius.xs))
+                    SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.5f else 0.33f).height(12.dp), RoundedCornerShape(Radius.xs))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FailurePanel(reason: Reason, onRetry: () -> Unit) {
+    val text = failureText(reason, forSearch = true)
+    StatePanel(
+        icon = text.icon,
+        title = stringResource(text.title),
+        body = stringResource(text.body),
+        iconTint = MyoonColors.Error,
+        action = stringResource(R.string.action_retry) to onRetry,
+        modifier = Modifier.padding(horizontal = Space.page).liveRegionPolite(),
+    )
 }

@@ -22,6 +22,8 @@ class RoutingProvider(
 
     override suspend fun search(query: String): List<Track> = catalog.search(query)
 
+    override suspend fun suggestions(query: String): List<String> = catalog.suggestions(query)
+
     override suspend fun track(id: TrackId): Track? =
         if (isTest(id)) testAudio!!.track(id) else catalog.track(id)
 

@@ -4,10 +4,8 @@ package com.lumierexx.myoon.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -15,13 +13,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
@@ -31,144 +29,100 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.ui.theme.MyoonColors
-import kotlin.math.PI
-import kotlin.math.sin
 
 /**
- * Myōon's progress line: a sine wave whose played part is bright and the rest
- * dim. Read-only in the dock (2.5 dp, 5 waves, ~4 dp amplitude).
+ * The Pemutar seek bar ("Material 3 Expressive wavy"): a straight 3 dp
+ * #242427 track, the played part drawn as a wave (period 18 units, ±4) in
+ * silver, and a 4 × 20 dp pill thumb with a 2 dp surface ring.
+ *
+ * The design's 32 dp scrubber sits in a 48 dp touch band (the extra 8 dp
+ * above and below replace the design's `pt-sm` and `gap-sm`).
  */
 @Composable
-fun WaveProgress(
+fun WavySeekBar(
     progress: Float,
+    onSeek: (Float) -> Unit,
     description: String,
     valueText: String,
     modifier: Modifier = Modifier,
-    strokeWidth: Dp = 2.5.dp,
-    waves: Int = 5,
-    amplitude: Dp = 4.dp,
+    playedColor: Color = MyoonColors.Primary,
 ) {
-    val p = progress.coerceIn(0f, 1f)
+    var dragging by remember { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(0f) }
+    val shown = if (dragging) dragValue else progress.coerceIn(0f, 1f)
+    val seek by rememberUpdatedState(onSeek)
+
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(amplitude * 2 + strokeWidth)
+            .height(48.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { seek((it.x / size.width).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        dragging = true
+                        dragValue = (it.x / size.width).coerceIn(0f, 1f)
+                    },
+                    onDragEnd = {
+                        dragging = false
+                        seek(dragValue)
+                    },
+                    onDragCancel = { dragging = false },
+                ) { change, _ -> dragValue = (change.position.x / size.width).coerceIn(0f, 1f) }
+            }
             .semantics {
                 contentDescription = description
                 stateDescription = valueText
-                progressBarRangeInfo = ProgressBarRangeInfo(p, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
+                setProgress { target ->
+                    seek(target.coerceIn(0f, 1f))
+                    true
+                }
             },
     ) {
-        drawWave(p, waves, amplitude.toPx(), strokeWidth.toPx())
-    }
-}
+        val cy = size.height / 2f
+        val unit = size.width / 353f
+        val stroke = 3.dp.toPx()
 
-/**
- * Seekable wave for the player (5 dp, 6 waves, ~9 dp amplitude, 48 dp touch
- * area). Tap or drag to pick a position; [onSeek] fires when the gesture ends.
- * TalkBack can adjust it with the standard progress actions.
- */
-@Composable
-fun WaveSeekBar(
-    progress: Float,
-    description: String,
-    valueText: (Float) -> String,
-    onSeek: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    strokeWidth: Dp = 5.dp,
-    waves: Int = 6,
-    amplitude: Dp = 9.dp,
-) {
-    var dragProgress by remember { mutableStateOf<Float?>(null) }
-    var widthPx by remember { mutableFloatStateOf(1f) }
-    val currentOnSeek by rememberUpdatedState(onSeek)
-    val shown = (dragProgress ?: progress).coerceIn(0f, 1f)
-    val edge = strokeWidth / 2
+        // Unplayed track: full-width straight line.
+        drawLine(MyoonColors.SurfaceElevated, Offset(0f, cy), Offset(size.width, cy), stroke, StrokeCap.Round)
 
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(maxOf(48.dp, amplitude * 2 + strokeWidth))
-            .semantics {
-                contentDescription = description
-                stateDescription = valueText(shown)
-                progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f, steps = 0)
-                if (enabled) {
-                    setProgress { target ->
-                        currentOnSeek(target.coerceIn(0f, 1f))
-                        true
-                    }
-                }
+        // Played wave: M0 14 Q9 6 18 14 T36 14 …, clipped at the progress.
+        val wave = Path().apply {
+            moveTo(0f, cy)
+            var x = 0f
+            var up = true
+            while (x < 353f) {
+                val ctrlY = if (up) -8f else 8f
+                quadraticTo((x + 9f) * unit, cy + ctrlY * unit, (x + 18f) * unit, cy)
+                x += 18f
+                up = !up
             }
-            .then(
-                if (!enabled) {
-                    Modifier
-                } else {
-                    Modifier
-                        .pointerInput(Unit) {
-                            detectTapGestures { offset -> currentOnSeek((offset.x / widthPx).coerceIn(0f, 1f)) }
-                        }
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { dragProgress = (it.x / widthPx).coerceIn(0f, 1f) },
-                                onHorizontalDrag = { change, _ ->
-                                    change.consume()
-                                    dragProgress = (change.position.x / widthPx).coerceIn(0f, 1f)
-                                },
-                                onDragEnd = {
-                                    dragProgress?.let(currentOnSeek)
-                                    dragProgress = null
-                                },
-                                onDragCancel = { dragProgress = null },
-                            )
-                        }
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(
-            Modifier
-                .fillMaxWidth()
-                .height(amplitude * 2 + strokeWidth)
-                .padding(horizontal = 0.dp),
-        ) {
-            widthPx = size.width.coerceAtLeast(1f)
-            drawWave(shown, waves, amplitude.toPx(), strokeWidth.toPx())
         }
-    }
-}
+        val playedX = size.width * shown
+        clipRect(right = playedX) {
+            drawPath(wave, playedColor, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        }
 
-private fun DrawScope.drawWave(
-    progress: Float,
-    waves: Int,
-    amplitudePx: Float,
-    strokePx: Float,
-    played: Color = MyoonColors.Accent,
-    rest: Color = MyoonColors.Track,
-) {
-    val inset = strokePx / 2
-    val w = size.width - strokePx
-    val mid = size.height / 2
-    val path = Path()
-    val steps = (w / 2f).toInt().coerceAtLeast(16)
-    for (i in 0..steps) {
-        val t = i / steps.toFloat()
-        val x = inset + t * w
-        val y = mid - amplitudePx * sin(2 * PI * waves * t).toFloat()
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
-    val split = inset + progress * w
-    clipRect(left = split, right = size.width + strokePx) { drawPath(path, rest, style = stroke) }
-    if (progress > 0f) {
-        clipRect(left = -strokePx, right = split) { drawPath(path, played, style = stroke) }
-        // Round cap at the play head.
-        val t = progress
-        val y = mid - amplitudePx * sin(2 * PI * waves * t).toFloat()
-        drawCircle(played, radius = strokePx / 2, center = Offset(split, y))
+        // Pill thumb 4 × 20 with a 2 dp ring in the surface colour.
+        val w = 4.dp.toPx()
+        val h = 20.dp.toPx()
+        val ring = 2.dp.toPx()
+        drawRoundRect(
+            MyoonColors.Surface,
+            topLeft = Offset(playedX - w / 2 - ring, cy - h / 2 - ring),
+            size = Size(w + ring * 2, h + ring * 2),
+            cornerRadius = CornerRadius(w / 2 + ring),
+        )
+        drawRoundRect(
+            playedColor,
+            topLeft = Offset(playedX - w / 2, cy - h / 2),
+            size = Size(w, h),
+            cornerRadius = CornerRadius(w / 2),
+        )
     }
 }

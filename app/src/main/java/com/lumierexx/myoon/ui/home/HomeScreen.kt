@@ -1,119 +1,102 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.home
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Track
-import com.lumierexx.myoon.ui.components.MyoonIconButton
-import com.lumierexx.myoon.ui.components.MyoonIcons
-import com.lumierexx.myoon.ui.components.SectionTitle
+import com.lumierexx.myoon.ui.components.AccountButton
+import com.lumierexx.myoon.ui.components.BackgroundWaves
+import com.lumierexx.myoon.ui.components.PageHeader
+import com.lumierexx.myoon.ui.components.RowDivider
+import com.lumierexx.myoon.ui.components.SectionHeading
+import com.lumierexx.myoon.ui.components.StatePanel
+import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
+import com.lumierexx.myoon.ui.components.WaveSets
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Space
+import java.time.LocalTime
+
+/** Greeting by local time of day ("Selamat malam"). No account name: Myōon works without login. */
+@Composable
+fun greeting(now: LocalTime = LocalTime.now()): String = stringResource(
+    when (now.hour) {
+        in 4..10 -> R.string.greeting_morning
+        in 11..14 -> R.string.greeting_afternoon
+        in 15..17 -> R.string.greeting_evening
+        else -> R.string.greeting_night
+    },
+)
 
 /**
- * Beranda. Stage 2B shows the logo, the account button and, temporarily, the
- * bundled test audio. Auto-DJ card, "Terakhir diputar" and "Mirip …" arrive
- * with the stages that make them work.
+ * Beranda. Its shelves (recently played, liked, recommendations) need the
+ * history of stage 4 and arrive in stage 5; until then it shows the header,
+ * the debug-only test tones, or an empty state with one action.
  */
 @Composable
 fun HomeScreen(
-    tracks: List<Track>,
-    currentId: String?,
-    contentPadding: PaddingValues,
-    onPlay: (Int) -> Unit,
+    testTracks: List<Track>,
+    currentTrackId: String?,
+    onPlay: (List<Track>, Int) -> Unit,
     onEnqueue: (Track) -> Unit,
     onAccount: () -> Unit,
+    onSearch: () -> Unit,
+    bottomPadding: Dp,
+    modifier: Modifier = Modifier,
 ) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        item {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 14.dp, end = 20.dp, top = 40.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    painterResource(R.drawable.myoon_logo),
-                    contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.width(128.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                MyoonIconButton(
-                    icon = MyoonIcons.Account,
-                    contentDescription = stringResource(R.string.action_account),
-                    onClick = onAccount,
-                    visualSize = 44.dp,
-                    background = MyoonColors.SurfaceHighest,
-                )
+    Box(modifier.fillMaxSize()) {
+        BackgroundWaves(WaveSets.Three240, areaHeight = 380.dp, svgHeight = 240.dp, opacity = 0.18f, modifier = Modifier.statusBarsPadding())
+        LazyColumn(
+            Modifier.fillMaxSize().statusBarsPadding(),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+        ) {
+            item(key = "header") {
+                // "Myōon" as Figtree text (page heading), greeting underneath.
+                PageHeader(stringResource(R.string.app_name), subtitle = greeting()) { AccountButton(onAccount) }
             }
-        }
-        item { SectionTitle(stringResource(R.string.section_test_audio), Modifier.padding(top = 12.dp)) }
-        item {
-            Text(
-                stringResource(R.string.test_audio_hint),
-                style = MyoonType.ListArtist,
-                color = MyoonColors.OnBackgroundMuted,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-            )
-        }
-        itemsIndexed(tracks, key = { _, t -> t.id.value }) { index, track ->
-            TrackRow(
-                title = track.title,
-                artist = track.artist,
-                active = track.id.value == currentId,
-                onClick = { onPlay(index) },
-                trailing = { TrackMenu(track, onEnqueue) },
-            )
-        }
-        item { Spacer(Modifier.height(8.dp)) }
-    }
-}
-
-@Composable
-private fun TrackMenu(track: Track, onEnqueue: (Track) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        MyoonIconButton(
-            icon = MyoonIcons.More,
-            contentDescription = stringResource(R.string.action_more, track.title),
-            onClick = { open = true },
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = MyoonColors.SurfaceHighest) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_enqueue), style = MyoonType.ListTitle) },
-                leadingIcon = { androidx.compose.material3.Icon(MyoonIcons.Queue, null) },
-                onClick = {
-                    open = false
-                    onEnqueue(track)
-                },
-            )
+            if (testTracks.isEmpty()) {
+                item(key = "empty") {
+                    StatePanel(
+                        icon = Symbols.MusicNote,
+                        title = stringResource(R.string.home_empty_title),
+                        body = stringResource(R.string.home_empty_body),
+                        action = stringResource(R.string.home_empty_action) to onSearch,
+                        modifier = Modifier.padding(horizontal = Space.page),
+                    )
+                }
+            } else {
+                item(key = "testHeader") {
+                    Column(Modifier.padding(horizontal = Space.page).padding(top = Space.md, bottom = Space.sm)) {
+                        SectionHeading(stringResource(R.string.section_test_audio))
+                        Text(stringResource(R.string.test_audio_hint), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
+                    }
+                }
+                itemsIndexed(testTracks, key = { _, t -> t.id.value }) { i, t ->
+                    Column(Modifier.padding(horizontal = Space.page)) {
+                        if (i > 0) RowDivider()
+                        TrackRow(
+                            track = t,
+                            onClick = { onPlay(testTracks, i) },
+                            isCurrent = t.id.value == currentTrackId,
+                            menu = listOf(stringResource(R.string.action_enqueue) to { onEnqueue(t) }),
+                        )
+                    }
+                }
+            }
         }
     }
 }
