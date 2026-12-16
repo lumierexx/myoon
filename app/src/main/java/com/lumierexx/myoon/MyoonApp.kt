@@ -2,5 +2,10 @@
 package com.lumierexx.myoon
 
 import android.app.Application
+import android.content.Context
 
-class MyoonApp : Application()
+class MyoonApp : Application() {
+    val graph: AppGraph by lazy { AppGraph() }
+}
+
+val Context.appGraph: AppGraph get() = (applicationContext as MyoonApp).graph

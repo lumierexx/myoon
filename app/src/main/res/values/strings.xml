@@ -3,4 +3,32 @@
     <string name="app_name">Myōon</string>
     <string name="tagline">Musik tanpa jeda.</string>
     <string name="disclaimer_short">Aplikasi tidak resmi. Tidak berafiliasi dengan YouTube atau Google.</string>
+    <string name="test_audio_notice">Mode uji pemutar: nada sintetis, belum terhubung ke katalog.</string>
+
+    <string name="section_test_audio">Audio uji</string>
+    <string name="section_queue">Antrean (%1$d)</string>
+    <string name="queue_empty">Antrean kosong. Ketuk lagu untuk mulai memutar.</string>
+    <string name="nothing_playing">Belum ada yang diputar</string>
+    <string name="connecting">Menghubungkan ke pemutar…</string>
+    <string name="buffering">Memuat…</string>
+
+    <string name="action_play">Putar</string>
+    <string name="action_pause">Jeda</string>
+    <string name="action_next">Berikutnya</string>
+    <string name="action_previous">Sebelumnya</string>
+    <string name="action_shuffle">Acak</string>
+    <string name="action_enqueue">Tambah ke antrean</string>
+    <string name="action_remove">Hapus dari antrean</string>
+    <string name="action_dismiss">Tutup</string>
+    <string name="repeat_off">Ulang: mati</string>
+    <string name="repeat_all">Ulang: semua</string>
+    <string name="repeat_one">Ulang: satu lagu</string>
+
+    <string name="error_login_required">Lagu ini meminta login ke YouTube. Myōon tidak bisa memutarnya tanpa login.</string>
+    <string name="error_bot_check">YouTube meminta verifikasi bahwa kamu bukan bot. Lagu tidak bisa diputar saat ini. Coba lagi nanti.</string>
+    <string name="error_not_found">Lagu tidak ditemukan.</string>
+    <string name="error_unavailable">Lagu ini tidak tersedia di wilayahmu atau sudah dihapus.</string>
+    <string name="error_network">Koneksi bermasalah. Periksa internetmu.</string>
+    <string name="error_generic">Lagu tidak bisa diputar.</string>
+    <string name="error_playback">Gagal memutar (%1$s).</string>
 </resources>

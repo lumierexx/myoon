@@ -12,6 +12,7 @@ Third-party components (linked libraries)
 -------------------------------------------------------------------------------
 
 AndroidX (Core, Activity, Lifecycle, Compose, Material 3, Media3)
+  and Guava (transitive via Media3 session)
   Copyright The Android Open Source Project
   Apache License 2.0
 
@@ -36,3 +37,5 @@ Bundled assets
 -------------------------------------------------------------------------------
 
 Launcher and notification icons: original work for Myōon, GPL-3.0-or-later.
+Test tones (app/src/main/assets/test-audio/*.ogg): synthesized by
+tools/generate-test-audio.sh, original work, GPL-3.0-or-later.

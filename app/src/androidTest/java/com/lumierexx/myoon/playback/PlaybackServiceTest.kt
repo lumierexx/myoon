@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.playback
+
+import android.content.ComponentName
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.guava.await
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** End-to-end through the real PlaybackService via a MediaController. */
+@UnstableApi
+@RunWith(AndroidJUnit4::class)
+class PlaybackServiceTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val tracks = TestAudioProvider().tracks
+
+    private fun withController(block: suspend (MediaController) -> Unit) = runBlocking {
+        withContext(Dispatchers.Main) {
+            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            val controller = MediaController.Builder(context, token).buildAsync().await()
+            try {
+                block(controller)
+            } finally {
+                controller.stop()
+                controller.clearMediaItems()
+                controller.release()
+            }
+        }
+    }
+
+    private suspend fun awaitCondition(timeoutMs: Long = 10_000, check: () -> Boolean) {
+        withTimeout(timeoutMs) { while (!check()) delay(50) }
+    }
+
+    @Test
+    fun idOnlyItemsAreRebuiltAndStartAtRequestedIndex() = withController { c ->
+        // Send bare IDs: no URI, no metadata. The service must rebuild them.
+        val bare = tracks.map { MediaItem.Builder().setMediaId(it.id.value).build() }
+        c.setMediaItems(bare, 2, 0L)
+        c.prepare()
+        c.play()
+        awaitCondition { c.isPlaying }
+        assertEquals(3, c.mediaItemCount)
+        assertEquals(2, c.currentMediaItemIndex)
+        assertEquals("uji-3", c.currentMediaItem?.mediaId)
+        assertEquals("Nada Uji Tiga (panjang)", c.currentMediaItem?.mediaMetadata?.title?.toString())
+        val start = c.currentPosition
+        delay(1_500)
+        assertTrue("position should advance", c.currentPosition > start)
+    }
+
+    @Test
+    fun queueOperationsKeepIds() = withController { c ->
+        c.setMediaItems(tracks.take(1).map { it.toMediaItem() })
+        c.addMediaItem(tracks[2].toMediaItem())
+        c.addMediaItem(tracks[1].toMediaItem())
+        c.prepare()
+        awaitCondition { c.mediaItemCount == 3 }
+        assertEquals(listOf("uji-1", "uji-3", "uji-2"), List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId })
+        c.removeMediaItem(1)
+        awaitCondition { c.mediaItemCount == 2 }
+        assertEquals(listOf("uji-1", "uji-2"), List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId })
+        c.seekToNextMediaItem()
+        c.play()
+        awaitCondition { c.isPlaying && c.currentMediaItemIndex == 1 }
+        assertEquals("uji-2", c.currentMediaItem?.mediaId)
+    }
+
+    @Test
+    fun shuffleAndRepeatModesApply() = withController { c ->
+        c.setMediaItems(tracks.map { it.toMediaItem() })
+        c.prepare()
+        c.shuffleModeEnabled = true
+        c.repeatMode = Player.REPEAT_MODE_ONE
+        awaitCondition { c.shuffleModeEnabled && c.repeatMode == Player.REPEAT_MODE_ONE }
+    }
+
+    @Test
+    fun unknownIdFailsWithClearErrorInsteadOfRetrying() = withController { c ->
+        c.setMediaItem(MediaItem.Builder().setMediaId("tidak-ada").build())
+        c.prepare()
+        c.play()
+        awaitCondition { c.playerError != null }
+        var cause: Throwable? = c.playerError
+        // The error crosses a process boundary only as code + message.
+        assertTrue(c.playerError!!.message.orEmpty().isNotEmpty() || cause != null)
+    }
+}

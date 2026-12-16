@@ -1,48 +1,61 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
+import com.lumierexx.myoon.ui.player.PlayerScreen
+import com.lumierexx.myoon.ui.player.PlayerViewModel
 import com.lumierexx.myoon.ui.theme.MyoonTheme
 
+@UnstableApi
 class MainActivity : ComponentActivity() {
+
+    private val player: PlayerViewModel by viewModels()
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* optional; playback works either way */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        requestNotificationPermissionIfNeeded()
         setContent {
             MyoonTheme {
-                Scaffold { padding ->
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displayMedium)
-                        Text(stringResource(R.string.tagline), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.disclaimer_short),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 24.dp),
-                        )
-                    }
-                }
+                val state by player.state.collectAsStateWithLifecycle()
+                PlayerScreen(
+                    state = state,
+                    onPlayFrom = player::playFrom,
+                    onEnqueue = { player.enqueue(state.library[it]) },
+                    onTogglePlay = player::togglePlay,
+                    onNext = player::next,
+                    onPrevious = player::previous,
+                    onSeek = player::seekTo,
+                    onToggleShuffle = player::toggleShuffle,
+                    onCycleRepeat = player::cycleRepeat,
+                    onPlayQueueItem = player::playQueueItem,
+                    onRemoveQueueItem = player::removeQueueItem,
+                    onDismissError = player::dismissError,
+                )
             }
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 }
