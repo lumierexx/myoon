@@ -53,6 +53,7 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 
     implementation(project(":core"))
+    implementation(project(":provider-youtube"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

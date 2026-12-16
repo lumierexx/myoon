@@ -4,12 +4,16 @@ package com.lumierexx.myoon
 import com.lumierexx.myoon.core.playback.StreamUrlCache
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
+import com.lumierexx.myoon.provider.RoutingProvider
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
+import com.lumierexx.myoon.provider.youtube.YouTubeMusicProvider
 
-/** Manual dependency graph. Stage 3 swaps the test provider for YouTube. */
+/** Manual dependency graph. */
 class AppGraph {
     val testAudio = TestAudioProvider()
-    val catalog: CatalogProvider = testAudio
-    val streamResolver: StreamResolver = testAudio
-    val streamUrlCache = StreamUrlCache(streamResolver)
+    val youTubeMusic by lazy { YouTubeMusicProvider() }
+    private val router by lazy { RoutingProvider(testAudio, youTubeMusic, youTubeMusic) }
+    val catalog: CatalogProvider get() = router
+    val streamResolver: StreamResolver get() = router
+    val streamUrlCache by lazy { StreamUrlCache(router) }
 }

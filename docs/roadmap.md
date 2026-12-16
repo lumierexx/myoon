@@ -7,7 +7,9 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1 | Kerangka proyek, LICENSE, README dengan disclaimer, dan antarmuka provider | Selesai |
 | 2 | Pemutar dengan audio uji: layar mati, notifikasi, antrean, resolve URL, retry 403 | Selesai |
 | 2B | Fondasi desain: ikon, warna, Figtree, komponen (dock, garis gelombang, baris lagu, tombol putar), navigasi, layar Pemutar, dan Tentang | Selesai (layar mati baru terbukti 8 menit; uji penuh di akhir tahap 3) |
-| 3 | Provider YouTube (NewPipe Extractor v0.27.1), `SimpleCache` 512 MB, dan **layar Cari beserta hasilnya** | Belum |
+| 3A | Bukti provider: `:provider-youtube`, cari dan putar 5 lagu di HP uji (Android 16) tanpa mengubah UI | Selesai (5/5 lagu, 60 detik tiap lagu, di Wi-Fi tanpa exit node VPN) |
+| 3B | Desain final (Obsidian & Silver Glass) diterapkan ke semua layar; layar tanpa data jadi `@Preview` | Berjalan |
+| 3C | Cari tersambung ke YouTube Music, alasan gagal, `SimpleCache` 512 MB, audio uji hanya debug, uji jaringan dan release | Belum |
 | 4 | Room (suka, playlist lokal, riwayat) dan **layar Koleksi** | Belum |
 | 5 | **Beranda** lengkap dan **warna dari sampul** | Belum |
 | 6 | **Lirik** tersinkron (LRCLIB) | Belum |

@@ -27,6 +27,10 @@ class TestAudioProvider(
     )
     private val byId = tracks.associateBy { it.id }
 
+    companion object {
+        const val ID_PREFIX = "uji-"
+    }
+
     override suspend fun search(query: String): List<Track> =
         tracks.filter { it.title.contains(query, ignoreCase = true) }
 

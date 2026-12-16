@@ -28,3 +28,4 @@ dependencyResolutionManagement {
 rootProject.name = "Myoon"
 include(":app")
 include(":core")
+include(":provider-youtube")

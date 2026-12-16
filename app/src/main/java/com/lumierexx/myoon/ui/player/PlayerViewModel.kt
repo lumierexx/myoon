@@ -160,7 +160,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
         searchJob = viewModelScope.launch {
             delay(300)
-            val results = catalog.search(query.trim())
+            // Error states come with the full Search screen; never crash on a failed search.
+            val results = runCatching { catalog.search(query.trim()) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else emptyList() }
             _state.update { it.copy(searchResults = results) }
         }
     }

@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -58,6 +59,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        player.addListener(PauseReasonLogger)
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply {
@@ -122,6 +124,8 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<List<MediaItem>> = scope.future {
             mediaItems.mapNotNull { item ->
                 val id = item.mediaId.takeIf { it.isNotBlank() }?.let(::TrackId) ?: return@mapNotNull null
+                // Metadata survives the session boundary; only the URI is lost.
+                if (item.mediaMetadata.title != null) return@mapNotNull item.buildUpon().setUri(TrackUris.of(id)).build()
                 graph.catalog.track(id)?.toMediaItem()
                     // Unknown to the catalog: keep the ID, let resolve report the error.
                     ?: item.buildUpon().setUri(TrackUris.of(id)).build()
@@ -131,6 +135,26 @@ class PlaybackService : MediaSessionService() {
 
     private companion object {
         const val TAG = "MyoonPlayback"
+    }
+
+    /** Logs why playback starts or stops, so unexpected pauses can be traced. */
+    private object PauseReasonLogger : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            val why = when (reason) {
+                Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "user/controller"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "audio focus loss"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "audio becoming noisy"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "remote"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "end of item"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "suppressed too long"
+                else -> "reason $reason"
+            }
+            Log.i(TAG, "playWhenReady=$playWhenReady ($why)")
+        }
+
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) {
+            Log.i(TAG, "suppression=$reason")
+        }
     }
 
     /** Never retry when the provider refused the track (login / bot check). */

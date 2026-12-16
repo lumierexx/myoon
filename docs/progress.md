@@ -68,3 +68,18 @@
 **Catatan untuk tahap 3**
 - Alasan error dari provider (`StreamResolveException`, mis. diminta login atau verifikasi bot) belum sampai ke UI melewati batas MediaSession. UI baru menampilkan pesan umum. Di tahap 3, alasan ini perlu dipetakan (mis. lewat extras `PlaybackException` dari service) agar pesan "perlu login/verifikasi" jelas.
 - Lisensi aset desain (logo, ikon, piringan Auto-DJ) dikonfirmasi pemilik proyek: GPL-3.0-or-later.
+
+## 2026-12-16 — Tahap 3A: bukti provider YouTube Music di perangkat
+
+**Yang dibuat**
+- Modul `:provider-youtube` (Kotlin JVM): NewPipe Extractor v0.27.1 dan OkHttp 5.5.1. Ini satu-satunya modul yang mengimpor NewPipe. Pencarian memakai filter YouTube Music "songs", bukan pencarian video biasa. Stream diambil tanpa login dan tanpa PoToken. URL stream VisionOS diputar dengan User-Agent klien yang sama seperti yang diminta extractor.
+- Pemetaan kegagalan: verifikasi bot (`SignInConfirmNotBotException`, captcha/429) → `BOT_CHECK`, dibatasi umur → `LOGIN_REQUIRED`, konten tidak tersedia → `UNAVAILABLE`, IO → `NETWORK`. Tidak ada retry atau jalan memutar.
+- `RoutingProvider` di aplikasi: ID `uji-*` ke audio uji, selain itu ke YouTube Music. UI tidak diubah.
+- `PlaybackService` mencatat alasan `playWhenReady` berubah (fokus audio, headset, controller) di log `MyoonPlayback`.
+
+**Tes manual/otomatis di HP uji (Android 16) (`YouTubePlaybackDeviceTest`, argumen `myoonNetwork=1`)**
+- Percobaan 1 (VPN dengan exit node aktif, rute default lewat `tun0`): pencarian berhasil untuk 5 lagu, tetapi semua stream ditolak dengan `LOGIN_REQUIRED: "Sign in to confirm that you're not a bot"`. Kode yang sama dari laptop di Wi-Fi rumah yang sama berhasil. Kesimpulan: IP exit node yang diblokir, bukan kode.
+- Setelah exit node dimatikan (rute default lewat `wlan0`, Wi-Fi), tes diubah: tiap lagu harus berbunyi minimal 60 detik dengan posisi naik di tiap titik cek 10 detik.
+  - Percobaan 2: 4/5 lolos. Lagu pertama berhenti di detik 26 dalam keadaan READY tanpa error, bersamaan dengan perubahan jaringan Wi-Fi/VPN. Alasan pause belum dicatat waktu itu, lalu log alasan ditambahkan.
+  - Percobaan 3: 5/5 lolos (log per lagu hilang karena buffer logcat).
+  - Percobaan 4 (log direkam ke laptop): 5/5 lolos. Evaluasi – Hindia, Hati-Hati di Jalan – Tulus, Satu Bulan – Bernadya, Yellow – Coldplay, Ditto – NewJeans; masing-masing 60 detik, titik cek posisi [5–7, 15–17, 24–27, 35–37, 45–47, 55–57] detik, tanpa error dan tanpa pause.

@@ -111,7 +111,7 @@ class PlaybackServiceTest {
 
     @Test
     fun unknownIdFailsWithClearErrorInsteadOfRetrying() = withController { c ->
-        c.setMediaItem(MediaItem.Builder().setMediaId("tidak-ada").build())
+        c.setMediaItem(MediaItem.Builder().setMediaId("uji-tidak-ada").build())
         c.prepare()
         c.play()
         awaitCondition { c.playerError != null }
