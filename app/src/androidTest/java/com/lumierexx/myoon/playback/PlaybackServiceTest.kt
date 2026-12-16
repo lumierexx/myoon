@@ -32,6 +32,12 @@ class PlaybackServiceTest {
         withContext(Dispatchers.Main) {
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
             val controller = MediaController.Builder(context, token).buildAsync().await()
+            current = controller
+            // The service outlives a single test: start from a clean player.
+            controller.stop()
+            controller.clearMediaItems()
+            controller.shuffleModeEnabled = false
+            controller.repeatMode = Player.REPEAT_MODE_OFF
             try {
                 block(controller)
             } finally {
@@ -42,8 +48,21 @@ class PlaybackServiceTest {
         }
     }
 
+    private var current: MediaController? = null
+
     private suspend fun awaitCondition(timeoutMs: Long = 10_000, check: () -> Boolean) {
-        withTimeout(timeoutMs) { while (!check()) delay(50) }
+        try {
+            withTimeout(timeoutMs) { while (!check()) delay(50) }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            val c = current
+            throw AssertionError(
+                "Timed out. state=${c?.playbackState} playWhenReady=${c?.playWhenReady} " +
+                    "suppression=${c?.playbackSuppressionReason} isPlaying=${c?.isPlaying} " +
+                    "index=${c?.currentMediaItemIndex} count=${c?.mediaItemCount} hasNext=${c?.hasNextMediaItem()} " +
+                    "nextCmd=${c?.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)} error=${c?.playerError}",
+                e,
+            )
+        }
     }
 
     @Test
@@ -74,6 +93,7 @@ class PlaybackServiceTest {
         c.removeMediaItem(1)
         awaitCondition { c.mediaItemCount == 2 }
         assertEquals(listOf("uji-1", "uji-2"), List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId })
+        awaitCondition { c.hasNextMediaItem() && c.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) }
         c.seekToNextMediaItem()
         c.play()
         awaitCondition { c.isPlaying && c.currentMediaItemIndex == 1 }

@@ -111,7 +111,7 @@ class PlaybackService : MediaSessionService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            Log.d(TAG, "setMediaItems from=${controller.packageName} count=${mediaItems.size} startIndex=$startIndex")
+            Log.i(TAG, "setMediaItems from=${controller.packageName} count=${mediaItems.size} startIndex=$startIndex")
             return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
         }
 

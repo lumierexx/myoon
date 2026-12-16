@@ -3,18 +3,18 @@ package com.lumierexx.myoon
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
-import com.lumierexx.myoon.ui.player.PlayerScreen
+import com.lumierexx.myoon.ui.nav.MyoonAppUi
 import com.lumierexx.myoon.ui.player.PlayerViewModel
 import com.lumierexx.myoon.ui.theme.MyoonTheme
 
@@ -28,26 +28,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Always dark: light system-bar icons on a transparent bar.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         requestNotificationPermissionIfNeeded()
         setContent {
-            MyoonTheme {
-                val state by player.state.collectAsStateWithLifecycle()
-                PlayerScreen(
-                    state = state,
-                    onPlayFrom = player::playFrom,
-                    onEnqueue = { player.enqueue(state.library[it]) },
-                    onTogglePlay = player::togglePlay,
-                    onNext = player::next,
-                    onPrevious = player::previous,
-                    onSeek = player::seekTo,
-                    onToggleShuffle = player::toggleShuffle,
-                    onCycleRepeat = player::cycleRepeat,
-                    onPlayQueueItem = player::playQueueItem,
-                    onRemoveQueueItem = player::removeQueueItem,
-                    onDismissError = player::dismissError,
-                )
-            }
+            MyoonTheme { MyoonAppUi(player) }
         }
     }
 

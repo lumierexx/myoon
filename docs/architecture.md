@@ -37,6 +37,16 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 - **Layar mati dan aplikasi lain.** `PlaybackService` adalah foreground service bertipe `mediaPlayback`. Notifikasi media dibuat otomatis oleh Media3. ExoPlayer memakai `WAKE_MODE_NETWORK`, audio focus, dan berhenti saat headset dicabut.
 - **Cache media (tahap 3).** `SimpleCache` dengan `LeastRecentlyUsedCacheEvictor` 512 MB di `cacheDir`, tanpa ekspor.
 
+## UI (tahap 2B)
+
+Acuan: [myoon-desain/DESIGN.md](myoon-desain/DESIGN.md).
+
+- `ui/theme`: token warna `MyoonColors` (hitam, abu-abu, silver; tanpa dynamic color) dan `MyoonType` (Figtree variable, semua ukuran dalam sp).
+- `ui/components`: `Dock` (panel kaca Haze 2.3: blur 24 dp + `#262629` 74% di API 31 ke atas, `#262629` solid di bawahnya), `WaveProgress` (garis gelombang baca-saja di dock), `WaveSeekBar` (garis gelombang yang bisa digeser di Pemutar, dengan aksi `SetProgress` untuk TalkBack), `TrackRow`, `PlayButton`, `MyoonIconButton` (area sentuh minimal 48 dp), dan `MyoonIcons`.
+- `ui/nav/MyoonAppUi`: tiga tab di bawah satu dock (Beranda, Cari, Koleksi). Pemutar dan Tentang tampil di atasnya. Daftar diberi padding bawah setinggi dock, dan ada pudar hitam di belakang dock.
+- Tombol yang belum berfungsi tidak ditampilkan (suka, bagikan, lirik, timer, Auto-DJ). Output memakai `MediaRouter2.showSystemOutputSwitcher()` dan hanya muncul di Android 14 ke atas.
+- `PlayerViewModel` menahan perintah sampai `MediaController` tersambung, jadi tap saat aplikasi baru dibuka tidak lagi hilang.
+
 ## Data (tahap 4)
 
 Room untuk lagu disukai, playlist lokal, dan riwayat. Antrean hanya berisi daftar `TrackId`.

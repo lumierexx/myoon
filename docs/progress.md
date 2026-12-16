@@ -36,5 +36,35 @@
 
 **Manual di perangkat (HP uji (Android 16), Android 16)**
 - Setelah lagu diputar dan layar dimatikan (`KEYCODE_SLEEP`, `mWakefulness=Asleep`), 25 detik kemudian session masih `PLAYING` dan posisinya terus maju. Service tercatat `isForeground=true` dengan `types=0x2` (mediaPlayback), dan notifikasi media (`category=transport`) aktif.
-- **Belum tuntas:** saat uji manual, baris "Nada Uji Tiga" diketuk lewat `adb input tap`, tetapi yang terputar "Nada Uji Satu". Dari log, playback mulai sekitar saat layar dimatikan, bukan saat tap. `PlaybackServiceTest` membuktikan service memulai di indeks yang diminta. Log `MyoonPlayback` (paket controller pengirim dan `startIndex`) sudah ditambahkan untuk memastikan sumber perintah. Uji ulang belum bisa dilakukan karena HP terkunci.
+- Saat uji manual, baris "Nada Uji Tiga" diketuk tetapi yang terputar "Nada Uji Satu". Dugaan: tap terjadi sebelum `MediaController` tersambung sehingga perintahnya hilang. Dugaan ini belum menjelaskan siapa yang kemudian memutar lagu pertama. Lihat tahap 2B.
 - Antrean belum persisten antar-restart aplikasi. Penyimpanan antrean akan dibuat di tahap 4 (Room).
+
+## 2026-12-16 — Tahap 2B: desain resmi, navigasi, dan layar Pemutar
+
+**Yang dibuat**
+- Desain resmi dari `docs/myoon-desain/` diterapkan: ikon peluncur dan notifikasi gelombang, palet gelap (#0B0B0C), font Figtree (OFL, dicatat di `NOTICE` dan `assets/licenses/`), tanpa dynamic color. Tema oranye-ungu dan tagline lama dihapus.
+- Komponen yang bisa dipakai ulang: dock kaca (Haze, blur 24 dp di API 31+, solid di bawahnya), garis gelombang (`WaveProgress` hanya-baca di dock, `WaveSeekBar` 48 dp di Pemutar), baris lagu, tombol putar, dan ikon garis buatan sendiri.
+- Navigasi tiga menu dock (Beranda, Cari, Koleksi). Auto-DJ baru muncul di tahap 8. Pemutar dibuka dari dock, Tentang dibuka dari tombol akun dan memuat disclaimer.
+- Pemutar: sampul, judul, gelombang seek, waktu "m.ss", acak/sebelumnya/putar/berikutnya/ulang, Antrean (bottom sheet: lompat, hapus), dan Output (pemilih output sistem, API 34+, tombol disembunyikan di bawahnya).
+- Beranda sementara berisi daftar audio uji. Cari mencari di katalog audio uji (debounce 300 ms). Koleksi berisi keadaan kosong dengan tombol "Cari lagu".
+- Dugaan tap yang hilang ditangani: `PlayerViewModel.withController` sekarang menunggu controller tersambung, bukan membuang perintah. Log `MyoonPlayback` mencatat pengirim `setMediaItems` dan `startIndex`. Penyebab pasti "Nada Uji Satu" di tahap 2 masih dugaan: tap yang hilang tidak menjelaskan siapa yang memutar lagu pertama (kemungkinan perintah play dari luar aplikasi, mis. tombol media atau resumption sistem, tetapi belum terbukti). Gejalanya tidak muncul lagi di uji 2B.
+
+**Build**
+- `:core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease` → BUILD SUCCESSFUL tanpa peringatan Kotlin. APK release unsigned 5,5 MB (Compose, Figtree, logo).
+
+**Tes otomatis**
+- `:core:test`: 11/11 lulus.
+- `:app:connectedDebugAndroidTest` di HP uji (Android 16): 15/15 lulus.
+  - Baru: `AccessibilityTest` (5): tab dock berperan Tab dan bisa dipilih, tidak ada Auto-DJ, target 48 dp untuk Jeda/Berikutnya/Beranda, gelombang dock membawa rentang progres dan state "0.45 dari 3.00" tanpa aksi seek, semua item dock tampil di skala font 2,0, serta `WaveSeekBar` punya aksi `SetProgress` dan tinggi 48 dp.
+  - `PlaybackServiceTest.queueOperationsKeepIds` sempat gagal (timeout) saat dijalankan setelah aplikasi dipakai. Penyebabnya, `seekToNextMediaItem()` dipanggil sebelum perintah "berikutnya" tersedia di controller. Tes sekarang mulai dari pemutar bersih dan menunggu perintah tersebut. Diagnostik keadaan pemutar ditambahkan pada timeout.
+
+**Manual di perangkat (HP uji (Android 16), Android 16)**
+- Ketuk "Nada Uji Tiga" → log `ui play index=2 of 3` dan `setMediaItems from=com.lumierexx.myoon.debug count=3 startIndex=2`, dan lagu yang benar terputar.
+- Screenshot tiap layar dibandingkan dengan `docs/myoon-desain/layar/`: Beranda, Beranda dengan dock memutar, Cari kosong, Cari dengan hasil (dock naik di atas keyboard), Koleksi, Pemutar, Antrean, dan Tentang. Perbaikan setelah perbandingan: judul Cari dinaikkan, jarak menu dock dilonggarkan, dan kontrol Pemutar dipindah ke bawah dekat ibu jari.
+- Font besar (`font_scale` 2,0): dock dan Pemutar tidak terpotong atau bertumpuk. Judul panjang dipotong dengan "…" dan judul Pemutar dibungkus dua baris. Nilai dikembalikan ke 1,15.
+- TalkBack: tab dock terfokus sebagai satu unit (ikon + label), double-tap memindahkan tab, dan pohon aksesibilitas berisi label Indonesia untuk semua kontrol dock ("Jeda", "Berikutnya", "Progres lagu"). Tutorial TalkBack terus muncul di atas aplikasi sehingga pembacaan gelombang dock tidak didengar langsung. Isinya dibuktikan lewat `AccessibilityTest`. TalkBack dimatikan lagi setelah uji.
+- Layar mati dengan ulang semua: **baru terbukti sekitar 8 menit** (22.03–22.11), lalu layar dinyalakan karena HP dipakai. Selama itu lagu berganti Tiga → Satu → Dua → Tiga → Satu (ulang semua kembali ke awal), PID proses tetap sama, service `isForeground=true`, dan notifikasi media ada. Uji 15 menit belum terpenuhi. Uji penuh (30 menit dengan lagu asli) dipindah ke akhir tahap 3.
+
+**Catatan untuk tahap 3**
+- Alasan error dari provider (`StreamResolveException`, mis. diminta login atau verifikasi bot) belum sampai ke UI melewati batas MediaSession. UI baru menampilkan pesan umum. Di tahap 3, alasan ini perlu dipetakan (mis. lewat extras `PlaybackException` dari service) agar pesan "perlu login/verifikasi" jelas.
+- Lisensi aset desain (logo, ikon, piringan Auto-DJ) dikonfirmasi pemilik proyek: GPL-3.0-or-later.

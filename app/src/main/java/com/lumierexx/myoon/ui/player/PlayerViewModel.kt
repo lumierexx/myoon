@@ -18,6 +18,7 @@ import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.playback.PlaybackService
 import com.lumierexx.myoon.playback.TrackUnavailableException
 import com.lumierexx.myoon.playback.toMediaItem
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,23 +38,34 @@ data class PlayerUiState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     val shuffle: Boolean = false,
-    @Player.RepeatMode val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    @param:Player.RepeatMode val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val error: String? = null,
+    val searchQuery: String = "",
+    val searchResults: List<Track> = emptyList(),
 ) {
     val current: QueueEntry? get() = queue.getOrNull(currentIndex)
+    val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+}
+
+/** "1.28" style (minutes.seconds), as in the design. */
+fun formatTime(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    return "%d.%02d".format(total / 60, total % 60)
 }
 
 @UnstableApi
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
+    private val catalog = app.appGraph.catalog
     private val _state = MutableStateFlow(PlayerUiState(library = app.appGraph.testAudio.tracks))
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
     private val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
     private val controllerFuture = MediaController.Builder(app, token).buildAsync()
     private var controller: MediaController? = null
+    private var searchJob: Job? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = sync(player)
@@ -79,10 +91,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun playFrom(index: Int) = withController { c ->
-        Log.d("MyoonPlayback", "ui playFrom index=$index")
-        val items = _state.value.library.map(Track::toMediaItem)
-        c.setMediaItems(items, index, 0L)
+    fun playTracks(tracks: List<Track>, index: Int) = withController { c ->
+        Log.i(TAG, "ui play index=$index of ${tracks.size}")
+        c.setMediaItems(tracks.map(Track::toMediaItem), index, 0L)
         c.prepare()
         c.play()
     }
@@ -106,9 +117,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun previous() = withController { it.seekToPrevious() }
 
-    fun seekTo(positionMs: Long) = withController {
-        it.seekTo(positionMs)
-        _state.update { s -> s.copy(positionMs = positionMs) }
+    fun seekToFraction(fraction: Float) = withController { c ->
+        val target = (c.duration.coerceAtLeast(0) * fraction).toLong()
+        c.seekTo(target)
+        _state.update { s -> s.copy(positionMs = target) }
     }
 
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
@@ -129,10 +141,41 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeQueueItem(index: Int) = withController { it.removeMediaItem(index) }
 
+    /** "Coba lagi" after an error: prepare the same item again and play. */
+    fun retry() = withController { c ->
+        _state.update { it.copy(error = null) }
+        c.prepare()
+        c.play()
+    }
+
     fun dismissError() = _state.update { it.copy(error = null) }
 
-    private inline fun withController(block: (MediaController) -> Unit) {
-        controller?.let(block)
+    /** Results while typing, debounced 300 ms (DESIGN.md). */
+    fun onSearchQueryChange(query: String) {
+        _state.update { it.copy(searchQuery = query) }
+        searchJob?.cancel()
+        if (query.isBlank()) {
+            _state.update { it.copy(searchResults = emptyList()) }
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(300)
+            val results = catalog.search(query.trim())
+            _state.update { it.copy(searchResults = results) }
+        }
+    }
+
+    /**
+     * Runs [block] once the controller is connected. Taps made before the
+     * connection completes used to be dropped silently; now they wait.
+     */
+    private fun withController(block: (MediaController) -> Unit) {
+        val c = controller
+        if (c != null) {
+            block(c)
+        } else {
+            viewModelScope.launch { block(controllerFuture.await()) }
+        }
     }
 
     private fun sync(p: Player) {
@@ -154,7 +197,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 repeatMode = p.repeatMode,
                 positionMs = p.currentPosition,
                 durationMs = p.duration.coerceAtLeast(0),
-                error = if (p.playerError == null) it.error else describe(p.playerError!!),
+                error = p.playerError?.let(::describe) ?: it.error,
             )
         }
     }
@@ -177,11 +220,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             }
             cause = cause.cause
         }
-        return ctx.getString(R.string.error_playback, error.errorCodeName)
+        return ctx.getString(R.string.error_playback)
     }
 
     override fun onCleared() {
         controller?.removeListener(listener)
         MediaController.releaseFuture(controllerFuture)
+    }
+
+    private companion object {
+        const val TAG = "MyoonPlayback"
     }
 }

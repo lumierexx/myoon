@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Single white wave line (DESIGN.md: notification icon). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2a10,10 0,1 0,8.2 15.7a8.3,8.3 0,1 1,0 -11.4A10,10 0,0 0,12 2zM9,9h1.6v6H9zM11.6,7h1.6v10h-1.6zM14.2,10h1.6v4h-1.6z" />
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M2,12C4,7 6,7 8,12S12,17 14,12S18,7 20,12L22,12" />
 </vector>

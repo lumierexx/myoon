@@ -27,6 +27,13 @@ Fitur dan alurnya menargetkan aplikasi referensi internal, tetapi desainnya mili
 - `PlaybackService` memakai `MediaSessionService`.
 - Antrean menyimpan ID lagu, bukan URL. URL dicari saat lagu akan diputar dan dipakai sampai kedaluwarsa. Jika server membalas 403, URL dicari ulang satu kali.
 
+## Desain
+
+Desain resmi ada di [myoon-desain/](myoon-desain/DESIGN.md). Baca `DESIGN.md` dan buka semua gambar di `layar/` sebelum menulis UI. Desain ini menggantikan ikon, warna, dan layar buatan sebelumnya. Jika gambar dan `DESIGN.md` berbeda, ikuti `DESIGN.md`. Judul lagu, artis, sampul, dan lirik di gambar hanya contoh dan tidak boleh masuk ke aplikasi.
+
+- Jangan tampilkan tombol atau menu yang belum berfungsi. Menu Auto-DJ baru muncul di tahap 8.
+- Disclaimer aplikasi tidak resmi ada di halaman Tentang, yang dibuka dari tombol akun.
+
 ## Layar
 
 - **Beranda:** terakhir diputar, sering diputar, dan rekomendasi dari lagu terkait.
@@ -34,7 +41,7 @@ Fitur dan alurnya menargetkan aplikasi referensi internal, tetapi desainnya mili
 - **Koleksi:** lagu disukai, playlist, dan filter.
 - **Pemutar:** warna mengikuti sampul, antrean, acak, ulang, bagikan, dan pilihan perangkat output.
 - **Lirik:** tersinkron dari LRCLIB dan bisa layar penuh.
-- **Navigasi:** navigasi bawah dan mini player bergaya kaca blur dengan pustaka Haze.
+- **Navigasi:** satu dock kaca blur (pustaka Haze) yang menyatukan mini player dan menu.
 - **Bahasa antarmuka:** Indonesia.
 
 ## Batasan
@@ -47,14 +54,22 @@ Fitur dan alurnya menargetkan aplikasi referensi internal, tetapi desainnya mili
 
 ## Urutan kerja
 
-Buat satu commit lokal per tahap dan jangan push. Berhenti untuk laporan singkat di akhir setiap tahap, lalu tunggu persetujuan pengguna sebelum lanjut.
+Buat satu commit lokal per tahap dan jangan push. Berhenti untuk laporan singkat di akhir setiap tahap, lalu tunggu persetujuan pengguna sebelum lanjut. Mulai tahap 2B, setiap tahap langsung membuat layarnya sesuai desain.
 
 1. Kerangka proyek, LICENSE, dan README dengan disclaimer bahwa aplikasi ini tidak resmi dan bisa melanggar ketentuan YouTube.
 2. Pemutar dengan audio uji: tetap berjalan saat layar mati, notifikasi, dan antrean.
-3. Provider YouTube: cari lagu, lalu putar. Tambahkan `SimpleCache` Media3 di folder cache aplikasi dengan batas 512 MB dan penghapusan otomatis lagu lama. Jangan sediakan fitur ekspor.
-4. Koleksi dengan Room: lagu disukai, playlist lokal, dan riwayat.
-5. Beranda, layar pemutar, dan tampilan kaca.
-6. Lirik.
+
+   **2B. Fondasi desain** (disetujui pengguna 2026-12-16):
+   1. Ganti ikon, ikon notifikasi, warna, dan font. Hapus tema oranye-ungu dan tagline lama. Catat Figtree (OFL) di `NOTICE`.
+   2. Buat komponen yang dipakai ulang: dock, garis gelombang, baris lagu, dan tombol putar.
+   3. Buat navigasi dan layar Pemutar sesuai desain, masih dengan audio uji. Daftar audio uji sementara ditaruh di Beranda.
+   4. Jangan tampilkan tombol atau menu yang belum berfungsi. Dock sementara berisi tiga menu, tanpa Auto-DJ.
+   5. Pindahkan disclaimer ke halaman Tentang, yang dibuka dari tombol akun.
+   - Uji di HP uji (Android 16): screenshot tiap layar dibandingkan dengan gambar desain; putar dengan ulang semua dan layar mati minimal 15 menit; cek ukuran font besar dan TalkBack pada dock dan garis gelombang.
+3. Provider YouTube: cari lagu, lalu putar. Tambahkan `SimpleCache` Media3 di folder cache aplikasi dengan batas 512 MB dan penghapusan otomatis lagu lama, tanpa fitur ekspor. **Layar: Cari dan hasilnya.**
+4. Koleksi dengan Room: lagu disukai, playlist lokal, dan riwayat. **Layar: Koleksi.**
+5. **Layar: Beranda dan warna dari sampul.**
+6. **Layar: Lirik** tersinkron dari LRCLIB.
 7. Login YouTube Music, opsional:
    - Aplikasi tetap bisa dipakai penuh tanpa login.
    - Pengguna login sendiri di halaman Google dalam WebView. Jangan membaca atau menyimpan kata sandinya. Jika Google menolak WebView, berhenti dan laporkan.
@@ -62,4 +77,4 @@ Buat satu commit lokal per tahap dan jangan push. Berhenti untuk laporan singkat
    - Cookie hanya dipakai untuk beranda personal, playlist, dan lagu disukai. Pencarian dan stream tetap tanpa login.
    - Tombol keluar menghapus cookie, kunci, dan data WebView.
    - Tampilkan peringatan risiko akun sebelum login.
-8. Auto-DJ: antrean otomatis dari riwayat dan lagu disukai, dengan transisi halus. Semua dihitung di HP. Ajukan rancangannya dulu sebelum menulis kode.
+8. **Auto-DJ**: antrean otomatis dari riwayat dan lagu disukai, dengan transisi halus. Semua dihitung di HP. Ajukan rancangannya dulu sebelum menulis kode. **Layar: Auto-DJ**, dan menu Auto-DJ baru muncul di dock.

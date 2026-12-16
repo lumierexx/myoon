@@ -20,6 +20,10 @@ Kotlin standard library and kotlinx.coroutines
   Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
   Apache License 2.0
 
+Haze (dev.chrisbanes.haze:haze, haze-blur) 2.3.0
+  Copyright Christopher Banes and the Haze project contributors
+  Apache License 2.0
+
 desugar_jdk_libs_nio
   Copyright The Android Open Source Project / Oracle
   GPL-2.0 with Classpath Exception
@@ -36,6 +40,16 @@ original headers and mark the changes in each modified file.
 Bundled assets
 -------------------------------------------------------------------------------
 
-Launcher and notification icons: original work for Myōon, GPL-3.0-or-later.
+Figtree font (app/src/main/res/font/figtree.ttf)
+  Copyright 2022 The Figtree Project Authors
+  (https://github.com/erikdkennedy/figtree)
+  SIL Open Font License 1.1. Full text: docs/myoon-desain/font/OFL.txt,
+  shipped in the APK as assets/licenses/Figtree-OFL.txt.
+
+Myōon logo, launcher icon and design references (docs/myoon-desain/):
+  Supplied by the Myōon project maintainer. The logo, launcher icon and
+  Auto-DJ disc are licensed GPL-3.0-or-later. The screen mockups in
+  docs/myoon-desain/layar/ are design references and are not shipped in the APK.
+Notification icon (single wave line): original work, GPL-3.0-or-later.
 Test tones (app/src/main/assets/test-audio/*.ogg): synthesized by
 tools/generate-test-audio.sh, original work, GPL-3.0-or-later.

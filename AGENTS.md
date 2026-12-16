@@ -2,7 +2,7 @@
 
 Myōon adalah proyek open-source independen untuk streaming musik Android native dengan ID `com.lumierexx.myoon`. Prioritaskan pengalaman streaming inti dan desain orisinal. Gunakan bahasa Indonesia santai untuk diskusi keputusan, serta bahasa Inggris untuk source code, identifier, dan commit message. Bahasa antarmuka aplikasi adalah Indonesia.
 
-Acuan kerja utama adalah [docs/BRIEF.md](docs/BRIEF.md). Jika brief dan file ini bertentangan, tanyakan ke pengguna.
+Acuan kerja utama adalah [docs/BRIEF.md](docs/BRIEF.md). Acuan tampilan adalah [docs/myoon-desain/DESIGN.md](docs/myoon-desain/DESIGN.md) beserta gambar di `docs/myoon-desain/layar/`. Jika gambar dan `DESIGN.md` berbeda, ikuti `DESIGN.md`. Jika brief dan file ini bertentangan, tanyakan ke pengguna.
 
 ## Persyaratan wajib
 
@@ -24,7 +24,8 @@ Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk haru
 
 ## Scope dan batasan
 
-- **Status: implementasi disetujui (2026-12-16).** Kerjakan tahap sesuai urutan di brief. Buat satu commit lokal per tahap, berhenti untuk laporan di akhir setiap tahap, dan tunggu persetujuan pengguna sebelum lanjut.
+- **Status: implementasi disetujui (2026-12-16).** Kerjakan tahap sesuai urutan di brief (1, 2, 2B, 3, …, 8). Buat satu commit lokal per tahap, berhenti untuk laporan di akhir setiap tahap, dan tunggu persetujuan pengguna sebelum lanjut. Mulai tahap 2B, setiap tahap langsung membuat layarnya sesuai desain.
+- Jangan tampilkan tombol atau menu yang belum berfungsi. Disclaimer ada di halaman Tentang (dari tombol akun).
 - Katalog dan stream diambil langsung dari perangkat dengan NewPipe Extractor (akses tidak resmi). README wajib memuat disclaimer bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
 - Dilarang melakukan DRM bypass, pembuatan PoToken, atau menyediakan fitur unduh/ekspor. Jika YouTube meminta login atau verifikasi bot saat memutar lagu, tampilkan error yang jelas tanpa mencari jalan memutar.
 - Pertahankan katalog YouTube Music. Penggantian ke Audius, Jamendo, Internet Archive, file lokal, pemutar embed, atau companion mode membutuhkan perubahan arahan eksplisit dari pengguna. Audio uji hanya untuk tahap pengembangan pemutar.
@@ -33,12 +34,13 @@ Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk haru
 
 Lihat [docs/architecture.md](docs/architecture.md). Pokoknya:
 
-- Modul Gradle `:core` berupa Kotlin murni untuk model, antarmuka `CatalogProvider`/`StreamResolver`/`AccountProvider`, dan logika yang bisa dites. `:app` berisi Android, Compose, dan Media3. Provider YouTube adalah modul tersendiri, satu-satunya tempat NewPipe Extractor boleh diimpor.
+- Modul `:core`, `:app`, dan `:provider-youtube` disetujui pengguna. Modul Gradle `:core` berupa Kotlin murni untuk model, antarmuka `CatalogProvider`/`StreamResolver`/`AccountProvider`, dan logika yang bisa dites. `:app` berisi Android, Compose, dan Media3. Provider YouTube adalah modul tersendiri, satu-satunya tempat NewPipe Extractor boleh diimpor.
 - `PlaybackService` memakai `MediaSessionService`. Antrean menyimpan ID lagu. URL di-resolve saat diputar, di-cache sampai kedaluwarsa, dan di-resolve ulang satu kali saat kena 403.
 
 ## Pengembangan dan verifikasi
 
-- Gunakan Kotlin, Compose dan Material 3, Media3, Room, DataStore, Coroutines/StateFlow, OkHttp, Kotlinx Serialization, Coil, Haze, dan Gradle Kotlin DSL sesuai kebutuhan tahap. Versi dikunci di `gradle/libs.versions.toml`. Verifikasi versi stabil dan dependensi transitif sebelum menambah atau mengubah versi.
+- Gunakan Kotlin, Compose dan Material 3 (tema selalu gelap, tanpa dynamic color, font Figtree), Media3, Room, DataStore, Coroutines/StateFlow, OkHttp, Kotlinx Serialization, Coil, Haze, dan Gradle Kotlin DSL sesuai kebutuhan tahap. Versi dikunci di `gradle/libs.versions.toml`. Verifikasi versi stabil dan dependensi transitif sebelum menambah atau mengubah versi.
 - Gunakan Fedora, VS Code, JDK di `~/develop/jdk-21`, dan SDK di `~/Android/Sdk`. Gunakan toolchain yang sudah berfungsi dan jangan buat emulator. Jalankan build nyata dan uji fitur terkait pada HP uji (Android 16) melalui wireless ADB. Simpan alamat perangkat di catatan lokal yang diabaikan Git. Scrcpy opsional untuk inspeksi UI.
+- Uji UI di HP uji (Android 16): screenshot tiap layar dibandingkan dengan gambar desain, ukuran font besar, dan TalkBack. Uji layar mati minimal 15 menit. Jangan mengirim tap lewat ADB saat pengguna sedang memakai HP.
 - Tulis tes fitur inti dan skenario gagal yang menyentuh playback, antrean, penyimpanan, dan integrasi provider. Catat hasil aktual dan bedakan pemeriksaan toolchain, hasil build, tes otomatis, serta tes manual di perangkat.
 - Perbarui [riset](docs/streaming-research.md), [arsitektur](docs/architecture.md), [roadmap](docs/roadmap.md), dan [progres](docs/progress.md) ketika keputusan atau hasil verifikasi berubah.

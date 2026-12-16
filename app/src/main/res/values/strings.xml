@@ -1,34 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Myōon</string>
-    <string name="tagline">Musik tanpa jeda.</string>
-    <string name="disclaimer_short">Aplikasi tidak resmi. Tidak berafiliasi dengan YouTube atau Google.</string>
-    <string name="test_audio_notice">Mode uji pemutar: nada sintetis, belum terhubung ke katalog.</string>
 
+    <!-- Dock -->
+    <string name="tab_home">Beranda</string>
+    <string name="tab_search">Cari</string>
+    <string name="tab_collection">Koleksi</string>
+    <string name="action_open_player">Buka pemutar</string>
+    <string name="a11y_song_progress">Progres lagu</string>
+    <string name="a11y_seek">Posisi lagu</string>
+    <string name="a11y_time_of">%1$s dari %2$s</string>
+    <string name="now_playing">Sedang diputar</string>
+
+    <!-- Home -->
     <string name="section_test_audio">Audio uji</string>
-    <string name="section_queue">Antrean (%1$d)</string>
-    <string name="queue_empty">Antrean kosong. Ketuk lagu untuk mulai memutar.</string>
-    <string name="nothing_playing">Belum ada yang diputar</string>
-    <string name="connecting">Menghubungkan ke pemutar…</string>
-    <string name="buffering">Memuat…</string>
+    <string name="test_audio_hint">Sementara, sebelum katalog tersambung.</string>
+    <string name="action_account">Akun dan tentang Myōon</string>
+    <string name="action_more">Opsi lain untuk %1$s</string>
 
+    <!-- Search -->
+    <string name="search_title">Mau dengar apa?</string>
+    <string name="search_placeholder">Lagu atau artis</string>
+    <string name="search_clear">Hapus teks pencarian</string>
+    <string name="search_no_results">Tidak ada yang cocok dengan \"%1$s\".</string>
+    <string name="search_test_hint">Untuk sementara, pencarian hanya mencakup audio uji.</string>
+
+    <!-- Collection -->
+    <string name="collection_title">Koleksi</string>
+    <string name="collection_empty">Lagu yang kamu sukai dan playlist-mu akan muncul di sini.</string>
+    <string name="collection_empty_action">Cari lagu</string>
+
+    <!-- Player -->
     <string name="action_play">Putar</string>
     <string name="action_pause">Jeda</string>
     <string name="action_next">Berikutnya</string>
     <string name="action_previous">Sebelumnya</string>
-    <string name="action_shuffle">Acak</string>
+    <string name="action_close_player">Tutup pemutar</string>
     <string name="action_enqueue">Tambah ke antrean</string>
-    <string name="action_remove">Hapus dari antrean</string>
-    <string name="action_dismiss">Tutup</string>
+    <string name="action_remove_from_queue">Hapus %1$s dari antrean</string>
+    <string name="shuffle_on">Acak: aktif</string>
+    <string name="shuffle_off">Acak: mati</string>
     <string name="repeat_off">Ulang: mati</string>
     <string name="repeat_all">Ulang: semua</string>
     <string name="repeat_one">Ulang: satu lagu</string>
+    <string name="queue">Antrean</string>
+    <string name="queue_empty">Antrean kosong.</string>
+    <string name="output">Output</string>
 
+    <!-- About -->
+    <string name="action_back">Kembali</string>
+    <string name="about_title">Tentang</string>
+    <string name="about_version">Versi %1$s</string>
+    <string name="about_disclaimer_title">Aplikasi tidak resmi</string>
+    <string name="about_disclaimer">Myōon adalah aplikasi pihak ketiga yang tidak resmi dan tidak berafiliasi, didukung, atau disponsori oleh YouTube, Google, atau pemegang hak musik mana pun. Katalog dan stream diambil langsung dari perangkat tanpa API resmi. Penggunaannya bisa melanggar Ketentuan Layanan YouTube, dan jika kamu login, akunmu bisa dibatasi oleh Google. Gunakan dengan risiko sendiri.</string>
+    <string name="about_trademark">YouTube dan YouTube Music adalah merek dagang Google LLC dan disebut di sini hanya untuk menjelaskan sumber katalog.</string>
+    <string name="about_license_title">Lisensi</string>
+    <string name="about_license">Myōon adalah perangkat lunak bebas di bawah GNU General Public License versi 3 atau yang lebih baru (GPL-3.0-or-later). Font Figtree dilisensikan di bawah SIL Open Font License 1.1.</string>
+
+    <!-- Errors -->
+    <string name="action_retry">Coba lagi</string>
     <string name="error_login_required">Lagu ini meminta login ke YouTube. Myōon tidak bisa memutarnya tanpa login.</string>
-    <string name="error_bot_check">YouTube meminta verifikasi bahwa kamu bukan bot. Lagu tidak bisa diputar saat ini. Coba lagi nanti.</string>
+    <string name="error_bot_check">YouTube meminta verifikasi bahwa kamu bukan bot. Lagu tidak bisa diputar saat ini.</string>
     <string name="error_not_found">Lagu tidak ditemukan.</string>
     <string name="error_unavailable">Lagu ini tidak tersedia di wilayahmu atau sudah dihapus.</string>
     <string name="error_network">Koneksi bermasalah. Periksa internetmu.</string>
     <string name="error_generic">Lagu tidak bisa diputar.</string>
-    <string name="error_playback">Gagal memutar (%1$s).</string>
+    <string name="error_playback">Gagal memutar lagu.</string>
 </resources>
