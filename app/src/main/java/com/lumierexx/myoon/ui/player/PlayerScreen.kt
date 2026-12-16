@@ -72,6 +72,9 @@ import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.WaveSets
 import com.lumierexx.myoon.ui.components.WavySeekBar
 import com.lumierexx.myoon.ui.components.formatDuration
+import com.lumierexx.myoon.ui.library.MyoonSheet
+import com.lumierexx.myoon.ui.library.SheetFrame
+import com.lumierexx.myoon.ui.library.SheetRow
 import com.lumierexx.myoon.ui.components.silverGlass
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -92,9 +95,12 @@ interface PlayerActions {
     fun setSleepTimer(option: SleepTimerOption)
     fun retry()
     fun dismissError()
+    fun toggleLiked()
+    /** Opens the app-wide "Tambahkan ke Playlist" sheet for the current song. */
+    fun addToPlaylist()
 }
 
-private enum class Sheet { None, Queue, Timer }
+private enum class Sheet { None, Queue, Timer, Options }
 
 /** Accent of the atmosphere; becomes the cover colour in stage 5. */
 private val Atmosphere = MyoonColors.Primary
@@ -105,7 +111,7 @@ private val Atmosphere = MyoonColors.Primary
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) {
+fun PlayerScreen(state: PlayerUiState, liked: Boolean, actions: PlayerActions, modifier: Modifier = Modifier) {
     val current = state.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
     val context = LocalContext.current
@@ -131,13 +137,13 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
                         .requiredHeight(520.dp)
                         .background(Brush.verticalGradient(listOf(Atmosphere.copy(alpha = 0.14f), MyoonColors.Surface.copy(alpha = 0f)))),
                 )
-                HeroOverlay(state, actions, heroHaze)
+                HeroOverlay(state, liked, actions, heroHaze, onOptions = { sheet = Sheet.Options })
             }
             Column(
                 Modifier.padding(horizontal = Space.page).padding(bottom = Space.xl),
                 verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
-                state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError) }
+                state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError, autoResume = it.autoResume) }
                 SeekBlock(state, actions)
                 PrimaryControls(state, actions, onTimer = { sheet = Sheet.Timer })
                 UtilityRow(
@@ -151,15 +157,7 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
     }
 
     if (sheet != Sheet.None) {
-        val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-        ModalBottomSheet(
-            onDismissRequest = { sheet = Sheet.None },
-            sheetState = sheetState,
-            containerColor = MyoonColors.SurfaceSecondary,
-            scrimColor = MyoonColors.Surface.copy(alpha = 0.80f),
-            shape = RoundedCornerShape(topStart = Radius.x2l, topEnd = Radius.x2l),
-            dragHandle = null,
-        ) {
+        MyoonSheet(onDismiss = { sheet = Sheet.None }) {
             when (sheet) {
                 Sheet.Queue -> SheetFrame(stringResource(R.string.queue), onClose = { sheet = Sheet.None }) {
                     QueueList(state, actions)
@@ -168,6 +166,31 @@ fun PlayerScreen(state: PlayerUiState, actions: PlayerActions, modifier: Modifie
                     TimerList(state.sleepTimer) {
                         actions.setSleepTimer(it)
                         sheet = Sheet.None
+                    }
+                }
+                Sheet.Options -> SheetFrame(stringResource(R.string.song_options), onClose = { sheet = Sheet.None }) {
+                    Column {
+                        SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), {
+                            sheet = Sheet.None
+                            actions.addToPlaylist()
+                        })
+                        RowDivider()
+                        SheetRow(
+                            if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
+                            stringResource(if (liked) R.string.action_unlike else R.string.action_like),
+                            {
+                                sheet = Sheet.None
+                                actions.toggleLiked()
+                            },
+                            tint = if (liked) MyoonColors.Primary else MyoonColors.TextSecondary,
+                        )
+                        if (current?.shareUrl != null) {
+                            RowDivider()
+                            SheetRow(Symbols.Share, stringResource(R.string.share), {
+                                sheet = Sheet.None
+                                shareTrack(context, current)
+                            })
+                        }
                     }
                 }
                 Sheet.None -> Unit
@@ -202,7 +225,7 @@ private fun Hero(state: PlayerUiState, heroHaze: HazeState) {
 
 /** Floating glass top bar and the track info at the bottom of the hero. */
 @Composable
-private fun HeroOverlay(state: PlayerUiState, actions: PlayerActions, heroHaze: HazeState) {
+private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, onOptions: () -> Unit) {
     val current = state.current
     val glass = LocalGlass.current
     Box(Modifier.fillMaxWidth().height(380.dp)) {
@@ -230,20 +253,40 @@ private fun HeroOverlay(state: PlayerUiState, actions: PlayerActions, heroHaze: 
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                 )
-                // Keeps the label centred; the design's ⋮ menu has no working entries yet.
-                Spacer(Modifier.width(48.dp))
+                IconButton48(
+                    Symbols.MoreVert,
+                    stringResource(R.string.action_song_options),
+                    onOptions,
+                    iconSize = 22.dp,
+                    tint = MyoonColors.TextPrimary,
+                    background = Modifier.silverGlass(CircleShape),
+                )
             }
         }
-        Column(
+        // `absolute bottom-md px-page flex justify-between gap-md`: title block and the heart.
+        Row(
             Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .padding(horizontal = Space.page)
                 .padding(bottom = Space.md),
-            verticalArrangement = Arrangement.spacedBy(Space.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            OneLine(current?.title.orEmpty(), MyoonType.SectionHeading, MyoonColors.TextPrimary)
-            OneLine(current?.subtitle.orEmpty(), MyoonType.BodyMd, MyoonColors.TextSecondary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                OneLine(current?.title.orEmpty(), MyoonType.SectionHeading, MyoonColors.TextPrimary)
+                OneLine(current?.subtitle.orEmpty(), MyoonType.BodyMd, MyoonColors.TextSecondary)
+            }
+            if (current != null) {
+                val title = current.title
+                IconButton48(
+                    if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
+                    stringResource(if (liked) R.string.action_unlike_a11y else R.string.action_like_a11y, title),
+                    actions::toggleLiked,
+                    iconSize = 24.dp,
+                    tint = if (liked) MyoonColors.Primary else MyoonColors.TextSecondary,
+                )
+            }
         }
     }
 }
@@ -328,29 +371,10 @@ private fun UtilityRow(state: PlayerUiState, actions: PlayerActions, onShare: ()
                 actions::cycleRepeat,
                 tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MyoonColors.TextSecondary else MyoonColors.Primary,
             )
+            if (state.current != null) IconButton48(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), actions::addToPlaylist)
             if (state.current?.shareUrl != null) IconButton48(Symbols.Share, stringResource(R.string.share), onShare)
             IconButton48(Symbols.QueueMusic, stringResource(R.string.queue_open), onQueue)
         }
-    }
-}
-
-/** Solid graphite sheet: handle, title, close, content (`p-xl gap-md`). */
-@Composable
-private fun SheetFrame(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .border(1.dp, MyoonColors.Outline, RoundedCornerShape(topStart = Radius.x2l, topEnd = Radius.x2l))
-            .padding(Space.xl)
-            .navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(Space.md),
-    ) {
-        Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(MyoonColors.SurfaceElevated, CircleShape))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, modifier = Modifier.weight(1f))
-            IconButton48(Symbols.Close, stringResource(R.string.close_sheet), onClose, iconSize = 22.dp)
-        }
-        content()
     }
 }
 

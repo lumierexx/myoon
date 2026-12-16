@@ -9,7 +9,9 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
@@ -118,5 +120,32 @@ class PlaybackServiceTest {
         var cause: Throwable? = c.playerError
         // The error crosses a process boundary only as code + message.
         assertTrue(c.playerError!!.message.orEmpty().isNotEmpty() || cause != null)
+    }
+
+    @Test
+    fun playedSongGoesToHistoryAndQueueIsSaved() = withController { c ->
+        val graph = context.appGraph
+        c.setMediaItems(tracks.map { it.toMediaItem() }, 1, 0L)
+        c.prepare()
+        c.play()
+        awaitCondition { c.isPlaying && c.currentMediaItemIndex == 1 }
+        // History and queue are written off the main thread: poll the database.
+        withTimeout(10_000) {
+            while (withContext(Dispatchers.IO) { graph.library.recentTracks(1).first() }.firstOrNull()?.id?.value != "uji-2") delay(100)
+        }
+        withTimeout(10_000) {
+            while (withContext(Dispatchers.IO) { graph.queueStore.load() }?.tracks?.map { it.id.value } != listOf("uji-1", "uji-2", "uji-3")) delay(100)
+        }
+        c.pause()
+        awaitCondition { !c.isPlaying }
+        val position = c.currentPosition
+        // Pausing saves the position (index 1, within a second of the player's).
+        withTimeout(10_000) {
+            while (true) {
+                val saved = withContext(Dispatchers.IO) { graph.queueStore.load() }
+                if (saved != null && saved.index == 1 && kotlin.math.abs(saved.positionMs - position) < 1_000) break
+                delay(100)
+            }
+        }
     }
 }

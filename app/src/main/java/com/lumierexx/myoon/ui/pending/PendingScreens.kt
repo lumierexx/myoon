@@ -52,9 +52,8 @@ import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 
 /*
- * Screens whose data does not exist yet: Koleksi (stage 4), Lirik (stage 6),
- * Auto-DJ (stage 8) and Profil (stage 7). They are previews only, not in the
- * navigation; their texts move to string resources when they go live. The
+ * Screens whose data does not exist yet: Lirik (stage 6) and Auto-DJ
+ * (stage 8). They are previews only, not in the navigation; their texts move to string resources when they go live. The
  * sample names below are placeholders, never shown in the running app.
  */
 
@@ -81,72 +80,6 @@ private fun Chip(text: String, active: Boolean) {
 private fun ChipRow(items: List<String>, active: Int) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
         items.forEachIndexed { i, t -> Chip(t, i == active) }
-    }
-}
-
-// ---------------------------------------------------------------- Koleksi
-
-@Composable
-fun CollectionPreviewScreen(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
-        BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 164.dp)) {
-            PageHeader("Koleksi") {
-                IconButton48(Symbols.Add, "Buat playlist baru", {}, iconSize = 22.dp, tint = MyoonColors.TextPrimary, background = ProfileCircle)
-                IconButton48(Symbols.Person, "Profil Myōon", {}, iconSize = 22.dp, background = ProfileCircle)
-            }
-            Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .background(MyoonColors.SurfaceSecondary, CircleShape)
-                        .border(1.dp, MyoonColors.Outline, CircleShape)
-                        .padding(horizontal = Space.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                ) {
-                    Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.padding(start = Space.sm).size(20.dp))
-                    Text("Cari dalam koleksi...", style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
-                }
-                ChipRow(listOf("Semua", "Lagu Disukai", "Playlist", "Album", "Artis", "Riwayat"), 0)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.heightIn(min = 48.dp).weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                    ) {
-                        Icon(Symbols.SwapVert, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(18.dp))
-                        Text("Terbaru diputar", style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
-                    }
-                    IconButton48(Symbols.ViewList, "Ubah tampilan daftar atau grid", {})
-                }
-                val cards = listOf("Lagu Disukai" to "42 lagu", "Playlist Satu" to "Playlist · 24 lagu", "Album Satu" to "Album · Artis", "Album Dua" to "Album · Artis")
-                cards.chunked(2).forEachIndexed { r, pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
-                        pair.forEachIndexed { c, (title, sub) ->
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                                val shape = RoundedCornerShape(Radius.xl)
-                                if (r == 0 && c == 0) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(1f)
-                                            .background(MyoonColors.SurfaceElevated, shape)
-                                            .border(1.dp, MyoonColors.Outline, shape),
-                                        contentAlignment = Alignment.Center,
-                                    ) { Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(40.dp)) }
-                                } else {
-                                    Artwork(null, Modifier.fillMaxWidth().aspectRatio(1f), shape)
-                                }
-                                OneLine(title, MyoonType.SongTitle, MyoonColors.TextPrimary)
-                                OneLine(sub, MyoonType.ArtistName, MyoonColors.TextSecondary)
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -305,93 +238,7 @@ fun AutoDjPreviewScreen(modifier: Modifier = Modifier) {
     }
 }
 
-// ---------------------------------------------------------------- Profil
-
-@Composable
-fun ProfilePreviewScreen(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
-        BackgroundWaves(WaveSets.Two220, areaHeight = 320.dp, svgHeight = 220.dp, opacity = 0.16f)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 164.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = Space.lg, bottom = Space.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton48(Symbols.ArrowBack, "Kembali ke Beranda", {}, iconSize = 24.dp)
-                Text("Profil", style = MyoonType.LabelMd, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(48.dp))
-            }
-            Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.xl)) {
-                Column(
-                    Modifier.fillMaxWidth().padding(top = Space.sm),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Space.md),
-                ) {
-                    Box(
-                        Modifier.size(84.dp).background(MyoonColors.SurfaceSecondary, CircleShape).border(1.dp, MyoonColors.Outline, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Symbols.Person, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(36.dp)) }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        Text("Nama Akun", style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary)
-                        Text("@akun · Perangkat Lokal", style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    listOf("0" to "Disukai", "0" to "Playlist", "0" to "Riwayat").forEach { (n, label) ->
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .background(MyoonColors.SurfaceSecondary, RoundedCornerShape(Radius.x2l))
-                                .border(1.dp, MyoonColors.Outline, RoundedCornerShape(Radius.x2l))
-                                .padding(Space.md),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Space.xs),
-                        ) {
-                            Text(n, style = MyoonType.SectionHeading.copy(fontFeatureSettings = "tnum"), color = MyoonColors.TextPrimary)
-                            Text(label, style = MyoonType.MetaSm, color = MyoonColors.TextSecondary)
-                        }
-                    }
-                }
-                val shape = RoundedCornerShape(Radius.x2l)
-                Column(Modifier.fillMaxWidth().background(MyoonColors.SurfaceSecondary, shape).border(1.dp, MyoonColors.Outline, shape)) {
-                    val rows = listOf(
-                        Triple(Symbols.FavoriteFilled, "Lagu Disukai", "0 lagu tersimpan"),
-                        Triple(Symbols.DeleteSweep, "Hapus riwayat putar", "0 lagu di riwayat"),
-                        Triple(Symbols.Speed, "Mode ringan", "Mati · Kaca buram aktif"),
-                        Triple(Symbols.Info, "Tentang Myōon", "Versi · Lisensi & kredit"),
-                    )
-                    rows.forEachIndexed { i, (icon, title, sub) ->
-                        if (i > 0) RowDivider()
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Space.lg, vertical = Space.md),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Space.md),
-                        ) {
-                            Icon(icon, null, tint = if (i == 0) MyoonColors.Primary else MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
-                                Text(sub, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
-                            }
-                            if (i == 2) {
-                                Box(
-                                    Modifier.size(48.dp, 28.dp).background(MyoonColors.SurfaceElevated, CircleShape)
-                                        .border(1.dp, MyoonColors.Outline, CircleShape).padding(Space.xs),
-                                ) { Box(Modifier.size(20.dp).background(MyoonColors.Primary, CircleShape)) }
-                            } else {
-                                Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Previews
-
-@Preview(widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF080809)
-@Composable
-private fun CollectionPreview() = MyoonTheme { CollectionPreviewScreen() }
 
 @Preview(widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF080809)
 @Composable
@@ -404,7 +251,3 @@ private fun LyricsFailedPreview() = MyoonTheme { LyricsPreviewScreen(LyricsPrevi
 @Preview(widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF080809)
 @Composable
 private fun AutoDjPreview() = MyoonTheme { AutoDjPreviewScreen() }
-
-@Preview(widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF080809)
-@Composable
-private fun ProfilePreview() = MyoonTheme { ProfilePreviewScreen() }

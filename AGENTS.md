@@ -25,7 +25,7 @@ Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk haru
 ## Scope dan batasan
 
 - **Status: implementasi disetujui (2026-12-16).** Kerjakan tahap sesuai urutan di brief (1, 2, 2B, 3, …, 8). Buat satu commit lokal per tahap, berhenti untuk laporan di akhir setiap tahap, dan tunggu persetujuan pengguna sebelum lanjut. Mulai tahap 2B, setiap tahap langsung membuat layarnya sesuai desain.
-- Jangan tampilkan tombol atau menu yang belum berfungsi. Keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo. Layar yang datanya belum ada cukup jadi `@Preview` dan belum masuk navigasi. Disclaimer ada di halaman Tentang (dari tombol akun).
+- Jangan tampilkan tombol atau menu yang belum berfungsi. Keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo. Layar yang datanya belum ada cukup jadi `@Preview` dan belum masuk navigasi. Disclaimer ada di halaman Tentang (tombol akun → Profil → Tentang).
 - Katalog dan stream diambil langsung dari perangkat dengan NewPipe Extractor (akses tidak resmi). README wajib memuat disclaimer bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
 - Dilarang melakukan DRM bypass, pembuatan PoToken, atau menyediakan fitur unduh/ekspor. Jika YouTube meminta login atau verifikasi bot saat memutar lagu, tampilkan error yang jelas tanpa mencari jalan memutar.
 - Pertahankan katalog YouTube Music. Penggantian ke Audius, Jamendo, Internet Archive, file lokal, pemutar embed, atau companion mode membutuhkan perubahan arahan eksplisit dari pengguna. Audio uji hanya untuk tahap pengembangan pemutar.
@@ -39,7 +39,7 @@ Lihat [docs/architecture.md](docs/architecture.md). Pokoknya:
 
 ## Pengembangan dan verifikasi
 
-- Gunakan Kotlin, Compose dan Material 3 (tema selalu gelap, tanpa dynamic color, font Figtree), Media3, Room, DataStore, Coroutines/StateFlow, OkHttp, Kotlinx Serialization, Coil, Haze, dan Gradle Kotlin DSL sesuai kebutuhan tahap. Versi dikunci di `gradle/libs.versions.toml`. Verifikasi versi stabil dan dependensi transitif sebelum menambah atau mengubah versi.
+- Gunakan Kotlin, Compose dan Material 3 (tema selalu gelap, tanpa dynamic color, font Figtree), Media3, Room (juga untuk pengaturan kecil; tes Room di laptop memakai Robolectric), Coroutines/StateFlow, OkHttp, Kotlinx Serialization, Coil, Haze, dan Gradle Kotlin DSL sesuai kebutuhan tahap. Versi dikunci di `gradle/libs.versions.toml`. Verifikasi versi stabil dan dependensi transitif sebelum menambah atau mengubah versi.
 - Gunakan Fedora, VS Code, JDK di `~/develop/jdk-21`, dan SDK di `~/Android/Sdk`. Gunakan toolchain yang sudah berfungsi dan jangan buat emulator. Jalankan build nyata dan uji fitur terkait pada HP uji (Android 16) melalui wireless ADB. Simpan alamat perangkat di catatan lokal yang diabaikan Git. Scrcpy opsional untuk inspeksi UI.
 - Uji UI di HP uji (Android 16): screenshot tiap layar dibandingkan dengan gambar desain, ukuran font besar, dan TalkBack. Uji layar mati minimal 15 menit. Jangan mengirim tap lewat ADB saat pengguna sedang memakai HP.
 - Tulis tes fitur inti dan skenario gagal yang menyentuh playback, antrean, penyimpanan, dan integrasi provider. Catat hasil aktual dan bedakan pemeriksaan toolchain, hasil build, tes otomatis, serta tes manual di perangkat.

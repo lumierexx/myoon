@@ -2,51 +2,110 @@
 package com.lumierexx.myoon.data
 
 import android.content.Context
-import kotlinx.coroutines.flow.MutableStateFlow
+import android.content.SharedPreferences
+import android.util.Log
+import androidx.room.withTransaction
+import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.db.SearchEntity
+import com.lumierexx.myoon.data.db.SettingEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
- * Small on-device preferences: "Mode ringan" and recent searches. Stays on
- * the device (the app has allowBackup=false). Moves to Room/DataStore when
- * stage 4 adds the database.
+ * "Mode ringan" and recent searches, stored in the Room database. Values
+ * from before stage 4 (SharedPreferences "myoon_prefs") are moved over once
+ * by [migrateLegacy] and only then removed from the old file.
  */
-class LocalPrefs(context: Context) {
-    private val prefs = context.getSharedPreferences("myoon_prefs", Context.MODE_PRIVATE)
+class LocalPrefs(
+    private val db: MyoonDatabase,
+    private val scope: CoroutineScope,
+    private val legacy: SharedPreferences? = null,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val dao = db.prefs()
 
-    private val _lightMode = MutableStateFlow(prefs.getBoolean(KEY_LIGHT_MODE, false))
-    val lightMode: StateFlow<Boolean> = _lightMode.asStateFlow()
+    val lightMode: StateFlow<Boolean> = dao.setting(KEY_LIGHT_MODE)
+        .map { it == "1" }
+        .stateIn(scope, SharingStarted.Eagerly, legacy?.getBoolean(LEGACY_LIGHT_MODE, false) ?: false)
 
-    fun setLightMode(on: Boolean) {
-        prefs.edit().putBoolean(KEY_LIGHT_MODE, on).apply()
-        _lightMode.value = on
+    val searchHistory: StateFlow<List<String>> = dao.searches(MAX_HISTORY)
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Writes run one by one in call order (a later search must stay newer). */
+    private val writes = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    init {
+        scope.launch {
+            for (write in writes) runCatching { write() }.onFailure { Log.w(TAG, "prefs write failed", it) }
+        }
+        if (legacy != null) write { migrateLegacy() }
     }
 
-    private val _history = MutableStateFlow(readHistory())
-    val searchHistory: StateFlow<List<String>> = _history.asStateFlow()
+    private fun write(block: suspend () -> Unit) {
+        writes.trySend(block)
+    }
+
+    fun setLightMode(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_LIGHT_MODE, if (on) "1" else "0")) }
 
     /** Most recent first, case-insensitive de-duplication, at most [MAX_HISTORY]. */
     fun addSearch(query: String) {
-        val q = query.trim()
+        val q = query.trim().replace('\n', ' ')
         if (q.isEmpty()) return
-        writeHistory((listOf(q) + _history.value.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_HISTORY))
+        val at = now()
+        write { insertSearch(q, at) }
     }
 
-    fun removeSearch(query: String) = writeHistory(_history.value - query)
+    fun removeSearch(query: String) = write { dao.deleteSearch(keyOf(query)) }
 
-    fun clearSearches() = writeHistory(emptyList())
+    fun clearSearches() = write { dao.clearSearches() }
 
-    private fun readHistory(): List<String> =
-        prefs.getString(KEY_HISTORY, null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
-
-    private fun writeHistory(list: List<String>) {
-        prefs.edit().putString(KEY_HISTORY, list.joinToString("\n") { it.replace('\n', ' ') }).apply()
-        _history.value = list
+    private suspend fun insertSearch(query: String, at: Long) = db.withTransaction {
+        dao.upsertSearch(SearchEntity(keyOf(query), query, at))
+        dao.trimSearches(MAX_HISTORY)
     }
 
-    private companion object {
-        const val KEY_LIGHT_MODE = "light_mode"
-        const val KEY_HISTORY = "search_history"
+    /**
+     * Copies the stage-3 SharedPreferences into the database, then clears
+     * them. Safe to run again: if the process dies in between, the copy
+     * repeats with the same keys and no entry is lost or doubled.
+     */
+    suspend fun migrateLegacy() {
+        val old = legacy ?: return
+        if (!old.contains(LEGACY_LIGHT_MODE) && !old.contains(LEGACY_HISTORY)) return
+        val history = old.getString(LEGACY_HISTORY, null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+        val base = now()
+        db.withTransaction {
+            if (old.contains(LEGACY_LIGHT_MODE) && dao.settingNow(KEY_LIGHT_MODE) == null) {
+                dao.putSetting(SettingEntity(KEY_LIGHT_MODE, if (old.getBoolean(LEGACY_LIGHT_MODE, false)) "1" else "0"))
+            }
+            // Old list is newest first; keep that order with descending timestamps.
+            history.take(MAX_HISTORY).forEachIndexed { i, q ->
+                // Insert-if-absent: a search made after an interrupted migration stays newer.
+                dao.insertSearchIfAbsent(SearchEntity(keyOf(q), q.trim(), base - MIGRATION_OFFSET_MS - i))
+            }
+            dao.trimSearches(MAX_HISTORY)
+        }
+        old.edit().remove(LEGACY_LIGHT_MODE).remove(LEGACY_HISTORY).commit()
+    }
+
+    companion object {
         const val MAX_HISTORY = 20
+        private const val TAG = "MyoonPrefs"
+        const val LEGACY_FILE = "myoon_prefs"
+        private const val LEGACY_LIGHT_MODE = "light_mode"
+        private const val LEGACY_HISTORY = "search_history"
+        private const val KEY_LIGHT_MODE = "light_mode"
+        private const val MIGRATION_OFFSET_MS = 1_000L
+
+        fun legacyPrefs(context: Context): SharedPreferences =
+            context.getSharedPreferences(LEGACY_FILE, Context.MODE_PRIVATE)
+
+        private fun keyOf(query: String) = query.trim().lowercase(Locale.ROOT)
     }
 }

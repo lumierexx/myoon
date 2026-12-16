@@ -58,6 +58,7 @@ private val Credits = listOf(
     "Myōon" to "GPL-3.0-or-later",
     "Jetpack Compose & Material 3" to "Apache 2.0",
     "AndroidX Media3" to "Apache 2.0",
+    "AndroidX Room" to "Apache 2.0",
     "NewPipe Extractor" to "GPL-3.0-or-later",
     "Mozilla Rhino" to "MPL 2.0",
     "jsoup" to "MIT",

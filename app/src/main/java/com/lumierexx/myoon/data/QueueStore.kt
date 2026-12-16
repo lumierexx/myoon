@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.data
+
+import androidx.room.withTransaction
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.db.QueueItemEntity
+import com.lumierexx.myoon.data.db.SettingEntity
+import com.lumierexx.myoon.data.db.toEntity
+
+/** The queue as it was when the app was closed. */
+data class SavedQueue(val tracks: List<Track>, val index: Int, val positionMs: Long)
+
+/** Keeps the last queue (IDs plus metadata) and the playback position. */
+class QueueStore(private val db: MyoonDatabase) {
+    private val queue = db.queue()
+    private val prefs = db.prefs()
+
+    suspend fun save(tracks: List<Track>, index: Int, positionMs: Long) = db.withTransaction {
+        db.library().upsertTracks(tracks.distinctBy { it.id }.map { it.toEntity() })
+        queue.clear()
+        queue.insert(tracks.mapIndexed { i, t -> QueueItemEntity(i, t.id.value) })
+        savePosition(index, positionMs)
+    }
+
+    suspend fun savePosition(index: Int, positionMs: Long) {
+        prefs.putSetting(SettingEntity(KEY_INDEX, index.toString()))
+        prefs.putSetting(SettingEntity(KEY_POSITION, positionMs.coerceAtLeast(0).toString()))
+    }
+
+    /** Null when nothing was saved. The index is clamped to the restored list. */
+    suspend fun load(): SavedQueue? {
+        val tracks = queue.queueTracks().map { it.toTrack() }
+        if (tracks.isEmpty()) return null
+        val index = prefs.settingNow(KEY_INDEX)?.toIntOrNull()?.coerceIn(tracks.indices) ?: 0
+        val position = prefs.settingNow(KEY_POSITION)?.toLongOrNull()?.coerceAtLeast(0) ?: 0L
+        return SavedQueue(tracks, index, position)
+    }
+
+    private companion object {
+        const val KEY_INDEX = "queue.index"
+        const val KEY_POSITION = "queue.position_ms"
+    }
+}

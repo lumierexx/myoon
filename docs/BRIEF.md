@@ -72,7 +72,15 @@ Buat satu commit lokal per tahap dan jangan push. Berhenti untuk laporan singkat
    - **3A.** Buktikan dulu: 5 lagu berbeda bersuara minimal 60 detik di HP uji (Android 16) lewat Wi-Fi, tanpa rute default lewat VPN.
    - **3B.** Terapkan desain final ke semua layar yang ada. Bandingkan screenshot HP uji (Android 16) dengan screenshot HTML satu per satu.
    - **3C.** Hubungkan Cari ke YouTube Music: hasil, sampul asli, riwayat, memuat, kosong, gagal. Tampilkan alasan gagal yang jelas; untuk verifikasi bot tambahkan "Kalau memakai VPN, coba matikan dulu." Tambahkan SimpleCache 512 MB; audio uji hanya di build debug. Uji lagu panjang, lagu tidak tersedia, mode pesawat, pindah Wi-Fi ke data seluler, build release di HP, dan layar mati 30 menit dengan lagu asli (tanya pengguna dulu kapan HP bebas).
-4. Koleksi dengan Room: lagu disukai, playlist lokal, dan riwayat. **Layar: Koleksi.**
+4. Koleksi dengan Room: lagu disukai, playlist lokal, dan riwayat. **Layar: Koleksi.** (Disetujui pengguna 2026-12-17.)
+   - Room untuk lagu disukai, playlist lokal, riwayat putar, dan antrean terakhir. Riwayat pencarian dan Mode Ringan pindah ke penyimpanan permanen tanpa menghilangkan data yang ada.
+   - Koleksi dan Profil aktif sesuai desain final dan masuk ke navigasi. Profil hanya menampilkan data lokal, tanpa nama atau foto contoh.
+   - Tombol yang kini berfungsi dimunculkan: suka, tambah ke playlist, dan menu ⋮ di baris lagu dan Pemutar.
+   - Playlist: buat, ganti nama, hapus dengan konfirmasi, tambah, hapus, dan urutkan lagu.
+   - Beranda berisi "Baru Diputar" dan "Lagu Disukai" dari data asli.
+   - Antrean dan posisi lagu kembali dalam keadaan jeda setelah aplikasi ditutup.
+   - Lagu yang berhenti karena jaringan putus dilanjutkan otomatis saat online lagi, maksimal 10 menit setelah putus. Tidak berlaku jika pengguna sudah menekan jeda, dan tidak untuk verifikasi bot atau lagu tidak tersedia.
+   - Tes database, migrasi data lama, antrean, dan lanjut otomatis. Screenshot Koleksi, Profil, dan Beranda dibandingkan dengan desain final.
 5. **Layar: Beranda dan warna dari sampul.**
 6. **Layar: Lirik** tersinkron dari LRCLIB.
 7. Login YouTube Music, opsional:

@@ -44,6 +44,16 @@ import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
 import com.lumierexx.myoon.ui.home.HomeScreen
+import com.lumierexx.myoon.ui.library.AddToPlaylistSheet
+import com.lumierexx.myoon.ui.library.CollectionActions
+import com.lumierexx.myoon.ui.library.CollectionFilter
+import com.lumierexx.myoon.ui.library.CollectionScreen
+import com.lumierexx.myoon.ui.library.LibraryEnvironment
+import com.lumierexx.myoon.ui.library.LibraryViewModel
+import com.lumierexx.myoon.ui.library.LocalLibrary
+import com.lumierexx.myoon.ui.library.ProfileScreen
+import com.lumierexx.myoon.ui.library.TrackActions
+import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.ui.player.PlayerActions
 import com.lumierexx.myoon.ui.player.PlayerScreen
 import com.lumierexx.myoon.ui.player.PlayerViewModel
@@ -55,16 +65,22 @@ import com.lumierexx.myoon.ui.theme.Space
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
-/** App shell: Beranda and Cari under the floating dock; Pemutar and Tentang on top. */
+/** App shell: Beranda, Cari and Koleksi under the floating dock; Pemutar, Profil and Tentang on top. */
 @UnstableApi
 @Composable
-fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, prefs: LocalPrefs) {
+fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryViewModel, prefs: LocalPrefs) {
     val state by vm.state.collectAsStateWithLifecycle()
     val searchState by search.state.collectAsStateWithLifecycle()
+    val libraryState by library.state.collectAsStateWithLifecycle()
     val lightMode by prefs.lightMode.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var profileOpen by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    var collectionFilter by rememberSaveable { mutableStateOf(CollectionFilter.All) }
+    var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Song waiting for "Tambahkan ke Playlist" (rows, Pemutar).
+    var addTarget by remember { mutableStateOf<Track?>(null) }
     val haze = rememberHazeState()
     val density = LocalDensity.current
     var dockPx by remember { mutableIntStateOf(0) }
@@ -72,9 +88,19 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, prefs: LocalPrefs) 
     val current = state.current
     LaunchedEffect(current == null) { if (current == null) playerOpen = false }
 
+    val overlay = playerOpen || profileOpen || aboutOpen
     BackHandler(enabled = playerOpen) { playerOpen = false }
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
-    BackHandler(enabled = !playerOpen && !aboutOpen && tab != DockTab.Home) { tab = DockTab.Home }
+    BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
+    BackHandler(enabled = !overlay && tab == DockTab.Collection && openPlaylistId != null) { openPlaylistId = null }
+    BackHandler(enabled = !overlay && tab != DockTab.Home && !(tab == DockTab.Collection && openPlaylistId != null)) { tab = DockTab.Home }
+
+    fun openCollection(filter: CollectionFilter, playlist: Long? = null) {
+        collectionFilter = filter
+        openPlaylistId = playlist
+        profileOpen = false
+        tab = DockTab.Collection
+    }
 
     // Lists scroll under the dock: pad by the dock height plus 12 dp margin and a gap.
     val bottomPadding = with(density) { dockPx.toDp() } + 36.dp
@@ -93,19 +119,60 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, prefs: LocalPrefs) 
             override fun setSleepTimer(option: SleepTimerOption) = vm.setSleepTimer(option)
             override fun retry() = vm.retry()
             override fun dismissError() = vm.dismissError()
+            override fun toggleLiked() {
+                vm.state.value.current?.let { library.toggleLiked(it.toTrack()) }
+            }
+            override fun addToPlaylist() {
+                addTarget = vm.state.value.current?.toTrack()
+            }
+        }
+    }
+    val trackActions = remember(vm, library) {
+        object : TrackActions {
+            override fun playNext(track: Track) = vm.playNext(track)
+            override fun enqueue(track: Track) = vm.enqueue(track)
+            override fun toggleLiked(track: Track) = library.toggleLiked(track)
+            override fun addToPlaylist(track: Track) {
+                addTarget = track
+            }
+        }
+    }
+    val collectionActions = remember(vm, library) {
+        object : CollectionActions {
+            override fun play(tracks: List<Track>, index: Int, fromPlaylist: Long?) {
+                vm.playTracks(tracks, index)
+                fromPlaylist?.let(library::markPlaylistPlayed)
+            }
+            override fun createPlaylist(name: String) = library.createPlaylist(name)
+            override fun renamePlaylist(id: Long, name: String) = library.renamePlaylist(id, name)
+            override fun deletePlaylist(id: Long) = library.deletePlaylist(id)
+            override fun removeFromPlaylist(playlistId: Long, track: Track) = library.removeFromPlaylist(playlistId, track)
+            override fun movePlaylistTrack(playlistId: Long, from: Int, to: Int) = library.movePlaylistTrack(playlistId, from, to)
+            override fun playlistTracks(id: Long) = library.playlistTracks(id)
+            override fun openProfile() {
+                profileOpen = true
+            }
+            override fun openSearch() {
+                tab = DockTab.Search
+            }
         }
     }
 
-    CompositionLocalProvider(LocalGlass provides GlassEnvironment(haze, lightMode)) {
+    CompositionLocalProvider(
+        LocalGlass provides GlassEnvironment(haze, lightMode),
+        LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
+    ) {
         Box(Modifier.fillMaxSize().background(MyoonColors.Surface)) {
             Box(Modifier.fillMaxSize().hazeSource(haze)) {
                 when (tab) {
                     DockTab.Home -> HomeScreen(
+                        library = libraryState,
                         testTracks = state.library,
                         currentTrackId = current?.mediaId,
                         onPlay = vm::playTracks,
-                        onEnqueue = vm::enqueue,
-                        onAccount = { aboutOpen = true },
+                        onOpenLiked = { openCollection(CollectionFilter.Liked) },
+                        onOpenPlaylist = { openCollection(CollectionFilter.All, it) },
+                        onAccount = { profileOpen = true },
                         onSearch = { tab = DockTab.Search },
                         bottomPadding = bottomPadding,
                     )
@@ -118,9 +185,17 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, prefs: LocalPrefs) 
                         onRemoveHistory = search::removeHistory,
                         onClearHistory = search::clearHistory,
                         onPlay = vm::playTracks,
-                        onEnqueue = vm::enqueue,
-                        onPlayNext = vm::playNext,
-                        onAccount = { aboutOpen = true },
+                        onAccount = { profileOpen = true },
+                        bottomPadding = bottomPadding,
+                    )
+                    DockTab.Collection -> CollectionScreen(
+                        state = libraryState,
+                        filter = collectionFilter,
+                        onFilter = { collectionFilter = it },
+                        openPlaylistId = openPlaylistId,
+                        onOpenPlaylist = { openPlaylistId = it },
+                        currentTrackId = current?.mediaId,
+                        actions = collectionActions,
                         bottomPadding = bottomPadding,
                     )
                 }
@@ -137,17 +212,37 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, prefs: LocalPrefs) 
                     .onSizeChanged { dockPx = it.height },
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
-                state.failure?.let { PlaybackErrorCard(it.reason, vm::retry, vm::dismissError) }
+                state.failure?.let { PlaybackErrorCard(it.reason, vm::retry, vm::dismissError, autoResume = it.autoResume) }
                 FloatingDock(
                     tabs = DockTab.entries,
                     selected = tab,
-                    onSelect = { tab = it },
+                    onSelect = {
+                        // Tapping Koleksi again returns from a playlist to the overview.
+                        if (it == DockTab.Collection && tab == DockTab.Collection) openPlaylistId = null
+                        tab = it
+                    },
                     miniPlayer = current?.let {
                         MiniPlayerState(it.title, it.artist, it.artworkUrl, state.isPlaying, state.isBuffering)
                     },
                     onTogglePlay = vm::togglePlay,
                     onNext = vm::next,
                     onOpenPlayer = { playerOpen = true },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = profileOpen,
+                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+            ) {
+                ProfileScreen(
+                    state = libraryState,
+                    lightMode = lightMode,
+                    onLightModeChange = prefs::setLightMode,
+                    onBack = { profileOpen = false },
+                    onOpenCollection = { openCollection(it) },
+                    onClearHistory = library::clearHistory,
+                    onAbout = { aboutOpen = true },
                 )
             }
 
@@ -164,7 +259,19 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, prefs: LocalPrefs) 
                 enter = slideInVertically(tween(250)) { it },
                 exit = slideOutVertically(tween(220)) { it },
             ) {
-                PlayerScreen(state = state, actions = actions)
+                PlayerScreen(state = state, liked = current?.mediaId in libraryState.likedIds, actions = actions)
+            }
+
+            addTarget?.let { track ->
+                AddToPlaylistSheet(
+                    playlists = libraryState.playlists,
+                    onPick = { playlist ->
+                        library.addToPlaylist(playlist, track)
+                        addTarget = null
+                    },
+                    onCreate = { name -> library.createPlaylist(name, thenAdd = track) },
+                    onDismiss = { addTarget = null },
+                )
             }
         }
     }

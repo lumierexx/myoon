@@ -34,12 +34,13 @@ import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
 
 /**
- * Dock menus. Koleksi (stage 4) and Auto-DJ (stage 8) join when their data
- * exists; until then they are previews only, never dead menu entries.
+ * Dock menus. Auto-DJ (stage 8) joins when it works; until then it is a
+ * preview only, never a dead menu entry.
  */
 enum class DockTab(val label: Int, val icon: ImageVector, val activeIcon: ImageVector) {
     Home(R.string.tab_home, Symbols.Home, Symbols.HomeFilled),
     Search(R.string.tab_search, Symbols.Search, Symbols.SearchFilled),
+    Collection(R.string.tab_collection, Symbols.LibraryMusic, Symbols.LibraryMusicFilled),
 }
 
 data class MiniPlayerState(

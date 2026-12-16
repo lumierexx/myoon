@@ -91,7 +91,7 @@ fun Modifier.silverGlass(
         .clip(shape)
         .then(
             if (blur) {
-                Modifier.hazeBlur(input = HazeInput.Sources(env.hazeState!!), style = style)
+                Modifier.hazeBlur(input = HazeInput.Sources(env.hazeState), style = style)
             } else {
                 Modifier.background(MyoonColors.SurfaceSecondary)
             },

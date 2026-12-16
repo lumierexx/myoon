@@ -39,9 +39,21 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - Kunci cache adalah ID lagu, bukan URL stream yang kedaluwarsa.
   - Rentang yang sudah ter-cache dibaca tanpa membuka `TrackDataSource`. Jadi tidak ada resolve dan tidak ada jaringan; lagu yang pernah diputar penuh bisa diputar lagi offline.
   - Rentang yang belum ter-cache diteruskan ke `TrackDataSource`.
+- **Riwayat putar (tahap 4).** Saat sebuah lagu benar-benar mulai bersuara (`onIsPlayingChanged(true)`), service mencatatnya ke Room. Satu baris per lagu, maksimal 500 lagu. Jeda lalu lanjut tidak dihitung; ulangi lagu dihitung lagi.
+- **Antrean terakhir (tahap 4).**
+  - Saat daftar antrean berubah, service menyimpan ID dan metadata lagu (`QueueStore`).
+  - Posisi disimpan saat jeda, saat pindah lagu, setiap 15 detik selama bermain, dan saat service dihancurkan.
+  - Saat service dibuat lagi, antrean dipulihkan dalam keadaan jeda tanpa `prepare`, jadi belum ada resolve atau jaringan. Jika controller sudah mengirim antrean baru lebih dulu, antrean baru itu tidak ditimpa.
+- **Lanjut otomatis setelah jaringan putus (tahap 4).**
+  - Aturannya di `NetworkResume` (`:core`, dites di JVM). Yang berlaku hanya kegagalan jaringan, yaitu alasan provider `NETWORK` atau kode error IO jaringan/timeout ExoPlayer. Verifikasi bot, perlu login, dan lagu tidak tersedia tidak pernah dicoba ulang.
+  - Hanya jika `playWhenReady` masih true. Jeda dari pengguna, audio focus, atau headset membatalkannya.
+  - Hanya dalam 10 menit sejak kegagalan pertama; kegagalan berulang tidak memperpanjang batas itu.
+  - Service mendengarkan `registerDefaultNetworkCallback`. Saat jaringan `VALIDATED`, service memanggil `prepare()`.
+  - Selama menunggu, session extra `myoon.auto_resume` membuat kartu error menampilkan "Lagu akan dilanjutkan otomatis saat kembali online".
+  - Batasan: jika proses dimatikan sistem selama menunggu, tidak ada yang dilanjutkan.
 - **R8 (release).** Rhino dipertahankan utuh. Pola `timeago` NewPipe dan field pesan protobuf-lite juga dipertahankan (`app/proguard-rules.pro`).
 
-## UI (desain final, tahap 3B)
+## UI (desain final, tahap 3B dan 4)
 
 Acuan: [design.md](design.md).
 
@@ -51,26 +63,52 @@ Acuan: [design.md](design.md).
   - `BackgroundWaves`: garis latar diagonal.
   - `FloatingDock`: `MiniPlayer` dan `NavPill` sebagai dua kapsul.
   - `WavySeekBar`: target 48 dp, aksi `SetProgress`.
-  - Lainnya: `TrackRow` dengan sampul Coil, `StatePanel`, `SkeletonBlock`, `PlaybackErrorCard`, dan `Symbols` (49 Material Symbols sebagai `ImageVector`).
+  - Lainnya: `TrackRow` dengan sampul Coil, `StatePanel`, `SkeletonBlock`, `PlaybackErrorCard`, dan `Symbols` (54 Material Symbols sebagai `ImageVector`).
 - **`ui/nav/MyoonAppUi`:**
-  - Menu berisi Beranda dan Cari. Koleksi masuk di tahap 4, Auto-DJ di tahap 8.
-  - Pemutar dan Tentang tampil di atas menu.
-  - `LocalGlass` membawa `HazeState` dan Mode Ringan.
+  - Menu berisi Beranda, Cari, dan Koleksi. Auto-DJ masuk di tahap 8.
+  - Pemutar, Profil, dan Tentang tampil di atas menu. Tombol akun membuka Profil, dan Profil membuka Tentang.
+  - `LocalGlass` membawa `HazeState` dan Mode Ringan. `LocalLibrary` membawa ID lagu disukai dan aksi lagu (`TrackActions`), sehingga menu ⋮ di semua baris lagu sama.
+  - Sheet "Tambahkan ke Playlist" hidup di shell, jadi bisa dibuka dari baris lagu maupun dari Pemutar.
+- **`ui/library` (tahap 4):**
+  - `LibraryViewModel` menggabungkan Flow Room untuk Beranda, Koleksi, dan Profil.
+  - `CollectionScreen` punya chip Semua/Lagu Disukai/Playlist/Riwayat, cari di koleksi, urutan "Terbaru diputar"/"Nama A–Z", grid/daftar, dan detail playlist di tempat.
+  - `ProfileScreen` hanya berisi data lokal: jumlah lagu disukai, playlist, dan riwayat; hapus riwayat (dengan konfirmasi); Mode Ringan; Tentang.
+  - Menu ⋮ lagu berisi Putar berikutnya, Tambah ke antrean, Sukai/Hapus dari Lagu Disukai, dan Tambahkan ke playlist. Di playlist ditambah Pindah ke atas/bawah dan Hapus dari playlist.
+- **Beranda (tahap 4):** chip Semua/Lagu/Playlist, akses cepat (Lagu Disukai, playlist, lagu terakhir), rak "Baru Diputar", dan "Lagu Disukai". Rekomendasi menunggu tahap 5 dan belum ditampilkan.
 - **`ui/search`:** `SearchViewModel` memilih keadaan layar dari kondisi:
-  - riwayat (`LocalPrefs`, SharedPreferences, maksimal 20, pindah ke Room di tahap 4);
+  - riwayat (`LocalPrefs` di Room, maksimal 20);
   - saran (`CatalogProvider.suggestions`, debounce 250 ms);
   - memuat, hasil, kosong, atau gagal dengan alasan dari `CatalogException`.
-- **`ui/pending`:** Koleksi, Lirik, Auto-DJ, dan Profil hanya sebagai `@Preview`. Build debug punya `DesignGalleryActivity` (tanpa ikon launcher) untuk screenshot.
+- **`ui/pending`:** Lirik dan Auto-DJ hanya sebagai `@Preview`. Build debug punya `DesignGalleryActivity` (tanpa ikon launcher) untuk screenshot.
 - **Batas MediaSession:**
   - Penyebab exception tidak menyeberang session. Karena itu `PlaybackService` menaruh alasan gagal dari provider (`myoon.error_reason`) dan status timer tidur di session extras (`SessionContract`).
   - Timer diatur lewat custom command `SLEEP_TIMER`, yang hanya diterima dari paket Myōon sendiri.
   - Timer hidup di service dan memakai `elapsedRealtime`, jadi tetap jalan saat UI ditutup. Mode "akhir lagu ini" memakai `pauseAtEndOfMediaItems`.
-- **Tombol yang disembunyikan:** like, tambah ke playlist, ⋮, dan lirik di Pemutar belum ditampilkan karena belum berfungsi. Output (API 34+), bagikan (tautan teks `music.youtube.com`), timer, dan antrean berfungsi.
+- **Tombol Pemutar:** suka, ⋮ (Opsi Lagu: tambah ke playlist, suka, bagikan), output (API 34+), ulangi, tambah ke playlist, bagikan (tautan teks `music.youtube.com`), timer, dan antrean berfungsi. Pratinjau lirik belum ditampilkan (tahap 6).
 - **Audio uji:** hanya di build debug. `DevFeatures` di `src/debug` dan `src/release`; asetnya di `src/debug/assets`.
 
 ## Data (tahap 4)
 
-Room untuk lagu disukai, playlist lokal, dan riwayat. Antrean hanya berisi daftar `TrackId`.
+Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 1). Skemanya diekspor ke `app/schemas/` sebagai dasar migrasi berikutnya. Semua data tinggal di perangkat (`allowBackup=false`).
+
+| Tabel | Isi |
+| --- | --- |
+| `tracks` | Metadata lagu terakhir yang dilihat (judul, artis, album, durasi, sampul). Tabel lain merujuk lagu hanya lewat ID. |
+| `liked_tracks` | ID lagu dan waktu disukai. |
+| `playlists`, `playlist_tracks` | Playlist lokal. Satu lagu paling banyak sekali per playlist, dengan urutan `position`. Hapus playlist ikut menghapus isinya (`CASCADE`). |
+| `play_history` | Satu baris per lagu: waktu terakhir diputar dan jumlah putar. Maksimal 500. |
+| `search_history` | Pencarian terakhir. Kuncinya huruf kecil, jadi tanpa duplikat beda huruf besar. Maksimal 20. |
+| `settings` | Mode Ringan, indeks, dan posisi antrean terakhir. |
+| `saved_queue` | Urutan ID antrean terakhir. |
+
+- **Repository:** `LibraryRepository` (suka, playlist, riwayat), `QueueStore` (antrean terakhir), dan `LocalPrefs` (riwayat pencarian dan Mode Ringan).
+- **Migrasi data tahap 3.**
+  - `LocalPrefs` menyalin isi SharedPreferences `myoon_prefs` (riwayat pencarian dan Mode Ringan) ke Room. File lama baru dikosongkan setelah salinan selesai.
+  - Jika proses mati di tengah migrasi, salinan diulang dengan kunci yang sama: tidak ada entri yang hilang atau ganda, dan pencarian baru tetap paling atas.
+  - Nilai awal Mode Ringan dibaca langsung dari file lama, supaya kaca tidak berkedip saat pertama kali dibuka.
+- **Urutan tulis.** Penulisan `LocalPrefs` lewat satu antrean berurutan, supaya pencarian yang lebih baru tidak tertimpa yang lama. Penulisan dari service (riwayat, antrean, posisi) juga lewat satu antrean berurutan di `AppGraph.appScope` (IO), yang tetap jalan walaupun layar atau service sudah ditutup.
+- **SQLite lama.** Android 8–10 belum mendukung `ON CONFLICT DO UPDATE`, jadi penambahan riwayat memakai update lalu insert dalam satu transaksi.
+- **Tes.** Robolectric menjalankan Room di laptop (`app/src/test`). Tes instrumentasi di HP memeriksa riwayat dan antrean lewat service yang asli.
 
 ## Keamanan
 

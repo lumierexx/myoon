@@ -29,7 +29,13 @@ import com.lumierexx.myoon.ui.theme.Space
 
 /** Playback failure, shown above the dock and in Pemutar: reason, "Coba lagi", close. */
 @Composable
-fun PlaybackErrorCard(reason: Reason, onRetry: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaybackErrorCard(
+    reason: Reason,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    autoResume: Boolean = false,
+) {
     val text = failureText(reason, forSearch = false)
     val shape = RoundedCornerShape(Radius.lg)
     Row(
@@ -44,7 +50,7 @@ fun PlaybackErrorCard(reason: Reason, onRetry: () -> Unit, onDismiss: () -> Unit
         Icon(text.icon, null, tint = MyoonColors.Error, modifier = Modifier.padding(top = 2.dp).size(20.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(stringResource(text.title), style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
-            Text(stringResource(text.body), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
+            Text(stringResource(if (autoResume && reason == Reason.NETWORK) R.string.fail_network_auto else text.body), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
             PillButton(
                 stringResource(R.string.action_retry),
                 onRetry,

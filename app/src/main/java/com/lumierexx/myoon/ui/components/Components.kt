@@ -178,6 +178,7 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     isCurrent: Boolean = false,
     menu: List<Pair<String, () -> Unit>> = emptyList(),
+    artShape: Shape = RoundedCornerShape(Radius.default),
 ) {
     Row(
         modifier
@@ -195,7 +196,7 @@ fun TrackRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            Artwork(track.artworkUrl, Modifier.size(48.dp))
+            Artwork(track.artworkUrl, Modifier.size(48.dp), artShape)
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,

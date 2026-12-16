@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.ui.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.components.BackgroundWaves
+import com.lumierexx.myoon.ui.components.IconButton48
+import com.lumierexx.myoon.ui.components.RowDivider
+import com.lumierexx.myoon.ui.components.Symbols
+import com.lumierexx.myoon.ui.components.WaveSets
+import com.lumierexx.myoon.ui.components.androidxHeading
+import com.lumierexx.myoon.ui.theme.MyoonColors
+import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Radius
+import com.lumierexx.myoon.ui.theme.Space
+
+/**
+ * Profil: what is stored on this device. No account, name or photo: Myōon
+ * works without login (stage 7 adds the optional one).
+ */
+@Composable
+fun ProfileScreen(
+    state: LibraryUiState,
+    lightMode: Boolean,
+    onLightModeChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onOpenCollection: (CollectionFilter) -> Unit,
+    onClearHistory: () -> Unit,
+    onAbout: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
+        BackgroundWaves(WaveSets.Two220, areaHeight = 320.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(bottom = Space.xl),
+        ) {
+            // `px-page pt-lg pb-md`: back, centred "Profil", spacer.
+            Row(
+                Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = Space.lg, bottom = Space.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton48(Symbols.ArrowBack, stringResource(R.string.profile_back), onBack, iconSize = 24.dp)
+                Text(
+                    stringResource(R.string.profile_title),
+                    style = MyoonType.LabelMd,
+                    color = MyoonColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f).androidxHeading(),
+                )
+                Spacer(Modifier.width(48.dp))
+            }
+            Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.xl)) {
+                Identity()
+                Stats(state, onOpenCollection)
+                Settings(
+                    state = state,
+                    lightMode = lightMode,
+                    onLightModeChange = onLightModeChange,
+                    onLiked = { onOpenCollection(CollectionFilter.Liked) },
+                    onClearHistory = { confirmClear = true },
+                    onAbout = onAbout,
+                )
+            }
+        }
+    }
+    if (confirmClear) {
+        ConfirmDialog(
+            title = stringResource(R.string.history_clear_title),
+            body = stringResource(R.string.history_clear_body),
+            confirm = stringResource(R.string.action_delete),
+            onConfirm = onClearHistory,
+            onDismiss = { confirmClear = false },
+        )
+    }
+}
+
+/** 84 dp circle: the person icon instead of a photo; no name without an account. */
+@Composable
+private fun Identity() {
+    Column(
+        Modifier.fillMaxWidth().padding(top = Space.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.md),
+    ) {
+        Box(
+            Modifier.size(84.dp).background(MyoonColors.SurfaceSecondary, CircleShape).border(1.dp, MyoonColors.Outline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Symbols.Person, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(36.dp)) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(stringResource(R.string.profile_name), style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.profile_subtitle), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** `grid-cols-3 gap-sm` counters; each opens Koleksi at that list. */
+@Composable
+private fun Stats(state: LibraryUiState, onOpen: (CollectionFilter) -> Unit) {
+    val label = stringResource(R.string.profile_stats)
+    Row(Modifier.semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+        listOf(
+            Triple(state.liked.size, R.string.profile_stat_liked, CollectionFilter.Liked),
+            Triple(state.playlists.size, R.string.profile_stat_playlists, CollectionFilter.Playlists),
+            Triple(state.historyCount, R.string.profile_stat_history, CollectionFilter.History),
+        ).forEach { (n, text, filter) ->
+            val shape = RoundedCornerShape(Radius.x2l)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .background(MyoonColors.SurfaceSecondary, shape)
+                    .border(1.dp, MyoonColors.Outline, shape)
+                    .clickable(role = Role.Button) { onOpen(filter) }
+                    .padding(Space.md),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                Text(n.toString(), style = MyoonType.SectionHeading.copy(fontFeatureSettings = "tnum"), color = MyoonColors.TextPrimary)
+                Text(stringResource(text), style = MyoonType.MetaSm, color = MyoonColors.TextSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Settings(
+    state: LibraryUiState,
+    lightMode: Boolean,
+    onLightModeChange: (Boolean) -> Unit,
+    onLiked: () -> Unit,
+    onClearHistory: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    val shape = RoundedCornerShape(Radius.x2l)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MyoonColors.SurfaceSecondary, shape)
+            .border(1.dp, MyoonColors.Outline, shape),
+    ) {
+        SettingRow(
+            Symbols.FavoriteFilled,
+            stringResource(R.string.liked_songs),
+            stringResource(R.string.profile_liked_sub, songCount(state.liked.size)),
+            onLiked,
+            iconTint = MyoonColors.Primary,
+        )
+        RowDivider()
+        SettingRow(
+            Symbols.DeleteSweep,
+            stringResource(R.string.profile_clear_history),
+            stringResource(R.string.profile_history_sub, songCount(state.historyCount)),
+            onClearHistory,
+            enabled = state.historyCount > 0,
+        )
+        RowDivider()
+        val a11y = stringResource(R.string.about_light_mode_a11y)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .toggleable(value = lightMode, role = Role.Switch, onValueChange = onLightModeChange)
+                .semantics { contentDescription = a11y }
+                .padding(horizontal = Space.lg, vertical = Space.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
+        ) {
+            Icon(Symbols.Speed, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.about_light_mode), style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
+                Text(
+                    stringResource(if (lightMode) R.string.about_light_mode_on else R.string.about_light_mode_off),
+                    style = MyoonType.ArtistName,
+                    color = MyoonColors.TextSecondary,
+                )
+            }
+            SwitchTrack(lightMode)
+        }
+        RowDivider()
+        SettingRow(
+            Symbols.Info,
+            stringResource(R.string.about_title),
+            stringResource(R.string.profile_about_sub, versionName()),
+            onAbout,
+        )
+    }
+}
+
+/** `px-lg py-md min-h-[60px]` row with a 22 dp icon and a chevron. */
+@Composable
+private fun SettingRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    iconTint: Color = MyoonColors.TextSecondary,
+    enabled: Boolean = true,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Space.lg, vertical = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
+    ) {
+        Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
+            Text(subtitle, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
+        }
+        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+    }
+}

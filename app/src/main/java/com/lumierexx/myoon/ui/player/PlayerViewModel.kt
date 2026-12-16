@@ -14,6 +14,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.playback.PlaybackService
 import com.lumierexx.myoon.playback.SessionContract
@@ -34,15 +35,22 @@ data class QueueEntry(
     val artist: String,
     val album: String? = null,
     val artworkUrl: String? = null,
+    val durationMs: Long? = null,
     /** Public link for "Bagikan"; null for tracks without one (debug test tones). */
     val shareUrl: String? = null,
 ) {
     /** "Artist · Album" as under the Pemutar title. */
     val subtitle: String get() = listOfNotNull(artist.takeIf { it.isNotBlank() }, album?.takeIf { it.isNotBlank() }).joinToString(" · ")
+
+    fun toTrack(): Track = Track(TrackId(mediaId), title, artist, album, durationMs, artworkUrl)
 }
 
 /** Why the current track stopped, as far as Myōon can tell. */
-data class PlaybackFailure(val reason: Reason)
+data class PlaybackFailure(
+    val reason: Reason,
+    /** A dropped connection that the service will retry by itself once online. */
+    val autoResume: Boolean = false,
+)
 
 sealed interface SleepTimerOption {
     data class Minutes(val minutes: Int) : SleepTimerOption
@@ -144,7 +152,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun previous() = withController { it.seekToPrevious() }
 
     fun seekToFraction(fraction: Float) = withController { c ->
-        val target = (c.duration.coerceAtLeast(0) * fraction).toLong()
+        val duration = c.duration.takeIf { it > 0 } ?: _state.value.durationMs
+        val target = (duration * fraction).toLong()
         c.seekTo(target)
         _state.update { s -> s.copy(positionMs = target) }
     }
@@ -212,6 +221,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 artist = meta.artist?.toString().orEmpty(),
                 album = meta.albumTitle?.toString(),
                 artworkUrl = meta.artworkUri?.toString(),
+                durationMs = meta.durationMs,
                 shareUrl = shareUrl(item.mediaId),
             )
         }
@@ -226,8 +236,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 shuffle = p.shuffleModeEnabled,
                 repeatMode = p.repeatMode,
                 positionMs = p.currentPosition,
-                durationMs = p.duration.coerceAtLeast(0),
-                failure = error?.let { e -> PlaybackFailure(reasonOf(e, extras)) },
+                // Before prepare (restored queue) the player has no duration yet: use the catalog's.
+                durationMs = p.duration.takeIf { d -> d > 0 } ?: queue.getOrNull(p.currentMediaItemIndex)?.durationMs ?: 0L,
+                failure = error?.let { e ->
+                    PlaybackFailure(reasonOf(e, extras), extras.getBoolean(SessionContract.EXTRA_AUTO_RESUME, false))
+                },
                 sleepTimer = sleepTimerOf(extras),
             )
         }

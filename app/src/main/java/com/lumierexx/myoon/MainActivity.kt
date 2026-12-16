@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
+import com.lumierexx.myoon.ui.library.LibraryViewModel
 import com.lumierexx.myoon.ui.nav.MyoonAppUi
 import com.lumierexx.myoon.ui.player.PlayerViewModel
 import com.lumierexx.myoon.ui.search.SearchViewModel
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
 
     private val player: PlayerViewModel by viewModels()
     private val search: SearchViewModel by viewModels()
+    private val library: LibraryViewModel by viewModels()
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* optional; playback works either way */ }
@@ -37,7 +39,7 @@ class MainActivity : ComponentActivity() {
         )
         requestNotificationPermissionIfNeeded()
         setContent {
-            MyoonTheme { MyoonAppUi(player, search, appGraph.prefs) }
+            MyoonTheme { MyoonAppUi(player, search, library, appGraph.prefs) }
         }
     }
 

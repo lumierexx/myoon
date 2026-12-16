@@ -72,6 +72,7 @@ import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
 import com.lumierexx.myoon.ui.components.WaveSets
+import com.lumierexx.myoon.ui.library.trackMenu
 import com.lumierexx.myoon.ui.components.failureText
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -89,8 +90,6 @@ fun SearchScreen(
     onRemoveHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
-    onEnqueue: (Track) -> Unit,
-    onPlayNext: (Track) -> Unit,
     onAccount: () -> Unit,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
@@ -122,7 +121,7 @@ fun SearchScreen(
                 is SearchContent.History -> history(c.items, submit, onRemoveHistory, onClearHistory)
                 is SearchContent.Suggestions -> suggestions(c.items, submit)
                 SearchContent.Loading -> item(key = "loading") { LoadingSkeleton() }
-                is SearchContent.Results -> results(c.tracks, currentTrackId, onPlay, onEnqueue, onPlayNext)
+                is SearchContent.Results -> results(c.tracks, currentTrackId, onPlay)
                 SearchContent.Empty -> item(key = "empty") {
                     StatePanel(
                         Symbols.SearchOff,
@@ -273,8 +272,6 @@ private fun LazyListScope.results(
     tracks: List<Track>,
     currentTrackId: String?,
     onPlay: (List<Track>, Int) -> Unit,
-    onEnqueue: (Track) -> Unit,
-    onPlayNext: (Track) -> Unit,
 ) {
     item(key = "songsHeader") {
         SectionHeading(stringResource(R.string.search_songs_title), Modifier.padding(horizontal = Space.page).padding(bottom = Space.xs))
@@ -286,10 +283,7 @@ private fun LazyListScope.results(
                 track = t,
                 onClick = { onPlay(tracks, i) },
                 isCurrent = t.id.value == currentTrackId,
-                menu = listOf(
-                    stringResource(R.string.action_play_next) to { onPlayNext(t) },
-                    stringResource(R.string.action_enqueue) to { onEnqueue(t) },
-                ),
+                menu = trackMenu(t),
             )
         }
     }

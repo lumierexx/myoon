@@ -5,11 +5,17 @@ import android.content.Context
 import com.lumierexx.myoon.core.playback.StreamUrlCache
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
+import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.LocalPrefs
+import com.lumierexx.myoon.data.QueueStore
+import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.playback.MediaCache
 import com.lumierexx.myoon.provider.RoutingProvider
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
 import com.lumierexx.myoon.provider.youtube.YouTubeMusicProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** Manual dependency graph. */
 class AppGraph(private val app: Context) {
@@ -20,7 +26,13 @@ class AppGraph(private val app: Context) {
     val catalog: CatalogProvider get() = router
     val streamResolver: StreamResolver get() = router
     val streamUrlCache by lazy { StreamUrlCache(router) }
-    val prefs by lazy { LocalPrefs(app) }
+
+    /** Outlives screens and the service: database writes started here always finish. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val database by lazy { MyoonDatabase.open(app) }
+    val prefs by lazy { LocalPrefs(database, appScope, LocalPrefs.legacyPrefs(app)) }
+    val library by lazy { LibraryRepository(database) }
+    val queueStore by lazy { QueueStore(database) }
 
     /** Media cache: one instance per folder for the whole process (SimpleCache requirement). */
     val mediaCache by lazy { MediaCache.create(app) }

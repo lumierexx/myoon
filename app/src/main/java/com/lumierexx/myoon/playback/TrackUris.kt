@@ -38,3 +38,16 @@ fun Track.toMediaItem(): MediaItem =
                 .build(),
         )
         .build()
+
+/** Back from a queue item to the catalog model (for history and the saved queue). */
+fun MediaItem.toTrack(): Track {
+    val meta = mediaMetadata
+    return Track(
+        id = TrackId(mediaId),
+        title = meta.title?.toString() ?: mediaId,
+        artist = meta.artist?.toString().orEmpty(),
+        album = meta.albumTitle?.toString(),
+        durationMs = meta.durationMs,
+        artworkUrl = meta.artworkUri?.toString(),
+    )
+}

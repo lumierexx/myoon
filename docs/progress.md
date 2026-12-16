@@ -186,3 +186,58 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
     - Pemutaran tidak berhenti; setelah uji, musik dijeda dengan `cmd media_session dispatch pause`.
   - **Catatan daya:** HP sedang diisi daya (AC, 65% → 100%) dan pengaturan pengembang "tetap menyala saat diisi daya" aktif (`stay_on_while_plugged_in=15`). Layar dimatikan dengan `KEYCODE_SLEEP` (`mWakefulness=Asleep`). Karena diisi daya, Doze tidak masuk (`mState=ACTIVE`). Uji tanpa charger masih bisa diulang kalau perlu.
   - **Catatan jaringan:** sekitar 03:00 VPN di HP tercatat offline, jadi ADB lewat alamat VPN tidak menjawab. Pemutaran lewat Wi-Fi tidak terpengaruh. Log diambil lewat alamat LAN.
+
+## 2026-12-17 — Tahap 4: Koleksi, Profil, Beranda dari data asli (kode dan tes laptop)
+
+**Yang dibuat**
+- **Penyimpanan:**
+  - Room 2.8.5 (KSP 2.3.15) menyimpan lagu disukai, playlist lokal, riwayat putar (maksimal 500), riwayat pencarian (maksimal 20), Mode Ringan, dan antrean terakhir. Skema diekspor ke `app/schemas/1.json`.
+  - SharedPreferences tahap 3 dipindahkan otomatis ke Room, lalu file lamanya dikosongkan.
+- **Navigasi:**
+  - Dock berisi Beranda, Cari, dan Koleksi.
+  - Tombol akun membuka Profil, dan Profil membuka Tentang.
+  - Pratinjau Koleksi dan Profil dihapus dari `ui/pending`.
+- **Koleksi:**
+  - Cari di koleksi; chip Semua, Lagu Disukai, Playlist, dan Riwayat; urutan "Terbaru diputar" atau "Nama A–Z"; tampilan grid atau daftar.
+  - Detail playlist: putar, ganti nama, hapus dengan konfirmasi, pindah lagu ke atas/bawah, dan hapus lagu.
+  - Chip Album dan Artis tidak ditampilkan karena datanya belum ada.
+- **Profil:**
+  - Tanpa nama dan foto: ikon orang, "Tanpa akun", dan "Perangkat Lokal".
+  - Jumlah lagu disukai, playlist, dan riwayat; hapus riwayat putar (dengan konfirmasi); Mode Ringan; Tentang.
+- **Beranda:**
+  - Chip Semua, Lagu, dan Playlist; akses cepat; "Baru Diputar"; "Lagu Disukai" dengan "Lihat semua".
+  - Bagian rekomendasi dari desain (Pilihan Cepat, Rekomendasi, Artis Favorit, Lanjutkan Mendengarkan) belum ada sampai tahap 5.
+- **Tombol yang kini berfungsi:**
+  - Menu ⋮ di setiap baris lagu: Putar berikutnya, Tambah ke antrean, Sukai, dan Tambahkan ke playlist.
+  - Pemutar: hati di samping judul, ⋮ "Opsi Lagu", dan "Tambahkan ke playlist" di baris utilitas.
+  - Sheet "Tambahkan ke Playlist" dan dialog "Buat Playlist Baru" mengikuti desain.
+- **Antrean terakhir:** kembali dalam keadaan jeda di lagu dan posisi yang sama. Belum ada resolve sampai tombol putar ditekan.
+- **Lanjut otomatis:**
+  - Hanya untuk kegagalan jaringan, saat HP online lagi, maksimal 10 menit sejak putus.
+  - Tidak berlaku jika pengguna sudah menjeda, dan tidak untuk verifikasi bot, perlu login, atau lagu tidak tersedia.
+  - Kartu error memberi tahu bahwa lagu akan dilanjutkan otomatis.
+
+**Build**
+- `:app:assembleRelease` berhasil (APK 3,7 MB) tanpa peringatan Kotlin.
+- Dependensi runtime baru hanya `androidx.room` dan `androidx.sqlite` (Apache 2.0), dicatat di NOTICE. Robolectric hanya untuk tes.
+
+**Tes otomatis di laptop**
+- `:core:test`: 20 lulus, termasuk 9 untuk `NetworkResume`:
+  - hanya jaringan;
+  - tidak setelah jeda;
+  - kedaluwarsa setelah 10 menit;
+  - kegagalan berulang tidak memperpanjang batas;
+  - error lain membatalkan.
+- `:app:testDebugUnitTest` (Robolectric, Room asli di SQLite): 19 lulus.
+  - `LibraryRepositoryTest` 8: suka, playlist (buat, ganti nama, tolak nama kosong, tanpa duplikat, hapus dan susun ulang, pindah, hapus berantai), urutan, dan riwayat (satu baris per lagu, batas 500, hapus).
+  - `QueueStoreTest` 5: simpan, muat, posisi, indeks dibatasi, antrean kosong.
+  - `LocalPrefsTest` 6: migrasi format tahap 3, migrasi ganda tanpa duplikat, pencarian baru tetap teratas, nilai awal Mode Ringan tanpa kedip, tanpa duplikat beda huruf besar, batas 20.
+- Bug yang ditemukan dan diperbaiki oleh tes:
+  - Penulisan riwayat pencarian berjalan paralel, sehingga urutannya bisa tertukar. Sekarang lewat satu antrean berurutan.
+  - Hal yang sama diterapkan untuk penulisan dari service.
+- Tes instrumentasi baru `PlaybackServiceTest.playedSongGoesToHistoryAndQueueIsSaved` belum dijalankan karena butuh HP.
+
+**Belum (butuh HP, menunggu pagi)**
+- Tes instrumentasi.
+- Uji manual: suka, playlist, antrean kembali setelah aplikasi ditutup, lanjut otomatis dengan mode pesawat, dan migrasi data dari build 3C yang terpasang.
+- Screenshot Koleksi, Profil, dan Beranda dibandingkan dengan desain final.

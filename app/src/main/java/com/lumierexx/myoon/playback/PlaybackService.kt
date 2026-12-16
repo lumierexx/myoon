@@ -3,6 +3,9 @@ package com.lumierexx.myoon.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -28,15 +31,20 @@ import com.lumierexx.myoon.AppGraph
 import com.lumierexx.myoon.MainActivity
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
+import com.lumierexx.myoon.core.playback.NetworkResume
+import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Foreground media service: keeps playing with the screen off or another app
@@ -55,6 +63,16 @@ class PlaybackService : MediaSessionService() {
     private var timerEndsAt = 0L
     private var timerEndOfTrack = false
     private var timerJob: Job? = null
+
+    // Stage 4: history, saved queue, resume after a dropped connection.
+    private val networkResume = NetworkResume(now = SystemClock::elapsedRealtime)
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var recordedItemId: String? = null
+    private var positionJob: Job? = null
+    private var restoring = true
+
+    /** Database writes in call order; drained on the app scope, so they finish after onDestroy too. */
+    private val dbWrites = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     override fun onCreate() {
         super.onCreate()
@@ -84,10 +102,38 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onPlayerErrorChanged(error: PlaybackException?) {
                 errorReason = error?.let(SessionContract::providerReason)?.name
+                if (error != null) {
+                    networkResume.onError(isNetworkFailure(error), player.playWhenReady)
+                    Log.i(TAG, "error code=${error.errorCode} reason=$errorReason autoResume=${networkResume.isPending}")
+                }
                 publishExtras()
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    networkResume.onPlaying()
+                    recordCurrentPlay()
+                    publishExtras()
+                }
+                savePosition()
+            }
+
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) saveQueue()
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Each start of a song counts, including repeats.
+                recordedItemId = null
+                if (player.isPlaying) recordCurrentPlay()
+                savePosition()
+            }
+
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) {
+                    networkResume.onUserPaused()
+                    publishExtras()
+                }
                 if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && timerEndOfTrack) {
                     Log.i(TAG, "sleep timer: end of track reached")
                     setSleepTimer(minutes = 0, endOfTrack = false)
@@ -112,6 +158,85 @@ class PlaybackService : MediaSessionService() {
                 ),
             )
             .build()
+
+        graph.appScope.launch {
+            for (write in dbWrites) runCatching { write() }.onFailure { Log.w(TAG, "database write failed", it) }
+        }
+        restoreQueue(graph)
+        watchNetwork()
+        positionJob = scope.launch {
+            while (true) {
+                delay(POSITION_SAVE_INTERVAL_MS)
+                if (player.isPlaying) savePosition()
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- stage 4
+
+    /** The last queue comes back paused, at the saved song and position. Nothing is resolved until play. */
+    private fun restoreQueue(graph: AppGraph) {
+        scope.launch {
+            val saved = runCatching { withContext(Dispatchers.IO) { graph.queueStore.load() } }
+                .onFailure { Log.w(TAG, "queue restore failed", it) }
+                .getOrNull()
+            // A controller may already have set a new queue meanwhile: never overwrite it.
+            if (saved != null && exo.mediaItemCount == 0) {
+                exo.setMediaItems(saved.tracks.map(Track::toMediaItem), saved.index, saved.positionMs)
+                exo.playWhenReady = false
+                Log.i(TAG, "queue restored: ${saved.tracks.size} items, index=${saved.index}, position=${saved.positionMs}")
+            }
+            restoring = false
+        }
+    }
+
+    private fun saveQueue() {
+        if (restoring && exo.mediaItemCount == 0) return
+        val tracks = List(exo.mediaItemCount) { exo.getMediaItemAt(it).toTrack() }
+        val index = exo.currentMediaItemIndex
+        val position = exo.currentPosition
+        val store = appGraph.queueStore
+        dbWrites.trySend { store.save(tracks, index, position) }
+    }
+
+    private fun savePosition() {
+        if (exo.mediaItemCount == 0) return
+        val index = exo.currentMediaItemIndex
+        val position = exo.currentPosition
+        val store = appGraph.queueStore
+        dbWrites.trySend { store.savePosition(index, position) }
+    }
+
+    /** Adds the song that just started playing to the history, once per start (pause/resume does not count). */
+    private fun recordCurrentPlay() {
+        val item = exo.currentMediaItem ?: return
+        if (item.mediaId == recordedItemId) return
+        recordedItemId = item.mediaId
+        val track = item.toTrack()
+        val library = appGraph.library
+        dbWrites.trySend { library.recordPlay(track) }
+    }
+
+    /** When the device is online again, continue a song the network had stopped (see [NetworkResume]). */
+    private fun watchNetwork() {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                    scope.launch { maybeResume() }
+                }
+            }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(callback) }
+            .onSuccess { networkCallback = callback }
+            .onFailure { Log.w(TAG, "network callback unavailable", it) }
+    }
+
+    private fun maybeResume() {
+        if (exo.playerError == null || !exo.playWhenReady) return
+        if (!networkResume.onOnline()) return
+        Log.i(TAG, "online again: resuming after network failure")
+        exo.prepare()
     }
 
     /** Pauses after [minutes], or at the end of the current track, or cancels (both off). */
@@ -145,6 +270,9 @@ class PlaybackService : MediaSessionService() {
                     putLong(SessionContract.EXTRA_TIMER_ENDS_AT, timerEndsAt)
                 }
                 if (timerEndOfTrack) putBoolean(SessionContract.EXTRA_TIMER_END_OF_TRACK, true)
+                if (errorReason != null || exo.playerError != null) {
+                    putBoolean(SessionContract.EXTRA_AUTO_RESUME, networkResume.isPending)
+                }
             },
         )
     }
@@ -157,6 +285,12 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        if (exo.mediaItemCount > 0) saveQueue()
+        dbWrites.close()
+        networkCallback?.let { cb ->
+            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+                .onFailure { Log.w(TAG, "network callback unregister failed", it) }
+        }
         scope.cancel()
         session?.run {
             player.release()
@@ -230,6 +364,19 @@ class PlaybackService : MediaSessionService() {
 
     private companion object {
         const val TAG = "MyoonPlayback"
+        const val POSITION_SAVE_INTERVAL_MS = 15_000L
+
+        /** A dropped or missing connection: the only failure Myōon may retry by itself. */
+        fun isNetworkFailure(error: PlaybackException): Boolean {
+            when (SessionContract.providerReason(error)) {
+                Reason.NETWORK -> return true
+                null -> Unit
+                else -> return false
+            }
+            return error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT
+        }
     }
 
     /** Logs why playback starts or stops, so unexpected pauses can be traced. */

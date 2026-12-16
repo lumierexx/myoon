@@ -21,6 +21,9 @@ object SessionContract {
     /** Session extra: [Reason] name of the current player error, when the provider gave one. */
     const val EXTRA_ERROR_REASON = "myoon.error_reason"
 
+    /** Session extra: true while a network failure will be retried by itself once online (within 10 minutes). */
+    const val EXTRA_AUTO_RESUME = "myoon.auto_resume"
+
     /** Session extras: active timer. Minutes timer ends at [EXTRA_TIMER_ENDS_AT] (elapsedRealtime). */
     const val EXTRA_TIMER_MINUTES = "myoon.timer_minutes"
     const val EXTRA_TIMER_ENDS_AT = "myoon.timer_ends_at"

@@ -14,7 +14,7 @@
     <string name="loading_track">Memuat…</string>
 
     <!-- Shared -->
-    <string name="action_account">Tentang Myōon</string>
+    <string name="action_account">Profil Myōon</string>
     <string name="action_more">Opsi lagu %1$s</string>
     <string name="action_enqueue">Tambah ke antrean</string>
     <string name="action_play_next">Putar berikutnya</string>
@@ -53,6 +53,7 @@
     <string name="fail_network_title">Koneksi terputus</string>
     <string name="fail_network_search">Tidak dapat memuat hasil pencarian saat ini.</string>
     <string name="fail_network_play">Lagu tidak bisa dimuat. Periksa koneksi internet lalu coba lagi.</string>
+    <string name="fail_network_auto">Koneksi terputus. Lagu akan dilanjutkan otomatis saat kembali online.</string>
     <string name="fail_bot_title">YouTube meminta verifikasi</string>
     <string name="fail_bot_body">YouTube mengira permintaan ini dari bot dan meminta verifikasi. Myōon tidak bisa melewatinya. Kalau memakai VPN, coba matikan dulu.</string>
     <string name="fail_login_title">Perlu login</string>
@@ -64,8 +65,95 @@
     <string name="fail_unknown_play">Lagu tidak bisa diputar.</string>
     <string name="action_dismiss">Tutup pesan</string>
 
-    <!-- Collection (preview until stage 4) -->
+    <!-- Library actions (rows, Pemutar) -->
+    <string name="action_like">Sukai lagu</string>
+    <string name="action_unlike">Hapus dari Lagu Disukai</string>
+    <string name="action_like_a11y">Sukai %1$s</string>
+    <string name="action_unlike_a11y">Hapus %1$s dari Lagu Disukai</string>
+    <string name="action_add_to_playlist">Tambahkan ke playlist</string>
+    <string name="action_song_options">Opsi lainnya</string>
+    <string name="song_options">Opsi Lagu</string>
+    <string name="add_to_playlist_title">Tambahkan ke Playlist</string>
+    <string name="add_to_playlist_row">%1$s (%2$d lagu)</string>
+    <string name="playlist_new">Buat playlist baru</string>
+    <string name="playlist_added">Ditambahkan ke %1$s</string>
+    <string name="playlist_already">Sudah ada di %1$s</string>
+    <string name="playlist_create_title">Buat Playlist Baru</string>
+    <string name="playlist_rename_title">Ganti Nama Playlist</string>
+    <string name="playlist_name_hint">Nama playlist...</string>
+    <string name="playlist_name_a11y">Nama playlist</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_delete">Hapus</string>
+    <string name="playlist_delete_title">Hapus playlist?</string>
+    <string name="playlist_delete_body">“%1$s” akan dihapus dari perangkat ini. Lagu di dalamnya tetap ada di Lagu Disukai dan Riwayat.</string>
+    <string name="playlist_rename">Ganti nama</string>
+    <string name="playlist_delete">Hapus playlist</string>
+    <string name="playlist_options">Opsi playlist %1$s</string>
+    <string name="playlist_play">Putar</string>
+    <string name="playlist_move_up">Pindah ke atas</string>
+    <string name="playlist_move_down">Pindah ke bawah</string>
+    <string name="playlist_remove_track">Hapus dari playlist</string>
+    <string name="playlist_empty_title">Playlist masih kosong</string>
+    <string name="playlist_empty_body">Tambahkan lagu dari Cari atau Pemutar lewat menu ⋮.</string>
+
+    <!-- Koleksi -->
     <string name="collection_title">Koleksi</string>
+    <string name="collection_search">Cari dalam koleksi...</string>
+    <string name="collection_search_a11y">Cari dalam koleksi</string>
+    <string name="collection_search_clear">Hapus kata kunci</string>
+    <string name="filter_all">Semua</string>
+    <string name="filter_liked">Lagu Disukai</string>
+    <string name="filter_playlists">Playlist</string>
+    <string name="filter_history">Riwayat</string>
+    <string name="sort_recent">Terbaru diputar</string>
+    <string name="sort_name">Nama A–Z</string>
+    <string name="sort_a11y">Urutkan: %1$s. Ketuk untuk mengganti.</string>
+    <string name="view_toggle_a11y">Ubah tampilan daftar atau grid</string>
+    <string name="liked_songs">Lagu Disukai</string>
+    <string name="play_history">Riwayat Putar</string>
+    <string name="kind_playlist">Playlist · %1$s</string>
+    <string name="history_last_today">Terakhir diputar hari ini</string>
+    <string name="history_last_on">Terakhir diputar %1$s</string>
+    <string name="back_to_collection">Kembali ke Koleksi</string>
+    <string name="collection_empty_title">Koleksi masih kosong</string>
+    <string name="collection_empty_body">Sukai lagu atau buat playlist untuk mengisinya.</string>
+    <string name="collection_no_match">Tidak ada yang cocok dengan “%1$s”.</string>
+    <string name="liked_empty_title">Belum ada lagu disukai</string>
+    <string name="liked_empty_body">Ketuk ikon hati di Pemutar atau pilih “Sukai lagu” di menu ⋮.</string>
+    <string name="history_empty_title">Riwayat masih kosong</string>
+    <string name="history_empty_body">Lagu yang kamu putar akan muncul di sini.</string>
+    <string name="playlists_empty_title">Belum ada playlist</string>
+    <string name="playlists_empty_body">Buat playlist untuk menyimpan lagu pilihanmu.</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d lagu</item>
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
+    <string name="duration_hours_minutes">%1$d jam %2$d mnt</string>
+    <string name="duration_minutes">%1$d mnt</string>
+
+    <!-- Profil -->
+    <string name="profile_title">Profil</string>
+    <string name="profile_back">Kembali</string>
+    <string name="profile_name">Tanpa akun</string>
+    <string name="profile_subtitle">Perangkat Lokal · data tidak dikirim ke mana pun</string>
+    <string name="profile_stats">Ringkasan koleksi</string>
+    <string name="profile_stat_liked">Disukai</string>
+    <string name="profile_stat_playlists">Playlist</string>
+    <string name="profile_stat_history">Riwayat</string>
+    <string name="profile_liked_sub">%1$s tersimpan</string>
+    <string name="profile_clear_history">Hapus riwayat putar</string>
+    <string name="profile_history_sub">%1$s di riwayat</string>
+    <string name="profile_about_sub">Versi %1$s · Lisensi &amp; kredit</string>
+    <string name="history_clear_title">Hapus riwayat putar?</string>
+    <string name="history_clear_body">Daftar lagu yang pernah diputar di perangkat ini akan dihapus. Lagu Disukai dan playlist tidak berubah.</string>
+
+    <!-- Beranda shelves -->
+    <string name="home_quick_access">Akses cepat</string>
+    <string name="home_filter_songs">Lagu</string>
+    <string name="home_recent">Baru Diputar</string>
+    <string name="home_liked">Lagu Disukai</string>
+    <string name="home_see_all">Lihat semua</string>
 
     <!-- Player -->
     <string name="player_now_playing">Sedang Diputar</string>

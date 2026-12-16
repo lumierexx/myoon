@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.data.db.MyoonDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Search history and "Mode ringan" in Room, including the move from stage-3 SharedPreferences. */
+@RunWith(AndroidJUnit4::class)
+class LocalPrefsTest {
+    private lateinit var db: MyoonDatabase
+    private lateinit var scope: CoroutineScope
+    private lateinit var legacy: SharedPreferences
+    private val clock = FakeClock()
+
+    @Before
+    fun setUp() {
+        db = testDatabase()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        legacy = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences(LocalPrefs.LEGACY_FILE, Context.MODE_PRIVATE)
+        legacy.edit().clear().commit()
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        db.close()
+    }
+
+    private fun prefs(withLegacy: Boolean = true) = LocalPrefs(db, scope, if (withLegacy) legacy else null) { clock.now }
+
+    private fun <T> StateFlow<T>.await(expected: T): T = runBlocking {
+        withTimeout(5_000) { first { it == expected } }
+    }
+
+    /** Exactly the format stage 3 wrote: newest first, newline separated. */
+    private fun writeStage3(history: List<String>, lightMode: Boolean) {
+        legacy.edit()
+            .putString("search_history", history.joinToString("\n"))
+            .putBoolean("light_mode", lightMode)
+            .commit()
+    }
+
+    @Test
+    fun stage3ValuesAreMovedAndThenRemoved() {
+        writeStage3(listOf("tulus", "hindia", "bernadya satu bulan"), lightMode = true)
+        val p = prefs()
+        p.searchHistory.await(listOf("tulus", "hindia", "bernadya satu bulan"))
+        p.lightMode.await(true)
+        runBlocking { withTimeout(5_000) { while (legacy.contains("search_history")) kotlinx.coroutines.delay(20) } }
+        assertFalse(legacy.contains("light_mode"))
+    }
+
+    @Test
+    fun lightModeIsShownFromTheOldFileBeforeTheDatabaseAnswers() {
+        writeStage3(emptyList(), lightMode = true)
+        // Initial value comes straight from SharedPreferences: no glass flicker on first start.
+        assertEquals(true, prefs().lightMode.value)
+    }
+
+    @Test
+    fun migrationTwiceDoesNotDuplicateOrReorder() = runBlocking {
+        writeStage3(listOf("a", "b"), lightMode = false)
+        val p = prefs(withLegacy = false)
+        // Simulate a process death after the copy but before the old file was cleared.
+        LocalPrefs(db, scope, legacy) { clock.now }.migrateLegacy()
+        writeStage3(listOf("a", "b"), lightMode = false)
+        LocalPrefs(db, scope, legacy) { clock.now }.migrateLegacy()
+        p.searchHistory.await(listOf("a", "b"))
+        Unit
+    }
+
+    @Test
+    fun searchMadeAfterInterruptedMigrationStaysNewest() = runBlocking {
+        writeStage3(listOf("a", "b"), lightMode = false)
+        val p = prefs(withLegacy = false)
+        LocalPrefs(db, scope, legacy) { clock.now }.migrateLegacy()
+        clock.tick()
+        p.addSearch("b")
+        p.searchHistory.await(listOf("b", "a"))
+        writeStage3(listOf("a", "b"), lightMode = false)
+        LocalPrefs(db, scope, legacy) { clock.now }.migrateLegacy()
+        assertEquals(listOf("b", "a"), p.searchHistory.await(listOf("b", "a")))
+    }
+
+    @Test
+    fun historyIsNewestFirstCaseInsensitiveAndCapped() {
+        val p = prefs()
+        p.addSearch("hindia")
+        clock.tick()
+        p.addSearch("  tulus ")
+        clock.tick()
+        p.addSearch("HINDIA")
+        p.searchHistory.await(listOf("HINDIA", "tulus"))
+        repeat(30) {
+            clock.tick()
+            p.addSearch("q$it")
+        }
+        val capped = runBlocking { withTimeout(5_000) { p.searchHistory.first { it.firstOrNull() == "q29" && it.size == LocalPrefs.MAX_HISTORY } } }
+        assertEquals("q10", capped.last())
+    }
+
+    @Test
+    fun removeClearAndLightModePersist() {
+        val p = prefs()
+        p.addSearch("a")
+        clock.tick()
+        p.addSearch("b")
+        p.searchHistory.await(listOf("b", "a"))
+        p.removeSearch("A")
+        p.searchHistory.await(listOf("b"))
+        p.clearSearches()
+        p.searchHistory.await(emptyList())
+        p.setLightMode(true)
+        p.lightMode.await(true)
+        // A new instance (app restart) reads the same values.
+        prefs(withLegacy = false).lightMode.await(true)
+    }
+}
