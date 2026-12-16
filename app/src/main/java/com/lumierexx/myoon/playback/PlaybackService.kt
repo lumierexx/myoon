@@ -60,7 +60,10 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val graph = appGraph
 
-        val dataSourceFactory = TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache)
+        val dataSourceFactory = MediaCache.dataSourceFactory(
+            graph.mediaCache,
+            TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache),
+        )
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory)
@@ -180,7 +183,7 @@ class PlaybackService : MediaSessionService() {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionContract.SLEEP_TIMER)
                 .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(commands)
                 .build()
         }

@@ -62,6 +62,41 @@ class YouTubePlaybackDeviceTest {
     }
 
     /**
+     * A song YouTube cannot serve (no such video) fails with a clear reason
+     * that reaches the controller as a session extra, without retries.
+     */
+    @Test
+    fun unavailableSongReportsReason() = runBlocking {
+        org.junit.Assume.assumeTrue("network test, pass myoonNetwork=1", args.getString("myoonNetwork") == "1")
+        val track = com.lumierexx.myoon.core.model.Track(
+            id = com.lumierexx.myoon.core.model.TrackId("Zz0000000Zz"),
+            title = "Lagu yang tidak ada",
+            artist = "Uji",
+        )
+        withContext(Dispatchers.Main) {
+            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            val c = MediaController.Builder(context, token).buildAsync().await()
+            try {
+                c.stop()
+                c.clearMediaItems()
+                c.setMediaItem(track.toMediaItem())
+                c.prepare()
+                c.play()
+                val reason = withTimeoutOrNull(30_000) {
+                    while (c.sessionExtras.getString(SessionContract.EXTRA_ERROR_REASON) == null || c.playerError == null) delay(100)
+                    c.sessionExtras.getString(SessionContract.EXTRA_ERROR_REASON)
+                }
+                Log.i(TAG, "summary unavailable -> error=${c.playerError?.errorCodeName} reason=$reason")
+                assertTrue("reason=$reason", reason == "UNAVAILABLE" || reason == "NOT_FOUND")
+            } finally {
+                c.stop()
+                c.clearMediaItems()
+                c.release()
+            }
+        }
+    }
+
+    /**
      * Plays [track] for at least [PLAY_MS] of audio, checking every 10 s that
      * the position keeps moving forward. Reports why not otherwise.
      */

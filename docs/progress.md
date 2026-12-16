@@ -131,3 +131,58 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Perbaikan: isi tidak lagi menggulir ke bawah status bar. Kotak ikon memakai ikon launcher utuh, bukan wordmark kecil.
   - Mode Ringan aktif membuat dock solid #121214 di atas daftar hasil. Setelah uji dikembalikan ke mati.
 - **Galeri debug:** Koleksi, Auto-DJ, Profil, dan Lirik (5 keadaan) dibandingkan dengan screenshot HTML. Tab demo tidak ditampilkan.
+
+## 2026-12-17 — Tahap 3C: Cari tersambung, cache, uji jaringan dan release
+
+**Yang dibuat**
+- **Cari (sudah di 3B):** tersambung ke YouTube Music dengan alasan gagal yang jelas: jaringan, verifikasi bot (dengan "Kalau memakai VPN, coba matikan dulu."), perlu login, tidak tersedia, dan umum.
+- **Cache:**
+  - `SimpleCache` 512 MB (`MediaCache`), kunci = ID lagu.
+  - Lagu yang sudah ter-cache diputar ulang tanpa resolve dan tanpa jaringan.
+- **Release:**
+  - Aturan R8 untuk NewPipe (`timeago`) dan protobuf-lite.
+  - API Media3/Material yang deprecated diganti.
+- **Tes baru:**
+  - `TrackDataSourceTest.fullyCachedTrackReplaysWithoutResolving`.
+  - `YouTubePlaybackDeviceTest.unavailableSongReportsReason`.
+  - `LocalPrefsTest` (riwayat: urutan, tanpa duplikat, maksimal 20, bertahan; Mode Ringan).
+
+**Build**
+- `:app:assembleRelease` → APK 3,5 MB tanpa audio uji (dicek dengan `unzip -l`), tanpa peringatan Kotlin.
+- Untuk uji di HP, APK ditandatangani lokal dengan debug keystore SDK (di luar Git). Signing rilis tetap urusan pemilik proyek.
+
+**Tes otomatis**
+- `:app:connectedDebugAndroidTest` di HP uji (Android 16): 17 lulus, 2 dilewati (tes jaringan tanpa argumen).
+  - `LocalPrefsTest` 2, `PlaybackServiceTest` 4, `TrackDataSourceTest` 7, `AccessibilityTest` 4.
+- Dengan `myoonNetwork=1`: `unavailableSongReportsReason` lulus. ID `Zz0000000Zz` gagal dengan `ERROR_CODE_IO_UNSPECIFIED` dan alasan `UNAVAILABLE` sampai ke controller dalam ±3 detik, tanpa retry.
+
+**Manual di HP uji (Android 16) (build release `com.lumierexx.myoon`, kecuali disebut lain)**
+- **Release:**
+  - Beranda menampilkan keadaan kosong "Belum ada yang diputar" dengan tombol "Cari lagu" (tidak ada audio uji).
+  - Cari "bernadya satu bulan" → 20 hasil dengan sampul.
+  - "Satu Bulan" diputar: PLAYING di 68,8 detik lalu 129,5 detik. R8 tidak merusak extractor maupun dekripsi signature.
+- **Lagu panjang:** "Rain Sound (Pure White Noise…)" 3:20:01. Ketuk seek bar di dekat ujung → posisi 3:15:00, terus maju (11.699 → 11.722 detik) dan buffer bertambah.
+- **Mode pesawat** (skrip di HP karena ADB ikut putus):
+  - Lagu yang sedang jalan terus bersuara dari buffer sekitar 22 detik, lalu berhenti (ERROR) dengan kartu "Koneksi terputus" di atas dock.
+  - Lagu baru yang diketuk saat offline juga gagal dengan alasan jaringan.
+  - Setelah mode pesawat dimatikan, pemutar tidak mencoba ulang sendiri. "Coba lagi" melanjutkan pemutaran (2,9 → 14,8 detik).
+  - Cari "tulus" saat offline → keadaan "Koneksi terputus" persis desain.
+  - Catatan: sekitar 12 detik setelah online, hasil pencarian muncul tanpa "Coba lagi" diketuk. Log menunjukkan `clearFocus` dari IME pada saat itu, jadi dugaan sementara keyboard HP uji mengirim ulang aksi "cari" yang tertunda. Kode Myōon tidak punya pencarian ulang otomatis.
+- **Wi-Fi → data seluler** (data seluler dinyalakan sementara lalu dimatikan lagi):
+  - Percobaan 1: saat Wi-Fi dimatikan lagu sudah ter-buffer penuh. Lagu berikutnya di-resolve dan di-stream lewat seluler (buffer 62 → 137 detik).
+  - Percobaan 2: Wi-Fi dimatikan saat buffer baru 11,9 detik. Pemutaran tertahan sekitar 5 detik, lalu unduhan lanjut lewat seluler (buffer 65 → 120 → 177 detik) tanpa error.
+  - Saat Wi-Fi kembali, pemutaran tidak terganggu.
+- **Layar mati 40 menit dengan lagu asli (build release), lolos.**
+  - **Persiapan:**
+    - Pukul 02:18 kedua lagu pertama yang dicoba ditolak YouTube (`LOGIN_REQUIRED: "Sign in to confirm that you're not a bot"`, IP rumah diblokir sementara). Aplikasi menampilkan kartu "YouTube meminta verifikasi". Tidak ada jalan memutar yang dicoba.
+    - Beberapa menit kemudian lagu bisa diputar lagi.
+    - Antrean: 20 hasil cari "tulus", mulai dari "Hati-Hati di Jalan", dengan "Ulangi: semua", lewat Wi-Fi.
+  - **Pencatatan:**
+    - Skrip di HP menunggu layar mati, lalu mencatat status setiap 60 detik selama 40 menit: status sesi, lagu, posisi, PID, daya, Doze, dan jaringan.
+    - ADB diputus selama uji dan log baru diambil setelah selesai (`.myoon-internal/logs/3c-screenoff-30min.log`).
+  - **Hasil (02:23:34–03:03:52):**
+    - PLAYING di semua 41 catatan, PID 7904 tetap sama dari awal sampai akhir, dan posisi selalu maju.
+    - Ada 10 pergantian lagu, termasuk lagu yang tidak berjudul Tulus dari hasil cari.
+    - Pemutaran tidak berhenti; setelah uji, musik dijeda dengan `cmd media_session dispatch pause`.
+  - **Catatan daya:** HP sedang diisi daya (AC, 65% → 100%) dan pengaturan pengembang "tetap menyala saat diisi daya" aktif (`stay_on_while_plugged_in=15`). Layar dimatikan dengan `KEYCODE_SLEEP` (`mWakefulness=Asleep`). Karena diisi daya, Doze tidak masuk (`mState=ACTIVE`). Uji tanpa charger masih bisa diulang kalau perlu.
+  - **Catatan jaringan:** sekitar 03:00 VPN di HP tercatat offline, jadi ADB lewat alamat VPN tidak menjawab. Pemutaran lewat Wi-Fi tidak terpengaruh. Log diambil lewat alamat LAN.

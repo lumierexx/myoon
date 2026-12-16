@@ -9,7 +9,7 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 2B | Fondasi desain: ikon, warna, Figtree, komponen (dock, garis gelombang, baris lagu, tombol putar), navigasi, layar Pemutar, dan Tentang | Selesai (layar mati baru terbukti 8 menit; uji penuh di akhir tahap 3) |
 | 3A | Bukti provider: `:provider-youtube`, cari dan putar 5 lagu di HP uji (Android 16) tanpa mengubah UI | Selesai (5/5 lagu, 60 detik tiap lagu, di Wi-Fi tanpa exit node VPN) |
 | 3B | Desain final (Obsidian & Silver Glass) diterapkan ke semua layar; layar tanpa data jadi `@Preview` | Selesai (screenshot HP uji (Android 16) dibandingkan dengan HTML) |
-| 3C | Cari tersambung ke YouTube Music, alasan gagal, `SimpleCache` 512 MB, audio uji hanya debug, uji jaringan dan release | Berjalan (Cari, alasan gagal, dan audio uji debug sudah ada) |
+| 3C | Cari tersambung ke YouTube Music, alasan gagal, `SimpleCache` 512 MB, audio uji hanya debug, uji jaringan dan release | Selesai (layar mati 40 menit dengan lagu asli lolos, sambil diisi daya) |
 | 4 | Room (suka, playlist lokal, riwayat) dan **layar Koleksi** | Belum |
 | 5 | **Beranda** lengkap dan **warna dari sampul** | Belum |
 | 6 | **Lirik** tersinkron (LRCLIB) | Belum |

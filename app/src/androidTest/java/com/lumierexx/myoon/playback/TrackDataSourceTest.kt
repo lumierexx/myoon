@@ -140,4 +140,34 @@ class TrackDataSourceTest {
         assertTrue(bytes > 100_000)
         assertEquals(0, resolver.calls.get())
     }
+
+    @Test
+    fun fullyCachedTrackReplaysWithoutResolving() {
+        val dir = java.io.File(context.cacheDir, "media-test-${System.nanoTime()}")
+        val cache = androidx.media3.datasource.cache.SimpleCache(
+            dir,
+            androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor(MediaCache.MAX_BYTES),
+            androidx.media3.database.StandaloneDatabaseProvider(context),
+        )
+        try {
+            val resolver = CountingResolver(TestAudioProvider())
+            val upstream = Flaky403Factory(forbiddenOpens = 0)
+            val factory = MediaCache.dataSourceFactory(cache, TrackDataSource.Factory(upstream, StreamUrlCache(resolver)))
+            val uri = TrackUris.of(id)
+
+            val first = readAll(factory.createDataSource(), uri)
+            assertTrue(first > 0)
+            assertEquals(1, resolver.calls.get())
+            assertEquals("cached under the track ID, not the stream URL", first, cache.getCachedBytes(id.value, 0, C.LENGTH_UNSET.toLong()))
+
+            // Second play: served from the cache, no resolve and no upstream open.
+            val opensBefore = upstream.opens.get()
+            assertEquals(first, readAll(factory.createDataSource(), uri))
+            assertEquals(1, resolver.calls.get())
+            assertEquals(opensBefore, upstream.opens.get())
+        } finally {
+            cache.release()
+            dir.deleteRecursively()
+        }
+    }
 }

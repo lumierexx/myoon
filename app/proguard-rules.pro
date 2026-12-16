@@ -9,3 +9,9 @@
 -dontwarn javax.script.**
 -dontwarn jdk.dynalink.**
 -dontwarn java.beans.**
+
+# NewPipe Extractor: "time ago" patterns are loaded by class name per locale.
+-keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
+# protobuf-lite (YouTube request/response messages) reads message fields reflectively.
+-keep class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+-dontwarn com.google.protobuf.**

@@ -35,7 +35,11 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 - **Cache URL sampai kedaluwarsa.** `StreamUrlCache` (`:core`) memakai ulang `ResolvedStream` selama `expiresAtMs` belum lewat, dengan margin keamanan, dan menggabungkan permintaan paralel untuk ID yang sama.
 - **Retry 403 satu kali.** Jika upstream membalas HTTP 403, entri cache dibuang, URL di-resolve ulang, dan pembukaan dicoba sekali lagi. Jika 403 terulang, error diteruskan ke pemutar.
 - **Layar mati dan aplikasi lain.** `PlaybackService` adalah foreground service bertipe `mediaPlayback`. Notifikasi media dibuat otomatis oleh Media3. ExoPlayer memakai `WAKE_MODE_NETWORK`, audio focus, dan berhenti saat headset dicabut.
-- **Cache media (tahap 3).** `SimpleCache` dengan `LeastRecentlyUsedCacheEvictor` 512 MB di `cacheDir`, tanpa ekspor.
+- **Cache media (tahap 3C).** `CacheDataSource` di lapisan terluar (`MediaCache`): `SimpleCache` 512 MB dengan `LeastRecentlyUsedCacheEvictor` di `cacheDir/media`, satu instance per proses (`AppGraph`), tanpa ekspor dan tanpa tampilan file.
+  - Kunci cache adalah ID lagu, bukan URL stream yang kedaluwarsa.
+  - Rentang yang sudah ter-cache dibaca tanpa membuka `TrackDataSource`. Jadi tidak ada resolve dan tidak ada jaringan; lagu yang pernah diputar penuh bisa diputar lagi offline.
+  - Rentang yang belum ter-cache diteruskan ke `TrackDataSource`.
+- **R8 (release).** Rhino dipertahankan utuh. Pola `timeago` NewPipe dan field pesan protobuf-lite juga dipertahankan (`app/proguard-rules.pro`).
 
 ## UI (desain final, tahap 3B)
 
