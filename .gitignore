@@ -1,0 +1,24 @@
+/.myoon-internal/
+
+# Gradle / Android build output
+.gradle/
+.kotlin/
+build/
+/captures/
+*.apk
+*.aab
+
+# Local machine config
+local.properties
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Secrets: never commit
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+*.p12
+.env

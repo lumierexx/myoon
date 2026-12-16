@@ -1,0 +1,44 @@
+# Myōon
+
+Myōon adalah proyek open-source independen untuk streaming musik Android native dengan ID `com.lumierexx.myoon`. Prioritaskan pengalaman streaming inti dan desain orisinal. Gunakan bahasa Indonesia santai untuk diskusi keputusan, serta bahasa Inggris untuk source code, identifier, dan commit message. Bahasa antarmuka aplikasi adalah Indonesia.
+
+Acuan kerja utama adalah [docs/BRIEF.md](docs/BRIEF.md). Jika brief dan file ini bertentangan, tanyakan ke pengguna.
+
+## Persyaratan wajib
+
+Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk harus memenuhi seluruh persyaratan berikut secara bersamaan.
+
+- Gunakan katalog YouTube Music.
+- Sediakan streaming tanpa iklan tanpa mewajibkan langganan YouTube Premium atau YouTube Music Premium.
+- Pertahankan playback saat pengguna membuka aplikasi lain dan ketika layar mati.
+- Sinkronkan playlist YouTube Music melalui login opsional yang dilakukan pengguna sendiri. Aplikasi harus tetap bisa dipakai penuh tanpa login.
+- Jangan mewajibkan VPS.
+
+## Lisensi, identitas, dan publikasi
+
+- Lisensikan karya Myōon di bawah GNU General Public License v3.0 atau versi yang lebih baru (`GPL-3.0-or-later`). Gunakan [LICENSE](LICENSE) sebagai teks lisensi dan header `SPDX-License-Identifier: GPL-3.0-or-later` di file source. Terima kontribusi komunitas di bawah lisensi proyek.
+- Presentasikan Myōon dengan nama, branding, UI, dan desain orisinal. Jangan pakai nama atau logo YouTube sebagai identitas aplikasi. Simpan nama dan catatan aplikasi referensi hanya di `.myoon-internal/`, yang dikecualikan dari Git. Jangan salin kode, logo, atau aset aplikasi referensi.
+- Kode GPL dari proyek upstream yang kompatibel boleh dipakai jika atribusi dipertahankan di [NOTICE](NOTICE), header aslinya tidak dihapus, dan perubahannya ditandai.
+- Audit lisensi dependensi yang dipakai, termasuk dependensi transitif, kode yang di-vendor, dan aset terbundel. Saat mendistribusikan APK, sediakan Corresponding Source sesuai GPLv3.
+- Simpan kredensial di luar Git. Jangan publikasikan API key rahasia, token, cookie autentikasi, signing key, keystore, atau data pribadi pengguna melalui source, APK, log, issue, sampel, backup, atau artefak rilis. Jangan push atau menerbitkan proyek tanpa persetujuan eksplisit.
+
+## Scope dan batasan
+
+- **Status: implementasi disetujui (2026-12-16).** Kerjakan tahap sesuai urutan di brief. Buat satu commit lokal per tahap, berhenti untuk laporan di akhir setiap tahap, dan tunggu persetujuan pengguna sebelum lanjut.
+- Katalog dan stream diambil langsung dari perangkat dengan NewPipe Extractor (akses tidak resmi). README wajib memuat disclaimer bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
+- Dilarang melakukan DRM bypass, pembuatan PoToken, atau menyediakan fitur unduh/ekspor. Jika YouTube meminta login atau verifikasi bot saat memutar lagu, tampilkan error yang jelas tanpa mencari jalan memutar.
+- Pertahankan katalog YouTube Music. Penggantian ke Audius, Jamendo, Internet Archive, file lokal, pemutar embed, atau companion mode membutuhkan perubahan arahan eksplisit dari pengguna. Audio uji hanya untuk tahap pengembangan pemutar.
+
+## Arsitektur
+
+Lihat [docs/architecture.md](docs/architecture.md). Pokoknya:
+
+- Modul Gradle `:core` berupa Kotlin murni untuk model, antarmuka `CatalogProvider`/`StreamResolver`/`AccountProvider`, dan logika yang bisa dites. `:app` berisi Android, Compose, dan Media3. Provider YouTube adalah modul tersendiri, satu-satunya tempat NewPipe Extractor boleh diimpor.
+- `PlaybackService` memakai `MediaSessionService`. Antrean menyimpan ID lagu. URL di-resolve saat diputar, di-cache sampai kedaluwarsa, dan di-resolve ulang satu kali saat kena 403.
+
+## Pengembangan dan verifikasi
+
+- Gunakan Kotlin, Compose dan Material 3, Media3, Room, DataStore, Coroutines/StateFlow, OkHttp, Kotlinx Serialization, Coil, Haze, dan Gradle Kotlin DSL sesuai kebutuhan tahap. Versi dikunci di `gradle/libs.versions.toml`. Verifikasi versi stabil dan dependensi transitif sebelum menambah atau mengubah versi.
+- Gunakan Fedora, VS Code, JDK di `~/develop/jdk-21`, dan SDK di `~/Android/Sdk`. Gunakan toolchain yang sudah berfungsi dan jangan buat emulator. Jalankan build nyata dan uji fitur terkait pada HP uji (Android 16) melalui wireless ADB. Simpan alamat perangkat di catatan lokal yang diabaikan Git. Scrcpy opsional untuk inspeksi UI.
+- Tulis tes fitur inti dan skenario gagal yang menyentuh playback, antrean, penyimpanan, dan integrasi provider. Catat hasil aktual dan bedakan pemeriksaan toolchain, hasil build, tes otomatis, serta tes manual di perangkat.
+- Perbarui [riset](docs/streaming-research.md), [arsitektur](docs/architecture.md), [roadmap](docs/roadmap.md), dan [progres](docs/progress.md) ketika keputusan atau hasil verifikasi berubah.

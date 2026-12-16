@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.core.provider
+
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
+
+/** Source of track metadata: search, lookup and related tracks. */
+interface CatalogProvider {
+    suspend fun search(query: String): List<Track>
+
+    suspend fun track(id: TrackId): Track?
+
+    suspend fun related(id: TrackId): List<Track> = emptyList()
+}

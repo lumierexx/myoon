@@ -1,0 +1,38 @@
+Myōon
+Copyright (C) 2026 Myōon contributors
+Licensed under the GNU General Public License, version 3 or (at your option)
+any later version. See LICENSE.
+
+This product is an unofficial client. It is not affiliated with, endorsed by,
+or sponsored by YouTube or Google LLC. "YouTube" and "YouTube Music" are
+trademarks of Google LLC.
+
+-------------------------------------------------------------------------------
+Third-party components (linked libraries)
+-------------------------------------------------------------------------------
+
+AndroidX (Core, Activity, Lifecycle, Compose, Material 3, Media3)
+  Copyright The Android Open Source Project
+  Apache License 2.0
+
+Kotlin standard library and kotlinx.coroutines
+  Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+  Apache License 2.0
+
+desugar_jdk_libs_nio
+  Copyright The Android Open Source Project / Oracle
+  GPL-2.0 with Classpath Exception
+
+-------------------------------------------------------------------------------
+Code adapted from GPL upstream projects
+-------------------------------------------------------------------------------
+
+None yet. When code is adapted, list the project, its copyright holders,
+the license, the source revision, and the modified files here. Keep the
+original headers and mark the changes in each modified file.
+
+-------------------------------------------------------------------------------
+Bundled assets
+-------------------------------------------------------------------------------
+
+Launcher and notification icons: original work for Myōon, GPL-3.0-or-later.

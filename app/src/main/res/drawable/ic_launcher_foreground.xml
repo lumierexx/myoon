@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crescent -->
+    <path
+        android:fillColor="#F2A65A"
+        android:pathData="M54,30a24,24 0,1 0,19.6 37.8a20,20 0,1 1,0 -27.6A23.9,23.9 0,0 0,54 30z" />
+    <!-- Sound bars -->
+    <path
+        android:fillColor="#F7E9D7"
+        android:pathData="M47,47h4v14h-4zM54,42h4v24h-4zM61,49h4v10h-4z" />
+</vector>

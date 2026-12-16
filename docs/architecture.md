@@ -1,0 +1,47 @@
+# Arsitektur Myōon
+
+## Modul Gradle
+
+| Modul | Isi | Boleh bergantung pada |
+| --- | --- | --- |
+| `:core` | Kotlin murni: model (`Track`, `TrackId`, `ResolvedStream`), antarmuka provider, dan logika playback yang bisa dites, misalnya cache URL dan retry 403. | Hanya `kotlinx-coroutines-core`. Tanpa Android dan tanpa pustaka provider. |
+| `:app` | Android: Compose UI, `PlaybackService`, integrasi Media3, dan provider audio uji. | `:core`, AndroidX, Media3. |
+| `:provider-youtube` (tahap 3) | Implementasi `CatalogProvider` dan `StreamResolver` untuk YouTube Music. | `:core`, NewPipe Extractor v0.27.1. **Satu-satunya modul yang boleh mengimpor NewPipe Extractor.** |
+
+Pemisahan modul membuat aturan "NewPipe hanya di provider YouTube" ditegakkan oleh compiler, bukan sekadar konvensi.
+
+## Antarmuka provider (`:core`)
+
+- `CatalogProvider`: mencari lagu, mengambil detail lagu, dan mengambil lagu terkait.
+- `StreamResolver`: mengubah `TrackId` menjadi `ResolvedStream` (URL, waktu kedaluwarsa, header). Kegagalan dilaporkan dengan `StreamResolveException` beserta alasannya (`LOGIN_REQUIRED`, `BOT_CHECK`, dan lainnya), lalu ditampilkan apa adanya ke pengguna.
+- `AccountProvider`: sesi login opsional. Aplikasi harus tetap bisa dipakai penuh dalam keadaan `SignedOut`.
+
+## Playback
+
+```
+UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService)
+                                     │  MediaSession + ExoPlayer
+                                     │  antrean = MediaItem{mediaId = TrackId, uri = myoon://track/<id>}
+                                     ▼
+                           TrackDataSource (DataSource Media3)
+                                     │  myoon://track/<id> ─▶ StreamUrlCache.resolve(id)
+                                     │  403 ─▶ invalidate + resolve ulang sekali
+                                     ▼
+                           DataSource upstream (HTTP / aset)
+```
+
+- **Antrean berisi ID, bukan URL.** `MediaItem` hanya membawa `mediaId` dan URI sintetis `myoon://track/<id>`. Saat controller mengirim item, `MediaSession.Callback.onAddMediaItems` membangun ulang item dari ID dan metadata katalog.
+- **URL di-resolve saat diputar.** `TrackDataSource` membuka URI sintetis, meminta URL ke `StreamUrlCache`, lalu membuka upstream.
+- **Cache URL sampai kedaluwarsa.** `StreamUrlCache` (`:core`) memakai ulang `ResolvedStream` selama `expiresAtMs` belum lewat, dengan margin keamanan, dan menggabungkan permintaan paralel untuk ID yang sama.
+- **Retry 403 satu kali.** Jika upstream membalas HTTP 403, entri cache dibuang, URL di-resolve ulang, dan pembukaan dicoba sekali lagi. Jika 403 terulang, error diteruskan ke pemutar.
+- **Layar mati dan aplikasi lain.** `PlaybackService` adalah foreground service bertipe `mediaPlayback`. Notifikasi media dibuat otomatis oleh Media3. ExoPlayer memakai `WAKE_MODE_NETWORK`, audio focus, dan berhenti saat headset dicabut.
+- **Cache media (tahap 3).** `SimpleCache` dengan `LeastRecentlyUsedCacheEvictor` 512 MB di `cacheDir`, tanpa ekspor.
+
+## Data (tahap 4)
+
+Room untuk lagu disukai, playlist lokal, dan riwayat. Antrean hanya berisi daftar `TrackId`.
+
+## Keamanan
+
+- `android:allowBackup="false"` sampai aturan backup granular dibuat di tahap 7. Cookie login tidak boleh ikut backup.
+- Signing key, keystore, dan cookie tidak pernah masuk Git (lihat `.gitignore`).
