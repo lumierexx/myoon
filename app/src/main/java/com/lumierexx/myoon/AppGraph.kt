@@ -5,6 +5,7 @@ import android.content.Context
 import com.lumierexx.myoon.core.playback.StreamUrlCache
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
+import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
 import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.LocalPrefs
@@ -35,6 +36,7 @@ class AppGraph(private val app: Context) {
     val library by lazy { LibraryRepository(database) }
     val queueStore by lazy { QueueStore(database) }
     val discover by lazy { DiscoverRepository(database, catalog) }
+    val autoDj by lazy { AutoDjController(discover) }
 
     /** Media cache: one instance per folder for the whole process (SimpleCache requirement). */
     val mediaCache by lazy { MediaCache.create(app) }

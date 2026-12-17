@@ -33,14 +33,11 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
 
-/**
- * Dock menus, in design order. Auto-DJ (stage 6) goes between Search and
- * Collection once it works; until then it is a preview only, never a dead
- * menu entry. Items share the width equally, so a fourth one keeps the grid.
- */
+/** Dock menus, in design order. Items share the width equally. */
 enum class DockTab(val label: Int, val icon: ImageVector, val activeIcon: ImageVector) {
     Home(R.string.tab_home, Symbols.Home, Symbols.HomeFilled),
     Search(R.string.tab_search, Symbols.Search, Symbols.SearchFilled),
+    AutoDj(R.string.tab_autodj, Symbols.GraphicEq, Symbols.GraphicEqFilled),
     Collection(R.string.tab_collection, Symbols.LibraryMusic, Symbols.LibraryMusicFilled),
 }
 

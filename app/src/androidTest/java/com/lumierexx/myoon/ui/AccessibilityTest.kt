@@ -86,20 +86,14 @@ class AccessibilityTest {
         rule.onNodeWithText("Cari").assertIsNotSelected().performClick()
         assertEquals(DockTab.Search, picked)
         rule.onNodeWithText("Koleksi").assertIsNotSelected()
-        // Auto-DJ (stage 6) is not shown until it works.
-        assertEquals(0, rule.onAllNodesWithText("Auto-DJ").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Auto-DJ").assertIsNotSelected()
     }
 
-    /**
-     * The design dock is `grid-cols-4` at most 369 dp wide: each item gets (369 - 2 * 4) / 4 dp.
-     * Three items in three quarters of that width get the same cell, so this checks that the
-     * labels still fit when Auto-DJ joins as the fourth menu, at a large font scale.
-     */
+    /** The design dock is `grid-cols-4` at most 369 dp wide: labels fit at a large font scale. */
     @Test
     fun dockItemsShareWidthAndLabelsFitAFourColumnCell() {
-        val cell = (369.dp - 8.dp) / 4
-        setDock(fontScale = 1.3f, width = cell * 3 + 8.dp)
-        val widths = listOf("Beranda", "Cari", "Koleksi").map { label ->
+        setDock(fontScale = 1.3f, width = 369.dp)
+        val widths = listOf("Beranda", "Cari", "Auto-DJ", "Koleksi").map { label ->
             val tab = rule.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
             val layouts = mutableListOf<TextLayoutResult>()
             rule.onNodeWithText(label).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }

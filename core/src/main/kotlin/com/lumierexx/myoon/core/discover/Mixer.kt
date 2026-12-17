@@ -22,6 +22,27 @@ object Mixer {
 
     fun artistKey(artist: String): String = primaryArtist(artist).lowercase()
 
+    /**
+     * Who a song is by: the uploader, unless the title starts with "Artist - " (label and
+     * fan channels), as in "Hindia - Membasuh" uploaded by Sun Eater.
+     */
+    fun artistOf(track: Track): String {
+        val prefix = TITLE_ARTIST.find(track.title)?.groupValues?.get(1)?.trim()
+        return artistKey(prefix?.takeIf { it.isNotEmpty() } ?: track.artist)
+    }
+
+    /**
+     * The same song under another upload gets the same key: no artist prefix, nothing in
+     * brackets, no "feat." part, letters and digits only. "Hindia - Membasuh ft. Rara Sekar
+     * (Official Music Video)" and "Membasuh (feat. Rara Sekar)" are both "membasuh".
+     */
+    fun songKey(track: Track): String {
+        var t = track.title.replaceFirst(TITLE_ARTIST, "")
+        t = t.replace(BRACKETS, " ").replace(FEAT_TAIL, " ")
+        val key = t.lowercase().filter { it.isLetterOrDigit() }
+        return key.ifEmpty { track.id.value }
+    }
+
     /** Plays count once each; a like counts as [LIKE_WEIGHT] plays. Ties go to the more recent artist. */
     fun favoriteArtists(history: List<Played>, liked: List<Track>, limit: Int = 6): List<FavoriteArtist> {
         data class Acc(var name: String, var score: Int, var last: Long, var top: Track, var topPlays: Int)
@@ -66,9 +87,11 @@ object Mixer {
         maxPerArtist: Int = 2,
         limit: Int = 6,
         artistCounts: Map<String, Int> = emptyMap(),
+        excludeKeys: Set<String> = emptySet(),
     ): List<Track> {
         val out = ArrayList<Track>(limit)
         val seen = HashSet(exclude)
+        val seenKeys = HashSet(excludeKeys)
         val perArtist = HashMap(artistCounts)
         val iterators = lists.map { it.iterator() }
         var progressed = true
@@ -78,9 +101,11 @@ object Mixer {
                 if (out.size >= limit) break
                 while (it.hasNext()) {
                     val t = it.next()
-                    val key = artistKey(t.artist)
-                    if (t.id in seen || (perArtist[key] ?: 0) >= maxPerArtist) continue
+                    val key = artistOf(t)
+                    val song = songKey(t)
+                    if (t.id in seen || song in seenKeys || (perArtist[key] ?: 0) >= maxPerArtist) continue
                     seen += t.id
+                    seenKeys += song
                     perArtist[key] = (perArtist[key] ?: 0) + 1
                     out += t
                     progressed = true
@@ -98,5 +123,8 @@ object Mixer {
     }
 
     private const val LIKE_WEIGHT = 3
+    private val TITLE_ARTIST = Regex("""^\s*([^\-–—(\[]{1,60}?)\s+[-–—]\s+""")
+    private val BRACKETS = Regex("""[(\[【][^)\]】]*[)\]】]""")
+    private val FEAT_TAIL = Regex("""\s(feat\.?|ft\.|featuring)\s.*$""", RegexOption.IGNORE_CASE)
     private val ARTIST_SEPARATORS = Regex("""\s*(?:,|&|\bfeat\.?|\bft\.|\bx\b)\s*""", RegexOption.IGNORE_CASE)
 }

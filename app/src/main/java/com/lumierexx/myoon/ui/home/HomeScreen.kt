@@ -118,6 +118,7 @@ fun HomeScreen(
     onOpenLiked: () -> Unit,
     onOpenPlaylist: (Long) -> Unit,
     onArtist: (String) -> Unit,
+    onAutoDj: () -> Unit,
     onAccount: () -> Unit,
     onSearch: () -> Unit,
     bottomPadding: Dp,
@@ -187,7 +188,11 @@ fun HomeScreen(
                 }
                 if (songs && feed.quickPicks.isNotEmpty()) {
                     item(key = "quickPicks") {
-                        TrackListSection(stringResource(R.string.home_quick_picks), Modifier.padding(top = Space.xl)) {
+                        TrackListSection(
+                            stringResource(R.string.home_quick_picks),
+                            Modifier.padding(top = Space.xl),
+                            link = stringResource(R.string.home_play_autodj) to onAutoDj,
+                        ) {
                             feed.quickPicks.forEachIndexed { i, t ->
                                 if (i > 0) RowDivider()
                                 TrackRow(
@@ -415,11 +420,26 @@ private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, m
 
 /** A heading and `list-two-line` rows ("Pilihan Cepat", "Lanjutkan Mendengarkan"). */
 @Composable
-private fun TrackListSection(title: String, modifier: Modifier, rows: @Composable () -> Unit) {
+private fun TrackListSection(
+    title: String,
+    modifier: Modifier,
+    link: Pair<String, () -> Unit>? = null,
+    rows: @Composable () -> Unit,
+) {
     Column(modifier.padding(horizontal = Space.page)) {
-        // Header row is min 48 dp tall in the design (it holds a link).
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = Space.sm), contentAlignment = Alignment.CenterStart) {
-            SectionHeading(title)
+        // `mb-sm flex justify-between`; the link is 48 dp tall.
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = Space.sm), verticalAlignment = Alignment.CenterVertically) {
+            SectionHeading(title, Modifier.weight(1f))
+            if (link != null) {
+                Box(
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .clickable(role = Role.Button, onClick = link.second)
+                        .padding(horizontal = Space.xs),
+                    contentAlignment = Alignment.Center,
+                ) { Text(link.first, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary) }
+            }
         }
         rows()
     }

@@ -66,7 +66,7 @@ Acuan: [design.md](design.md).
   - `WavySeekBar`: target 48 dp, aksi `SetProgress`.
   - Lainnya: `TrackRow` dengan sampul Coil, `StatePanel`, `SkeletonBlock`, `PlaybackErrorCard`, dan `Symbols` (54 Material Symbols sebagai `ImageVector`).
 - **`ui/nav/MyoonAppUi`:**
-  - Menu berisi Beranda, Cari, dan Koleksi. Auto-DJ masuk di tahap 6 sebagai menu keempat.
+  - Menu berisi Beranda, Cari, Auto-DJ, dan Koleksi.
   - Pemutar dan Tentang tampil di atas menu. Profil tampil di bawah dock tanpa menu aktif (seperti desain); mengetuk menu menutup Profil. Tombol akun membuka Profil, dan Profil membuka Tentang.
   - `LocalGlass` membawa `HazeState` dan Mode Ringan. `LocalLibrary` membawa ID lagu disukai dan aksi lagu (`TrackActions`), sehingga menu ⋮ di semua baris lagu sama.
   - Sheet "Tambahkan ke Playlist" hidup di shell, jadi bisa dibuka dari baris lagu maupun dari Pemutar.
@@ -120,4 +120,15 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 1). Skem
 - `android:allowBackup="false"` sampai aturan backup granular dibuat di tahap 7. Cookie login tidak boleh ikut backup.
 - Signing key, keystore, dan cookie tidak pernah masuk Git (lihat `.gitignore`).
 - **Kelancaran:** posisi lagu (`PlayerViewModel.position`) terpisah dari `state` dan hanya dibaca seek bar. `BackgroundWaves` dijeda saat scroll dan saat tab tertutup (`LocalBackdropVisible`). Penanda dock (`NavPill`) digambar di `drawBehind` dari `Animatable`, bisa digeser setelah tekan lama, dan item tetap `selectable` untuk TalkBack.
+- **Auto-DJ (tahap 6):** stasiun dari satu lagu dasar.
+  - `AutoDj` dan `MoodRanker` di `:core`:
+    - Batch awal 8 lagu terkait.
+    - Lagu yang pernah masuk stasiun tidak diulang, termasuk unggahan lain dari lagu yang sama (`Mixer.songKey`).
+    - Satu artis paling banyak sekali dalam 6 lagu terakhir. Artis dibaca dari awalan "Artis - " di judul kanal label (`Mixer.artistOf`), dan batas dilonggarkan jadi 2 hanya kalau kandidat kurang.
+    - Suasana meranking ulang lagu terkait berdasarkan kata di judul dan durasi. Ini cara paling sederhana yang bisa jalan tanpa login.
+  - `AutoDjController` (satu untuk seluruh proses) menyimpan sesi.
+  - `PlaybackService` menambah lagu saat sisa antrean kurang dari 3, sehingga tetap jalan saat layar mati. Lagu baru diambil dari lagu terkait 2 lagu terakhir stasiun ditambah lagu dasarnya.
+  - "Mulai Stasiun" meminta konfirmasi bila ada antrean manual. "Ganti" membuat antrean baru tanpa lagu dari stasiun sebelumnya.
+  - Pemutaran manual (`playTracks`, Lanjutkan) mengakhiri stasiun. Sesi tidak disimpan setelah proses mati; antreannya tetap kembali lewat `QueueStore`.
+  - Saat stasiun aktif, tombol utama menjadi Jeda/Putar, supaya tidak ada tombol yang mengulang hal yang sama dengan "Ganti".
 

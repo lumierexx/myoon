@@ -60,6 +60,9 @@ import com.lumierexx.myoon.ui.player.PlayerScreen
 import com.lumierexx.myoon.ui.player.PlayerViewModel
 import com.lumierexx.myoon.ui.player.SleepTimerOption
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.lumierexx.myoon.ui.autodj.AutoDjPlayback
+import com.lumierexx.myoon.ui.autodj.AutoDjScreen
+import com.lumierexx.myoon.ui.autodj.AutoDjViewModel
 import com.lumierexx.myoon.ui.home.HomeViewModel
 import com.lumierexx.myoon.ui.search.SearchScreen
 import com.lumierexx.myoon.ui.search.SearchViewModel
@@ -78,6 +81,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val searchState by search.state.collectAsStateWithLifecycle()
     val home: HomeViewModel = viewModel()
     val homeFeed by home.feed.collectAsStateWithLifecycle()
+    val autoDj: AutoDjViewModel = viewModel()
+    val autoDjState by autoDj.state.collectAsStateWithLifecycle()
     val libraryState by library.state.collectAsStateWithLifecycle()
     val lightMode by prefs.lightMode.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
@@ -184,6 +189,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onResume = { vm.resume(it.queue, it.index, it.positionMs) },
                             onOpenLiked = { openCollection(CollectionFilter.Liked) },
                             onOpenPlaylist = { openCollection(CollectionFilter.All, it) },
+                            onAutoDj = { tab = DockTab.AutoDj },
                             onArtist = { name ->
                                 search.submit(name)
                                 tab = DockTab.Search
@@ -202,6 +208,23 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onClearHistory = search::clearHistory,
                             onPlay = vm::playTracks,
                             onAccount = { profileOpen = true },
+                            bottomPadding = bottomPadding,
+                        )
+                        DockTab.AutoDj -> AutoDjScreen(
+                            state = autoDjState,
+                            playback = AutoDjPlayback(
+                                queue = state.queue.map { it.toTrack() },
+                                currentIndex = state.currentIndex,
+                                isPlaying = state.showsPause,
+                            ),
+                            onSelectSeed = autoDj::selectSeed,
+                            onToggleMood = autoDj::toggleMood,
+                            onStart = { fresh -> autoDj.startStation(fresh, vm::playStation) },
+                            onTogglePlay = vm::togglePlay,
+                            onPlayQueueItem = vm::playQueueItem,
+                            onDismissProblem = autoDj::dismissProblem,
+                            onAccount = { profileOpen = true },
+                            onSearch = { tab = DockTab.Search },
                             bottomPadding = bottomPadding,
                         )
                         DockTab.Collection -> CollectionScreen(

@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.data
+
+import android.util.Log
+import com.lumierexx.myoon.core.discover.AutoDj
+import com.lumierexx.myoon.core.discover.Mixer
+import com.lumierexx.myoon.core.discover.Mood
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** A running Auto-DJ station: its base song, mood and every song it has queued. */
+data class AutoDjSession(
+    val base: Track,
+    val mood: Mood?,
+    val queued: List<Track>,
+) {
+    val seen: Set<TrackId> get() = queued.mapTo(HashSet()) { it.id }
+}
+
+/** Why a station could not be built or extended. */
+enum class AutoDjProblem { NoRelated, Blocked }
+
+data class AutoDjState(
+    val session: AutoDjSession? = null,
+    val building: Boolean = false,
+    val problem: AutoDjProblem? = null,
+)
+
+/**
+ * Auto-DJ for the whole process: the screen builds a station, the playback
+ * service asks for more songs before the queue runs out (so it keeps going with
+ * the screen off), and any manual "play" ends the station.
+ */
+class AutoDjController(private val discover: DiscoverRepository) {
+    private val _state = MutableStateFlow(AutoDjState())
+    val state: StateFlow<AutoDjState> = _state.asStateFlow()
+    private val refilling = Mutex()
+
+    val isActive: Boolean get() = _state.value.session != null
+
+    /**
+     * The opening queue of a station: [base] then a batch of related songs. [avoid]
+     * leaves out songs of the previous station ("Ganti"). Null when nothing fits.
+     */
+    suspend fun build(base: Track, mood: Mood?, avoidTracks: List<Track> = emptyList()): List<Track>? {
+        val avoid: Set<TrackId> = avoidTracks.mapTo(HashSet()) { it.id }
+        // Another upload of a song from the previous station counts as the same song.
+        val avoidSongs: Set<String> = (avoidTracks + base).mapTo(HashSet(), Mixer::songKey)
+        _state.update { it.copy(building = true, problem = null) }
+        try {
+            var related = discover.related(base.id)
+            var picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs)
+            if (picks.size < AutoDj.BATCH / 2 && avoid.isNotEmpty()) {
+                // "Ganti" used up the cached list: ask for a fresh one once.
+                related = discover.related(base.id, force = true)
+                picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs)
+            }
+            if (picks.isNotEmpty() && picks.size < AutoDj.BATCH) {
+                // A short list: widen with the related songs of the first picks.
+                val more = picks.take(2).map { discover.related(it.id) }
+                val extra = AutoDj.pick(
+                    more, mood, avoid + base.id + picks.map { it.id }, listOf(base.artist) + picks.map(Mixer::artistOf),
+                    AutoDj.BATCH - picks.size, seenSongs = avoidSongs + picks.map(Mixer::songKey),
+                )
+                picks = picks + extra
+            }
+            if (picks.isEmpty()) {
+                _state.update { it.copy(problem = if (discover.blocked) AutoDjProblem.Blocked else AutoDjProblem.NoRelated) }
+                return null
+            }
+            return listOf(base) + picks
+        } finally {
+            _state.update { it.copy(building = false) }
+        }
+    }
+
+    /** Marks [queue] (from [build]) as the running station. */
+    fun start(base: Track, mood: Mood?, queue: List<Track>) {
+        Log.i(TAG, "station start base=${base.id} mood=$mood size=${queue.size}")
+        _state.value = AutoDjState(session = AutoDjSession(base, mood, queue))
+    }
+
+    /** A manual play replaced the queue: the station ends (its songs stay in the queue). */
+    fun stop() {
+        if (_state.value.session != null) Log.i(TAG, "station stop")
+        _state.update { it.copy(session = null, problem = null) }
+    }
+
+    /** Clears a shown problem. */
+    fun dismissProblem() = _state.update { it.copy(problem = null) }
+
+    /**
+     * More songs for the running station, or empty. [queueArtists] are the artists of
+     * the songs now in the queue, newest last, so a refill does not pile one up.
+     */
+    suspend fun refill(queueArtists: List<String>): List<Track> = refilling.withLock {
+        val session = _state.value.session ?: return emptyList()
+        val lists = AutoDj.refillSeeds(session.queued, session.base).map { discover.related(it.id) }
+        val picks = AutoDj.pick(lists, session.mood, session.seen, queueArtists, seenSongs = session.queued.mapTo(HashSet(), Mixer::songKey))
+        Log.i(TAG, "refill +${picks.size}")
+        if (picks.isEmpty()) {
+            if (discover.blocked) _state.update { it.copy(problem = AutoDjProblem.Blocked) }
+            return emptyList()
+        }
+        // The station may have been stopped meanwhile.
+        val now = _state.value.session ?: return emptyList()
+        _state.update { it.copy(session = now.copy(queued = now.queued + picks)) }
+        picks
+    }
+
+    private companion object {
+        const val TAG = "MyoonAutoDj"
+    }
+}

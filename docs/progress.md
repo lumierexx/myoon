@@ -293,3 +293,18 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Kaca dibuat lebih gelap (dasar 0,70, sebelumnya 0,58) supaya terbaca di atas sampul terang. Garis tepi 1 dp memakai gradien (atas 26%, bawah 12%).
   - Penanda menu kini satu kapsul yang hanya digambar di tahap draw. Ketuk membuatnya meluncur. Tekan lama mengangkatnya (skala 1,08 dengan kilau perak) supaya bisa digeser, dengan getaran halus tiap pindah menu. Layar baru pindah saat jari dilepas, dan batal mengembalikan penanda.
   - Uji di HP lolos: ketuk, geser Beranda→Cari, batal di atas Koleksi (kembali ke Cari), Mode Ringan, dan dari Profil (penanda muncul di bawah jari). Satu bug ditemukan dan diperbaiki: saat batal, penanda memakai pilihan lama.
+
+## Tahap 6: Auto-DJ (2026-12-17)
+
+- **Tes laptop:** `:core:test` lulus, termasuk `AutoDjTest` 6 dan `SongKeyTest` 2 (suasana, jendela artis, pelonggaran, tanpa pengulangan, pemicu tambah, seed, unggahan ganda). `:app:testDebugUnitTest` juga lulus.
+  - `LocalPrefsTest` kadang membocorkan penulisan IO ke tes berikutnya. Sekarang teardown menunggu scope selesai.
+- **HP (release):**
+  - Menu keempat Auto-DJ ada di dock.
+  - "Mulai Stasiun" dengan antrean manual memunculkan konfirmasi "Ganti antrean?". Setelah dikonfirmasi, stasiun Malam dari "Bertaut" langsung berputar.
+  - Saat sisa 1 lagu, service menambah 5 lagu (`refill +5`).
+  - "Ganti" saat stasiun aktif tidak meminta konfirmasi, dan antreannya baru seluruhnya selain lagu dasar.
+- **Ditemukan dan diperbaiki saat uji:**
+  - Batch awal hanya 3 lagu kalau daftar terkait pendek. Sekarang diperluas dengan lagu terkait dari 2 pilihan pertama.
+  - Lagu yang sama dari kanal label muncul dua kali ("Hindia - Membasuh" dan "Membasuh"). Sekarang dicegah dengan kunci lagu dan artis efektif, termasuk saat "Ganti".
+- **YouTube:** 2 lagu diputar ("Bertaut" dan "Yang Patah Tumbuh…"), tanpa verifikasi bot.
+

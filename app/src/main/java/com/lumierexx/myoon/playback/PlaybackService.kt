@@ -31,6 +31,7 @@ import com.lumierexx.myoon.AppGraph
 import com.lumierexx.myoon.MainActivity
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.core.discover.AutoDj
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.playback.NetworkResume
@@ -119,7 +120,10 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) saveQueue()
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                    saveQueue()
+                    maybeRefillAutoDj()
+                }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -127,6 +131,7 @@ class PlaybackService : MediaSessionService() {
                 recordedItemId = null
                 if (player.isPlaying) recordCurrentPlay()
                 savePosition()
+                maybeRefillAutoDj()
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -380,6 +385,23 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** Logs why playback starts or stops, so unexpected pauses can be traced. */
+    private var autoDjJob: Job? = null
+
+    /**
+     * Auto-DJ: adds related songs before the queue runs out. Runs here, not in the
+     * screen, so the station keeps going with the app closed or the screen off.
+     */
+    private fun maybeRefillAutoDj() {
+        val autoDj = appGraph.autoDj
+        if (!autoDj.isActive || autoDjJob?.isActive == true) return
+        if (!AutoDj.needsRefill(exo.mediaItemCount, exo.currentMediaItemIndex)) return
+        val artists = (0 until exo.mediaItemCount).map { exo.getMediaItemAt(it).mediaMetadata.artist?.toString().orEmpty() }
+        autoDjJob = scope.launch {
+            val more = withContext(Dispatchers.IO) { runCatching { autoDj.refill(artists) }.getOrDefault(emptyList()) }
+            if (more.isNotEmpty() && autoDj.isActive) exo.addMediaItems(more.map { it.toMediaItem() })
+        }
+    }
+
     private object PauseReasonLogger : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             val why = when (reason) {

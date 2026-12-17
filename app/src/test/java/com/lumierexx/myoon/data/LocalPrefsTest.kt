@@ -8,7 +8,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -40,7 +42,8 @@ class LocalPrefsTest {
 
     @After
     fun tearDown() {
-        scope.cancel()
+        // Wait for in-flight writes, or they hit the closed database during the next test.
+        runBlocking { scope.coroutineContext[Job]!!.cancelAndJoin() }
         db.close()
     }
 

@@ -157,87 +157,6 @@ fun LyricsPreviewScreen(state: LyricsPreviewState, modifier: Modifier = Modifier
     }
 }
 
-// ---------------------------------------------------------------- Auto-DJ
-
-@Composable
-fun AutoDjPreviewScreen(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
-        BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 164.dp)) {
-            PageHeader("Auto-DJ", subtitle = "Sesi berkelanjutan dari musik pilihan") {
-                IconButton48(Symbols.Person, "Profil Myōon", {}, iconSize = 22.dp, background = ProfileCircle)
-            }
-            Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.xl)) {
-                Column(
-                    Modifier.fillMaxWidth().silverGlass(RoundedCornerShape(Radius.x2l)).padding(Space.lg),
-                    verticalArrangement = Arrangement.spacedBy(Space.lg),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
-                        Artwork(null, Modifier.size(88.dp), RoundedCornerShape(Radius.xl))
-                        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            Text("Stasiun Aktif", style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
-                            OneLine("Nama Stasiun", MyoonType.SectionHeading, MyoonColors.TextPrimary)
-                            OneLine("Dasar: Artis — Lagu", MyoonType.ArtistName, MyoonColors.TextSecondary)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        PillButton("Mulai Stasiun", {}, Modifier.weight(1f), style = PillStyle.Primary, icon = Symbols.PlayArrowFilled, horizontalPadding = Space.lg)
-                        PillButton("Ganti", {}, style = PillStyle.Elevated, icon = Symbols.Refresh, horizontalPadding = Space.lg)
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-                    SectionHeading("Suasana")
-                    ChipRow(listOf("Fokus", "Santai", "Energik", "Malam"), 3)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-                    SectionHeading("Pilih Dasar Lagu")
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        listOf("Lagu Satu", "Artis Dua", "Artis Tiga").forEachIndexed { i, name ->
-                            Row(
-                                Modifier
-                                    .heightIn(min = 48.dp)
-                                    .background(if (i == 0) MyoonColors.SurfaceElevated else MyoonColors.SurfaceSecondary, CircleShape)
-                                    .border(1.dp, MyoonColors.Outline, CircleShape)
-                                    .padding(horizontal = Space.md, vertical = Space.sm),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                            ) {
-                                Artwork(null, Modifier.size(32.dp), CircleShape)
-                                Text(name, style = MyoonType.LabelMd, color = if (i == 0) MyoonColors.TextPrimary else MyoonColors.TextSecondary)
-                            }
-                        }
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    SectionHeading("Antrean Stasiun")
-                    listOf("Lagu Satu" to "Sedang diputar · Artis", "Lagu Dua" to "Artis · 06:01", "Lagu Tiga" to "Artis · 04:12").forEachIndexed { i, (t, s) ->
-                        if (i > 0) RowDivider()
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = Space.sm),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Space.md),
-                        ) {
-                            Box(Modifier.size(48.dp)) {
-                                Artwork(null, Modifier.fillMaxSize(), RoundedCornerShape(if (i == 0) Radius.sm else Radius.default))
-                                if (i == 0) {
-                                    Box(Modifier.fillMaxSize().background(MyoonColors.Surface.copy(alpha = 0.6f), RoundedCornerShape(Radius.sm)), contentAlignment = Alignment.Center) {
-                                        Icon(Symbols.Equalizer, null, tint = MyoonColors.Primary, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                            }
-                            Column(Modifier.weight(1f)) {
-                                OneLine(t, MyoonType.SongTitle, if (i == 0) MyoonColors.Primary else MyoonColors.TextPrimary)
-                                OneLine(s, MyoonType.ArtistName, MyoonColors.TextSecondary)
-                            }
-                            IconButton48(Symbols.MoreVert, "Opsi lagu $t", {})
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Previews
 
 @Preview(widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF080809)
@@ -248,6 +167,3 @@ private fun LyricsSyncedPreview() = MyoonTheme { LyricsPreviewScreen(LyricsPrevi
 @Composable
 private fun LyricsFailedPreview() = MyoonTheme { LyricsPreviewScreen(LyricsPreviewState.Failed) }
 
-@Preview(widthDp = 393, heightDp = 852, showBackground = true, backgroundColor = 0xFF080809)
-@Composable
-private fun AutoDjPreview() = MyoonTheme { AutoDjPreviewScreen() }
