@@ -106,11 +106,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (fast) controller?.let { _position.value = it.currentPosition }
     }
 
-    /** Seeks to [ms] in the current song (a tapped lyric line). */
+    /** Seeks to [ms] in the current song (a tapped lyric line); a paused song stays paused. */
     fun seekTo(ms: Long) = withController { c ->
         c.seekTo(ms)
         _position.value = ms
-        if (!c.isPlaying) c.play()
     }
     val position: StateFlow<Long> = _position.asStateFlow()
 

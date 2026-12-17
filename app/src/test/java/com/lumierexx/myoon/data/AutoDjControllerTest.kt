@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.data
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.core.discover.Mood
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
+import com.lumierexx.myoon.core.provider.CatalogProvider
+import com.lumierexx.myoon.data.db.MyoonDatabase
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The chosen mood reaches the station: its picks, its session and its refills. */
+@RunWith(AndroidJUnit4::class)
+class AutoDjControllerTest {
+    private lateinit var db: MyoonDatabase
+    private val base = Track(TrackId("base"), "Base Song", "Base Artist", durationMs = 200_000)
+
+    private fun song(id: String, title: String) = Track(TrackId(id), title, "Artist $id", durationMs = 210_000)
+
+    // Plain songs first, the night-flavoured ones last: only the mood can lift them.
+    private val related = (1..8).map { song("p$it", "Plain Song $it") } +
+        listOf(song("n1", "Midnight Rain (Slowed)"), song("n2", "Malam Akustik"), song("n3", "Night Drive Lofi"))
+
+    private class Catalog(val answer: List<Track>) : CatalogProvider {
+        override suspend fun search(query: String) = emptyList<Track>()
+        override suspend fun track(id: TrackId): Track? = null
+        override suspend fun related(id: TrackId): List<Track> = answer
+    }
+
+    @Before
+    fun open() {
+        db = testDatabase()
+    }
+
+    @After
+    fun close() = db.close()
+
+    @Test
+    fun nightMoodLiftsNightSongsAndStaysWithTheStation() = runTest {
+        val controller = AutoDjController(DiscoverRepository(db, Catalog(related)))
+        val night = controller.build(base, Mood.Night)!!
+        assertEquals(listOf("n1", "n2", "n3"), night.drop(1).take(3).map { it.id.value })
+
+        val plain = controller.build(base, null)!!
+        assertTrue("without a mood the night songs stay behind", plain.drop(1).take(3).none { it.id.value.startsWith("n") })
+
+        controller.start(base, Mood.Night, night)
+        assertEquals(Mood.Night, controller.state.value.session?.mood)
+    }
+}

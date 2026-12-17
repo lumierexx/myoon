@@ -348,3 +348,16 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Scroll Beranda: 755 frame, 0,26% lambat (sebelumnya 0,47%), jadi blur tidak perlu diringankan.
   - Insiden: satu tombol Back keluar ke layar utama HP, lalu ketukan berikutnya membuka aplikasi lain. Aplikasi itu langsung ditutup ke layar utama tanpa interaksi.
 
+## Bug sebelum 1.0 (2026-12-17)
+
+- **Suasana Auto-DJ:**
+  - Di HP, pilih Malam lalu Mulai Stasiun menghasilkan "Stasiun Aktif · Malam · Akustik & Ambien".
+  - `AutoDjControllerTest` membuktikan suasana Malam menaikkan lagu bernuansa malam ke urutan depan dan tersimpan di sesi untuk penambahan lagu.
+  - Laporan "Campuran" tadi pagi berasal dari ketukan uji yang gagal tanpa ketahuan, karena layar belum selesai dimuat.
+- **Lirik setelah skip (HP, release):**
+  - Ketuk baris saat dijeda: posisi pindah ke 0:56,9, lagu tetap dijeda, dan baris itu langsung tersorot. Sebelumnya ketukan baris ikut memutar lagu.
+  - "Lagu berikutnya" di layar Lirik: dalam 0,6 detik lirik "Dilemma" tampil dari atas tanpa sisa lirik lama.
+- **Jumlah tes:** angka 39 adalah `core` 20 + `app` 19 di tahap 4. Sekarang `core` 45 + `app` 31 + `provider-youtube` 2. Tidak ada tes yang dihapus: jumlah `@Test` per commit selalu naik.
+- **Input HP:** semua input lewat `tools/device-input.sh`, yang berhenti kalau Myōon tidak di layar depan.
+- **YouTube:** 2 lagu ("Nobody", "Dilemma").
+
