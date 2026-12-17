@@ -270,3 +270,26 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - YouTube: 0 lagu diputar, 1 request lagu terkait, tanpa verifikasi bot.
 - Aplikasi debug dicopot dari HP atas permintaan pengguna.
 
+
+## Kelancaran dan dock (2026-12-17)
+
+**Pengukuran** (release, musik berjalan, `dumpsys gfxinfo` per bagian: scroll 3× turun dan naik, 9 pindah menu, buka/tutup Pemutar 3×). Angka menunjukkan persentase frame lambat. Log ada di `.myoon-internal/logs/smooth-gfxinfo.log`.
+
+| | Beranda | Cari | Koleksi | Pindah menu | Pemutar |
+|---|---|---|---|---|---|
+| Mode Ringan mati, sebelum | 0,00 | 0,00 | 0,20 | 0,13 | 0,76 |
+| Mode Ringan nyala, sebelum (sebagian di 120 Hz) | 0,23 | 0,00 | 0,19 | 1,65 | 1,72 |
+| Mode Ringan nyala, sesudah | 0,47 | 0,72 | 1,23 | 0,50 | 0,45 |
+| Mode Ringan mati, sesudah | 0,44 | 0,71 | 1,71 | 0,37 | 0,88 |
+
+- **Refresh rate:** layar mendukung 60, 90, dan 120 Hz, tapi Myōon dikunci di 60 Hz oleh manajer daya HP uji (`rms_active_request_reason=reqFps:…myoon…|60`). Vote `FRAME_RATE_CATEGORY_HIGH` dan 120 fps dari aplikasi diabaikan (`mIgnorePreferredRefreshRate: true`), sedangkan Setelan berjalan di 120 Hz. Ini kebijakan sistem; pengguna mengatur fps sendiri di HP. Vote dari aplikasi tidak disimpan.
+- **Kesimpulan:** frame lambat di semua bagian di bawah 2% dan selisih sebelum/sesudah hanya 2–7 frame, masih dalam variasi antar-run. Rasa kurang mulus terutama berasal dari batas 60 Hz.
+- **Waktu buka dari kondisi mati:** 324–376 ms. Baseline Profile khusus aplikasi tidak dibuat karena perlu menjalankan instrumentasi di HP, sementara profil bawaan Compose dan Media3 sudah terpasang lewat profileinstaller.
+- **Perbaikan tetap dipasang** (mengurangi kerja, tampilan tidak berubah):
+  - Posisi lagu kini punya `StateFlow` sendiri, jadi tik 500 ms hanya me-recompose seek bar, bukan seluruh shell.
+  - Garis latar berhenti di tempat saat daftar di-scroll dan saat tertutup Pemutar, Profil, atau Tentang. Animasinya tetap hanya di `graphicsLayer`.
+- **Haze:** input blur sudah adaptif (skala 0,25–0,75) dan GPU hanya 4–8 ms per frame, jadi tidak diubah.
+- **Dock:**
+  - Kaca dibuat lebih gelap (dasar 0,70, sebelumnya 0,58) supaya terbaca di atas sampul terang. Garis tepi 1 dp memakai gradien (atas 26%, bawah 12%).
+  - Penanda menu kini satu kapsul yang hanya digambar di tahap draw. Ketuk membuatnya meluncur. Tekan lama mengangkatnya (skala 1,08 dengan kilau perak) supaya bisa digeser, dengan getaran halus tiap pindah menu. Layar baru pindah saat jari dilepas, dan batal mengembalikan penanda.
+  - Uji di HP lolos: ketuk, geser Beranda→Cari, batal di atas Koleksi (kembali ke Cari), Mode Ringan, dan dari Profil (penanda muncul di bawah jari). Satu bug ditemukan dan diperbaiki: saat batal, penanda memakai pilihan lama.

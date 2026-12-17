@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -104,10 +105,12 @@ fun SearchScreen(
         onSubmit(text)
     }
 
+    val listState = rememberLazyListState()
     Box(modifier.fillMaxSize()) {
-        BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
+        BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding(), animate = !listState.isScrollInProgress)
         LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding(),
+            state = listState,
+            modifier = Modifier.fillMaxSize().statusBarsPadding(),
             contentPadding = PaddingValues(bottom = bottomPadding),
         ) {
             item(key = "header") {

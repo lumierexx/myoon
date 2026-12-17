@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
@@ -124,10 +125,12 @@ fun HomeScreen(
 ) {
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val hasLibrary = !library.isEmpty
+    val listState = rememberLazyListState()
     Box(modifier.fillMaxSize()) {
-        BackgroundWaves(WaveSets.Three240, areaHeight = 380.dp, svgHeight = 240.dp, opacity = 0.18f, modifier = Modifier.statusBarsPadding())
+        BackgroundWaves(WaveSets.Three240, areaHeight = 380.dp, svgHeight = 240.dp, opacity = 0.18f, modifier = Modifier.statusBarsPadding(), animate = !listState.isScrollInProgress)
         LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding(),
+            state = listState,
+            modifier = Modifier.fillMaxSize().statusBarsPadding(),
             contentPadding = PaddingValues(bottom = bottomPadding),
         ) {
             item(key = "header") {

@@ -119,3 +119,5 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 1). Skem
 
 - `android:allowBackup="false"` sampai aturan backup granular dibuat di tahap 7. Cookie login tidak boleh ikut backup.
 - Signing key, keystore, dan cookie tidak pernah masuk Git (lihat `.gitignore`).
+- **Kelancaran:** posisi lagu (`PlayerViewModel.position`) terpisah dari `state` dan hanya dibaca seek bar. `BackgroundWaves` dijeda saat scroll dan saat tab tertutup (`LocalBackdropVisible`). Penanda dock (`NavPill`) digambar di `drawBehind` dari `Animatable`, bisa digeser setelah tekan lama, dan item tetap `selectable` untuk TalkBack.
+

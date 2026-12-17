@@ -147,40 +147,6 @@ fun MiniPlayer(
     }
 }
 
-/** `silver-glass rounded-full p-xs grid`: 52 dp items, active item white 10 % with a filled icon; none on Profil. */
-@Composable
-fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.nav_main)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .silverGlass(CircleShape)
-            .padding(Space.xs)
-            .semantics { contentDescription = label }
-            .selectableGroup(),
-    ) {
-        tabs.forEach { tab ->
-            val active = tab == selected
-            val bg by animateColorAsState(if (active) Color.White.copy(alpha = 0.10f) else Color.Transparent, tween(180), label = "tabBg")
-            val fg by animateColorAsState(if (active) MyoonColors.TextPrimary else MyoonColors.TextSecondary, tween(180), label = "tabFg")
-            Column(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 52.dp)
-                    .clip(CircleShape)
-                    .background(bg)
-                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
-                    .padding(vertical = Space.xs),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterVertically),
-            ) {
-                Icon(if (active) tab.activeIcon else tab.icon, null, tint = fg, modifier = Modifier.size(22.dp))
-                OneLine(stringResource(tab.label), MyoonType.MetaSm, fg)
-            }
-        }
-    }
-}
-
 /** Mini player sheen: 120° from the cover colour (silver until stage 5) through white to graphite. */
 private fun miniPlayerSheen(accent: Color) = listOf(
     0f to accent.copy(alpha = 0.18f),

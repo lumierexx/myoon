@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,7 +110,13 @@ private enum class Sheet { None, Queue, Timer, Options }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(state: PlayerUiState, liked: Boolean, actions: PlayerActions, modifier: Modifier = Modifier) {
+fun PlayerScreen(
+    state: PlayerUiState,
+    position: State<Long>,
+    liked: Boolean,
+    actions: PlayerActions,
+    modifier: Modifier = Modifier,
+) {
     val current = state.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
     val context = LocalContext.current
@@ -144,7 +151,7 @@ fun PlayerScreen(state: PlayerUiState, liked: Boolean, actions: PlayerActions, m
                 verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError, autoResume = it.autoResume) }
-                SeekBlock(state, actions)
+                SeekBlock(state.durationMs, position, actions)
                 PrimaryControls(state, actions, onTimer = { sheet = Sheet.Timer })
                 UtilityRow(
                     state = state,
@@ -292,12 +299,14 @@ private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerAct
 }
 
 @Composable
-private fun SeekBlock(state: PlayerUiState, actions: PlayerActions) {
-    val elapsed = formatDuration(state.positionMs)
-    val total = formatDuration(state.durationMs)
+private fun SeekBlock(durationMs: Long, position: State<Long>, actions: PlayerActions) {
+    // The only reader of the 500 ms position tick.
+    val positionMs = position.value
+    val elapsed = formatDuration(positionMs)
+    val total = formatDuration(durationMs)
     Column {
         WavySeekBar(
-            progress = state.progress,
+            progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
             onSeek = actions::seekToFraction,
             description = stringResource(R.string.a11y_seek),
             valueText = stringResource(R.string.a11y_time_of, elapsed, total),

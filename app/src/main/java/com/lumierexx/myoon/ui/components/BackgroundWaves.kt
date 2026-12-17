@@ -2,11 +2,8 @@
 package com.lumierexx.myoon.ui.components
 
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -15,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.ui.theme.MyoonColors
+import kotlin.math.abs
 
 /** One SVG stroke of the background lines: cubic segments in a 480-wide viewBox. */
 data class WaveStroke(val y0: Float, val segments: List<FloatArray>, val color: Color, val width: Float)
@@ -55,10 +55,15 @@ object WaveSets {
     )
 }
 
+/** False while something opaque covers the screen (Pemutar over the tabs): the lines stop drifting. */
+val LocalBackdropVisible = staticCompositionLocalOf { true }
+
 /**
  * The subtle diagonal silver lines behind screen headers
  * (`.silver-wave-anim`: rotate −14°, scale 1.15, drifting over 14 s).
- * Static when the system "remove animations" setting is on.
+ * Static when the system "remove animations" setting is on. The drift only
+ * touches the layer (draw phase, no recomposition) and pauses where it is while
+ * [animate] is false (e.g. during a scroll) or the screen is covered.
  */
 @Composable
 fun BackgroundWaves(
@@ -68,21 +73,26 @@ fun BackgroundWaves(
     opacity: Float,
     modifier: Modifier = Modifier,
     topOffset: Dp = 0.dp,
+    animate: Boolean = true,
 ) {
     val context = LocalContext.current
     val reduceMotion = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    val drift by if (reduceMotion) {
-        remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    } else {
-        rememberInfiniteTransition(label = "waves").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(7_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "drift",
-        )
+    val driftAnim = remember { Animatable(0f) }
+    val forward = remember { booleanArrayOf(true) }
+    val running = !reduceMotion && animate && LocalBackdropVisible.current
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
+        // Ping-pong 0 ↔ 1, 7 s each way, resuming from where it paused.
+        while (true) {
+            val target = if (forward[0]) 1f else 0f
+            val ms = (7_000 * abs(target - driftAnim.value)).toInt().coerceAtLeast(1)
+            driftAnim.animateTo(target, tween(ms, easing = FastOutSlowInEasing))
+            forward[0] = !forward[0]
+        }
     }
+    val drift by driftAnim.asState()
     Box(
         modifier
             .offset(y = topOffset)

@@ -41,6 +41,7 @@ import com.lumierexx.myoon.ui.components.DockTab
 import com.lumierexx.myoon.ui.components.FloatingDock
 import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
+import com.lumierexx.myoon.ui.components.LocalBackdropVisible
 import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
 import com.lumierexx.myoon.ui.home.HomeScreen
@@ -72,6 +73,8 @@ import dev.chrisbanes.haze.rememberHazeState
 @Composable
 fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryViewModel, prefs: LocalPrefs) {
     val state by vm.state.collectAsStateWithLifecycle()
+    // Read only by the seek bar (and Lanjutkan on tap), so the tick does not recompose the shell.
+    val position = vm.position.collectAsStateWithLifecycle()
     val searchState by search.state.collectAsStateWithLifecycle()
     val home: HomeViewModel = viewModel()
     val homeFeed by home.feed.collectAsStateWithLifecycle()
@@ -168,47 +171,50 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     ) {
         Box(Modifier.fillMaxSize().background(MyoonColors.Surface)) {
             Box(Modifier.fillMaxSize().hazeSource(haze)) {
-                when (tab) {
-                    DockTab.Home -> HomeScreen(
-                        library = libraryState,
-                        feed = homeFeed,
-                        testTracks = state.library,
-                        currentTrackId = current?.mediaId,
-                        currentPositionMs = { vm.state.value.positionMs },
-                        onPlay = vm::playTracks,
-                        onResume = { vm.resume(it.queue, it.index, it.positionMs) },
-                        onOpenLiked = { openCollection(CollectionFilter.Liked) },
-                        onOpenPlaylist = { openCollection(CollectionFilter.All, it) },
-                        onArtist = { name ->
-                            search.submit(name)
-                            tab = DockTab.Search
-                        },
-                        onAccount = { profileOpen = true },
-                        onSearch = { tab = DockTab.Search },
-                        bottomPadding = bottomPadding,
-                    )
-                    DockTab.Search -> SearchScreen(
-                        state = searchState,
-                        currentTrackId = current?.mediaId,
-                        onQueryChange = search::onQueryChange,
-                        onSubmit = search::submit,
-                        onRetry = search::retry,
-                        onRemoveHistory = search::removeHistory,
-                        onClearHistory = search::clearHistory,
-                        onPlay = vm::playTracks,
-                        onAccount = { profileOpen = true },
-                        bottomPadding = bottomPadding,
-                    )
-                    DockTab.Collection -> CollectionScreen(
-                        state = libraryState,
-                        filter = collectionFilter,
-                        onFilter = { collectionFilter = it },
-                        openPlaylistId = openPlaylistId,
-                        onOpenPlaylist = { openPlaylistId = it },
-                        currentTrackId = current?.mediaId,
-                        actions = collectionActions,
-                        bottomPadding = bottomPadding,
-                    )
+                // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
+                CompositionLocalProvider(LocalBackdropVisible provides !overlay) {
+                    when (tab) {
+                        DockTab.Home -> HomeScreen(
+                            library = libraryState,
+                            feed = homeFeed,
+                            testTracks = state.library,
+                            currentTrackId = current?.mediaId,
+                            currentPositionMs = { position.value },
+                            onPlay = vm::playTracks,
+                            onResume = { vm.resume(it.queue, it.index, it.positionMs) },
+                            onOpenLiked = { openCollection(CollectionFilter.Liked) },
+                            onOpenPlaylist = { openCollection(CollectionFilter.All, it) },
+                            onArtist = { name ->
+                                search.submit(name)
+                                tab = DockTab.Search
+                            },
+                            onAccount = { profileOpen = true },
+                            onSearch = { tab = DockTab.Search },
+                            bottomPadding = bottomPadding,
+                        )
+                        DockTab.Search -> SearchScreen(
+                            state = searchState,
+                            currentTrackId = current?.mediaId,
+                            onQueryChange = search::onQueryChange,
+                            onSubmit = search::submit,
+                            onRetry = search::retry,
+                            onRemoveHistory = search::removeHistory,
+                            onClearHistory = search::clearHistory,
+                            onPlay = vm::playTracks,
+                            onAccount = { profileOpen = true },
+                            bottomPadding = bottomPadding,
+                        )
+                        DockTab.Collection -> CollectionScreen(
+                            state = libraryState,
+                            filter = collectionFilter,
+                            onFilter = { collectionFilter = it },
+                            openPlaylistId = openPlaylistId,
+                            onOpenPlaylist = { openPlaylistId = it },
+                            currentTrackId = current?.mediaId,
+                            actions = collectionActions,
+                            bottomPadding = bottomPadding,
+                        )
+                    }
                 }
             }
 
@@ -275,7 +281,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 enter = slideInVertically(tween(250)) { it },
                 exit = slideOutVertically(tween(220)) { it },
             ) {
-                PlayerScreen(state = state, liked = current?.mediaId in libraryState.likedIds, actions = actions)
+                PlayerScreen(state = state, position = position, liked = current?.mediaId in libraryState.likedIds, actions = actions)
             }
 
             addTarget?.let { track ->

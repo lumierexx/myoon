@@ -72,7 +72,6 @@ data class PlayerUiState(
     val isBuffering: Boolean = false,
     val shuffle: Boolean = false,
     @param:Player.RepeatMode val repeatMode: Int = Player.REPEAT_MODE_OFF,
-    val positionMs: Long = 0,
     val durationMs: Long = 0,
     val failure: PlaybackFailure? = null,
     /** Stopped by a dropped connection and set to resume once online; shown as playing so it can be paused. */
@@ -83,7 +82,6 @@ data class PlayerUiState(
     val showsPause: Boolean get() = isPlaying || waitingForNetwork
 
     val current: QueueEntry? get() = queue.getOrNull(currentIndex)
-    val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }
 
 @UnstableApi
@@ -91,6 +89,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _state = MutableStateFlow(PlayerUiState(library = app.appGraph.testAudio?.tracks.orEmpty()))
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    /**
+     * Playback position, ticking every 500 ms while playing. Kept apart from [state] so
+     * the tick only recomposes the seek bar, not every screen that reads [state].
+     */
+    private val _position = MutableStateFlow(0L)
+    val position: StateFlow<Long> = _position.asStateFlow()
 
     private val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
     private val controllerFuture = MediaController.Builder(app, token)
@@ -118,7 +123,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(connected = true) }
             while (isActive) {
                 if (c.isPlaying) {
-                    _state.update { it.copy(positionMs = c.currentPosition, durationMs = c.duration.coerceAtLeast(0)) }
+                    _position.value = c.currentPosition
+                    val duration = c.duration
+                    if (duration > 0 && duration != _state.value.durationMs) _state.update { it.copy(durationMs = duration) }
                 }
                 delay(500)
             }
@@ -182,7 +189,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val duration = c.duration.takeIf { it > 0 } ?: _state.value.durationMs
         val target = (duration * fraction).toLong()
         c.seekTo(target)
-        _state.update { s -> s.copy(positionMs = target) }
+        _position.value = target
     }
 
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
@@ -255,6 +262,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val extras = (p as? MediaController)?.sessionExtras ?: Bundle.EMPTY
         val waiting = p.playerError != null && p.playWhenReady && extras.getBoolean(SessionContract.EXTRA_AUTO_RESUME, false)
         val error = p.playerError?.takeUnless { it === dismissedError }
+        _position.value = p.currentPosition
         _state.update {
             it.copy(
                 queue = queue,
@@ -263,7 +271,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 isBuffering = p.playbackState == Player.STATE_BUFFERING,
                 shuffle = p.shuffleModeEnabled,
                 repeatMode = p.repeatMode,
-                positionMs = p.currentPosition,
                 // Before prepare (restored queue) the player has no duration yet: use the catalog's.
                 durationMs = p.duration.takeIf { d -> d > 0 } ?: queue.getOrNull(p.currentMediaItemIndex)?.durationMs ?: 0L,
                 failure = error?.let { e ->

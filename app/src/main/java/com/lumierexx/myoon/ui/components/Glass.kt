@@ -34,8 +34,15 @@ data class GlassEnvironment(val hazeState: HazeState?, val lightMode: Boolean)
 
 val LocalGlass = compositionLocalOf { GlassEnvironment(hazeState = null, lightMode = false) }
 
-/** `.silver-glass` base: rgba(18, 18, 22, 0.58) over a 28 px backdrop blur. */
-private val GlassBase = Color(18, 18, 22).copy(alpha = 0.58f)
+/**
+ * `.silver-glass` base over a 28 px backdrop blur. Design: rgba(18, 18, 22, 0.58);
+ * raised to 0.70 so icons and labels stay readable over bright covers while the
+ * colours behind still show faintly.
+ */
+private val GlassBase = Color(18, 18, 22).copy(alpha = 0.70f)
+
+/** 1 dp rim, a little brighter along the top edge; no glow. */
+private val GlassRim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.12f)))
 
 /** Default `.silver-glass` sheen: 135deg, white 11% → white 3% (45%) → silver 6%. */
 private val DefaultSheen = listOf(
@@ -99,5 +106,5 @@ fun Modifier.silverGlass(
         .background(cssLinearGradient(sheenDegrees, sheen))
         .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White, offset = DpOffset(0.dp, 1.dp), alpha = 0.30f))
         .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White, offset = DpOffset(0.dp, (-1).dp), alpha = 0.06f))
-        .border(1.dp, Color.White.copy(alpha = 0.24f), shape)
+        .border(1.dp, GlassRim, shape)
 }
