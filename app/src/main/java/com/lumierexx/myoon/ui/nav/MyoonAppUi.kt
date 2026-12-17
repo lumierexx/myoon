@@ -201,6 +201,25 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 }
             }
 
+            AnimatedVisibility(
+                visible = profileOpen,
+                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+            ) {
+                ProfileScreen(
+                    state = libraryState,
+                    lightMode = lightMode,
+                    onLightModeChange = prefs::setLightMode,
+                    onBack = { profileOpen = false },
+                    onOpenCollection = { openCollection(it) },
+                    onClearHistory = library::clearHistory,
+                    onAbout = { aboutOpen = true },
+                    bottomPadding = bottomPadding,
+                    // Profil keeps the dock above it (design), so it is also a blur source.
+                    modifier = Modifier.hazeSource(haze, zIndex = 1f),
+                )
+            }
+
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -215,34 +234,20 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 state.failure?.let { PlaybackErrorCard(it.reason, vm::retry, vm::dismissError, autoResume = it.autoResume) }
                 FloatingDock(
                     tabs = DockTab.entries,
-                    selected = tab,
+                    // Over Profil no menu is active (design); a menu closes Profil.
+                    selected = if (profileOpen) null else tab,
                     onSelect = {
                         // Tapping Koleksi again returns from a playlist to the overview.
-                        if (it == DockTab.Collection && tab == DockTab.Collection) openPlaylistId = null
+                        if (it == DockTab.Collection && tab == DockTab.Collection && !profileOpen) openPlaylistId = null
+                        profileOpen = false
                         tab = it
                     },
                     miniPlayer = current?.let {
-                        MiniPlayerState(it.title, it.artist, it.artworkUrl, state.isPlaying, state.isBuffering)
+                        MiniPlayerState(it.title, it.artist, it.artworkUrl, state.isPlaying, state.isBuffering, state.waitingForNetwork)
                     },
                     onTogglePlay = vm::togglePlay,
                     onNext = vm::next,
                     onOpenPlayer = { playerOpen = true },
-                )
-            }
-
-            AnimatedVisibility(
-                visible = profileOpen,
-                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-            ) {
-                ProfileScreen(
-                    state = libraryState,
-                    lightMode = lightMode,
-                    onLightModeChange = prefs::setLightMode,
-                    onBack = { profileOpen = false },
-                    onOpenCollection = { openCollection(it) },
-                    onClearHistory = library::clearHistory,
-                    onAbout = { aboutOpen = true },
                 )
             }
 

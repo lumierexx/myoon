@@ -53,7 +53,7 @@ import com.lumierexx.myoon.ui.theme.Space
 
 /*
  * Screens whose data does not exist yet: Lirik (stage 6) and Auto-DJ
- * (stage 8). They are previews only, not in the navigation; their texts move to string resources when they go live. The
+ * (stage 6). They are previews only, not in the navigation; their texts move to string resources when they go live. The
  * sample names below are placeholders, never shown in the running app.
  */
 

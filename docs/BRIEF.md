@@ -33,7 +33,7 @@ Desain final "Obsidian & Silver Glass" (diterapkan 2026-12-16) ada di `.myoon-in
 
 - Keadaan layar (hasil, riwayat, saran, memuat, kosong, gagal; lirik sinkron, biasa, dan seterusnya) dipilih otomatis menurut kondisi, tanpa tab demo.
 - Layar yang datanya belum ada cukup dibuat sebagai `@Preview` dan belum masuk navigasi.
-- Jangan tampilkan tombol atau menu yang belum berfungsi. Menu Auto-DJ baru muncul di tahap 8.
+- Jangan tampilkan tombol atau menu yang belum berfungsi. Menu Auto-DJ baru muncul di tahap 6, setelah fiturnya berfungsi.
 - Disclaimer aplikasi tidak resmi ada di halaman Tentang, yang dibuka dari tombol akun.
 
 ## Layar
@@ -82,12 +82,14 @@ Buat satu commit lokal per tahap dan jangan push. Berhenti untuk laporan singkat
    - Lagu yang berhenti karena jaringan putus dilanjutkan otomatis saat online lagi, maksimal 10 menit setelah putus. Tidak berlaku jika pengguna sudah menekan jeda, dan tidak untuk verifikasi bot atau lagu tidak tersedia.
    - Tes database, migrasi data lama, antrean, dan lanjut otomatis. Screenshot Koleksi, Profil, dan Beranda dibandingkan dengan desain final.
 5. **Layar: Beranda dan warna dari sampul.**
-6. **Layar: Lirik** tersinkron dari LRCLIB.
-7. Login YouTube Music, opsional:
+6. **Auto-DJ**: antrean otomatis dari lagu dasar dan lagu terkait, ditambah sebelum habis, tanpa lagu berulang atau satu artis menumpuk; suasana memengaruhi pilihan. "Ganti" membuat antrean baru dengan konfirmasi sebelum menimpa antrean manual. Semua dihitung di HP. **Layar: Auto-DJ**, menu keempat di dock antara Cari dan Koleksi. (Usulan tidak perlu diajukan dulu, 2026-12-17.)
+7. **Layar: Lirik** dari LRCLIB: sinkron, biasa, memuat, kosong, error, dengan cache. Kecocokan meragukan ditampilkan kosong. Terjemahan disembunyikan.
+8. **Rilis 1.0.0:** rapikan beda dari desain, lengkapi Tentang, lisensi, dan README, lalu APK rilis bertanda tangan.
+
+**Versi 1.1.** Login YouTube Music, opsional:
    - Aplikasi tetap bisa dipakai penuh tanpa login.
    - Pengguna login sendiri di halaman Google dalam WebView. Jangan membaca atau menyimpan kata sandinya. Jika Google menolak WebView, berhenti dan laporkan.
    - Cookie dienkripsi AES-GCM dengan kunci Android Keystore, dikecualikan dari backup, tidak pernah masuk log, dan hanya dikirim ke `music.youtube.com`.
    - Cookie hanya dipakai untuk beranda personal, playlist, dan lagu disukai. Pencarian dan stream tetap tanpa login.
    - Tombol keluar menghapus cookie, kunci, dan data WebView.
    - Tampilkan peringatan risiko akun sebelum login.
-8. **Auto-DJ**: antrean otomatis dari riwayat dan lagu disukai, dengan transisi halus. Semua dihitung di HP. Ajukan rancangannya dulu sebelum menulis kode. **Layar: Auto-DJ**, dan menu Auto-DJ baru muncul di dock.

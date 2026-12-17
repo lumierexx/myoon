@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.BackgroundWaves
@@ -65,6 +66,7 @@ fun ProfileScreen(
     onOpenCollection: (CollectionFilter) -> Unit,
     onClearHistory: () -> Unit,
     onAbout: () -> Unit,
+    bottomPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
@@ -76,7 +78,7 @@ fun ProfileScreen(
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(bottom = Space.xl),
+                .padding(bottom = bottomPadding),
         ) {
             // `px-page pt-lg pb-md`: back, centred "Profil", spacer.
             Row(
@@ -212,7 +214,7 @@ private fun Settings(
         ) {
             Icon(Symbols.Speed, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.about_light_mode), style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
+                Text(stringResource(R.string.profile_light_mode), style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
                 Text(
                     stringResource(if (lightMode) R.string.about_light_mode_on else R.string.about_light_mode_off),
                     style = MyoonType.ArtistName,

@@ -52,6 +52,7 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - Selama menunggu, session extra `myoon.auto_resume` membuat kartu error menampilkan "Lagu akan dilanjutkan otomatis saat kembali online".
   - Batasan: jika proses dimatikan sistem selama menunggu, tidak ada yang dilanjutkan.
 - **R8 (release).** Rhino dipertahankan utuh. Pola `timeago` NewPipe dan field pesan protobuf-lite juga dipertahankan (`app/proguard-rules.pro`).
+- **Tanda tangan rilis.** `app/build.gradle.kts` membaca `keystore.properties` di root proyek (diabaikan Git; contoh tanpa rahasia ada di `keystore.properties.example`). Bisa juga menunjuk file lain dengan `-Pmyoon.signingProperties=<path>`, misalnya untuk build uji dengan kunci debug SDK. Jika file tidak ada atau `storeFile`, `keyAlias`, atau `storePassword` kosong, task `checkReleaseSigning` menghentikan build release dengan pesan jelas. Build tidak pernah diam-diam memakai kunci debug. Nilai di file itu tidak pernah dicetak ke log. Keystore PKCS12 memakai satu password, jadi `keyPassword` boleh dikosongkan.
 
 ## UI (desain final, tahap 3B dan 4)
 
@@ -65,13 +66,13 @@ Acuan: [design.md](design.md).
   - `WavySeekBar`: target 48 dp, aksi `SetProgress`.
   - Lainnya: `TrackRow` dengan sampul Coil, `StatePanel`, `SkeletonBlock`, `PlaybackErrorCard`, dan `Symbols` (54 Material Symbols sebagai `ImageVector`).
 - **`ui/nav/MyoonAppUi`:**
-  - Menu berisi Beranda, Cari, dan Koleksi. Auto-DJ masuk di tahap 8.
-  - Pemutar, Profil, dan Tentang tampil di atas menu. Tombol akun membuka Profil, dan Profil membuka Tentang.
+  - Menu berisi Beranda, Cari, dan Koleksi. Auto-DJ masuk di tahap 6 sebagai menu keempat.
+  - Pemutar dan Tentang tampil di atas menu. Profil tampil di bawah dock tanpa menu aktif (seperti desain); mengetuk menu menutup Profil. Tombol akun membuka Profil, dan Profil membuka Tentang.
   - `LocalGlass` membawa `HazeState` dan Mode Ringan. `LocalLibrary` membawa ID lagu disukai dan aksi lagu (`TrackActions`), sehingga menu ⋮ di semua baris lagu sama.
   - Sheet "Tambahkan ke Playlist" hidup di shell, jadi bisa dibuka dari baris lagu maupun dari Pemutar.
 - **`ui/library` (tahap 4):**
   - `LibraryViewModel` menggabungkan Flow Room untuk Beranda, Koleksi, dan Profil.
-  - `CollectionScreen` punya chip Semua/Lagu Disukai/Playlist/Riwayat, cari di koleksi, urutan "Terbaru diputar"/"Nama A–Z", grid/daftar, dan detail playlist di tempat.
+  - `CollectionScreen` punya chip Semua/Lagu Disukai/Playlist/Riwayat, cari di koleksi, urutan "Terbaru diputar"/"Nama A–Z", grid/daftar, dan detail playlist di tempat. Seperti desain, cari, chip, dan baris urutan tetap tampil di atas detail; memakainya menutup detail. Baris lagu di detail berisi "artis · durasi".
   - `ProfileScreen` hanya berisi data lokal: jumlah lagu disukai, playlist, dan riwayat; hapus riwayat (dengan konfirmasi); Mode Ringan; Tentang.
   - Menu ⋮ lagu berisi Putar berikutnya, Tambah ke antrean, Sukai/Hapus dari Lagu Disukai, dan Tambahkan ke playlist. Di playlist ditambah Pindah ke atas/bawah dan Hapus dari playlist.
 - **Beranda (tahap 4):** chip Semua/Lagu/Playlist, akses cepat (Lagu Disukai, playlist, lagu terakhir), rak "Baru Diputar", dan "Lagu Disukai". Rekomendasi menunggu tahap 5 dan belum ditampilkan.

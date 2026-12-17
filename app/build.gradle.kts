@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -9,6 +11,27 @@ plugins {
 room {
     // Exported schemas are checked in: they back the migration tests.
     schemaDirectory("$projectDir/schemas")
+}
+
+// Release signing comes from keystore.properties in the project root (git-ignored; see
+// keystore.properties.example), or from the file named by -Pmyoon.signingProperties=<path>.
+// Values are never printed. Without a complete file, release builds stop with an explanation
+// instead of falling back to another key.
+val signingFile = providers.gradleProperty("myoon.signingProperties").orNull
+    ?.let { file(it) } ?: rootProject.file("keystore.properties")
+val signingProps = Properties().apply { if (signingFile.isFile) signingFile.inputStream().use(::load) }
+fun signingValue(key: String): String? = signingProps.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+val releaseStoreFile = signingValue("storeFile")?.let {
+    file(if (it.startsWith("~/")) System.getProperty("user.home") + it.substring(1) else it)
+}
+val releaseSigningProblem: String? = when {
+    !signingFile.isFile ->
+        "${signingFile.name} not found at ${signingFile.path}. Copy keystore.properties.example to keystore.properties and fill it in."
+    releaseStoreFile == null -> "${signingFile.name}: storeFile is empty."
+    !releaseStoreFile.isFile -> "${signingFile.name}: storeFile does not exist (${releaseStoreFile.path})."
+    signingValue("keyAlias") == null -> "${signingFile.name}: keyAlias is empty."
+    signingValue("storePassword") == null -> "${signingFile.name}: storePassword is empty."
+    else -> null
 }
 
 android {
@@ -26,6 +49,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseSigningProblem == null) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = signingValue("storePassword")
+                keyAlias = signingValue("keyAlias")
+                // PKCS12 keystores use one password for the store and the key.
+                keyPassword = signingValue("keyPassword") ?: signingValue("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -37,7 +72,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // No signing config committed: release signing is supplied locally.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -56,6 +91,13 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 }
+
+val checkReleaseSigning by tasks.registering {
+    description = "Stops release builds when keystore.properties is missing or incomplete."
+    val problem = releaseSigningProblem
+    doLast { if (problem != null) throw GradleException("Release signing is not set up: $problem") }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkReleaseSigning) }
 
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)

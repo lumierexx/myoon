@@ -2,6 +2,11 @@
 package com.lumierexx.myoon.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -34,6 +39,8 @@ import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.WavySeekBar
 import com.lumierexx.myoon.ui.theme.MyoonTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,11 +52,16 @@ class AccessibilityTest {
 
     private val mini = MiniPlayerState("Nada Uji Tiga (panjang)", "Myōon Lab", artworkUrl = null, isPlaying = true, isBuffering = false)
 
-    private fun setDock(fontScale: Float = 1f, selected: DockTab = DockTab.Home, onSelect: (DockTab) -> Unit = {}) {
+    private fun setDock(
+        fontScale: Float = 1f,
+        selected: DockTab = DockTab.Home,
+        width: Dp? = null,
+        onSelect: (DockTab) -> Unit = {},
+    ) {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 MyoonTheme {
-                    Box {
+                    Box(if (width != null) Modifier.width(width) else Modifier) {
                         FloatingDock(
                             tabs = DockTab.entries,
                             selected = selected,
@@ -73,9 +85,28 @@ class AccessibilityTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
         rule.onNodeWithText("Cari").assertIsNotSelected().performClick()
         assertEquals(DockTab.Search, picked)
-        // Koleksi (stage 4) and Auto-DJ (stage 8) are not shown until they work.
-        assertEquals(0, rule.onAllNodesWithText("Koleksi").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Koleksi").assertIsNotSelected()
+        // Auto-DJ (stage 6) is not shown until it works.
         assertEquals(0, rule.onAllNodesWithText("Auto-DJ").fetchSemanticsNodes().size)
+    }
+
+    /**
+     * The design dock is `grid-cols-4` at most 369 dp wide: each item gets (369 - 2 * 4) / 4 dp.
+     * Three items in three quarters of that width get the same cell, so this checks that the
+     * labels still fit when Auto-DJ joins as the fourth menu, at a large font scale.
+     */
+    @Test
+    fun dockItemsShareWidthAndLabelsFitAFourColumnCell() {
+        val cell = (369.dp - 8.dp) / 4
+        setDock(fontScale = 1.3f, width = cell * 3 + 8.dp)
+        val widths = listOf("Beranda", "Cari", "Koleksi").map { label ->
+            val tab = rule.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+            val layouts = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(label).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertFalse("$label is cut off", layouts.single().hasVisualOverflow)
+            tab.fetchSemanticsNode().size.width
+        }
+        assertTrue("dock items differ in width: $widths", widths.max() - widths.min() <= 1)
     }
 
     @Test

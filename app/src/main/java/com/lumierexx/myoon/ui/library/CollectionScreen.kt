@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -129,6 +130,7 @@ fun CollectionScreen(
     val likedLabel = stringResource(R.string.liked_songs)
     val historyLabel = stringResource(R.string.play_history)
     val openPlaylist = openPlaylistId?.let { id -> state.playlists.firstOrNull { it.id == id } }
+    LaunchedEffect(query) { if (query.isNotBlank()) onOpenPlaylist(null) }
 
     Box(modifier.fillMaxSize()) {
         BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
@@ -149,10 +151,6 @@ fun CollectionScreen(
                     AccountButton(actions::openProfile)
                 }
             }
-            if (openPlaylist != null) {
-                playlistDetail(openPlaylist, currentTrackId, actions, onBack = { onOpenPlaylist(null) })
-                return@LazyColumn
-            }
             item(key = "search") {
                 CollectionSearchField(queryField, Modifier.padding(horizontal = Space.page))
             }
@@ -164,7 +162,12 @@ fun CollectionScreen(
                         .padding(horizontal = Space.page),
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
-                    CollectionFilter.entries.forEach { f -> Chip(stringResource(f.label), f == filter) { onFilter(f) } }
+                    CollectionFilter.entries.forEach { f ->
+                        Chip(stringResource(f.label), f == filter) {
+                            onOpenPlaylist(null)
+                            onFilter(f)
+                        }
+                    }
                 }
             }
             item(key = "sortbar") {
@@ -175,7 +178,10 @@ fun CollectionScreen(
                         Modifier
                             .heightIn(min = 48.dp)
                             .clip(CircleShape)
-                            .clickable(role = Role.Button) { sort = if (sort == SortOrder.Recent) SortOrder.Name else SortOrder.Recent }
+                            .clickable(role = Role.Button) {
+                                onOpenPlaylist(null)
+                                sort = if (sort == SortOrder.Recent) SortOrder.Name else SortOrder.Recent
+                            }
                             .semantics(mergeDescendants = true) { contentDescription = sortA11y },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.xs),
@@ -184,10 +190,19 @@ fun CollectionScreen(
                         Text(sortLabel, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
                     }
                     Spacer(Modifier.weight(1f))
-                    if (filter == CollectionFilter.All || filter == CollectionFilter.Playlists) {
-                        IconButton48(if (grid) Symbols.ViewList else Symbols.GridView, stringResource(R.string.view_toggle_a11y), { grid = !grid })
+                    if (openPlaylist != null || filter == CollectionFilter.All || filter == CollectionFilter.Playlists) {
+                        IconButton48(if (grid) Symbols.ViewList else Symbols.GridView, stringResource(R.string.view_toggle_a11y), {
+                            // As in the design, the toggle also leaves an open playlist.
+                            if (openPlaylist != null) onOpenPlaylist(null) else grid = !grid
+                        })
                     }
                 }
+            }
+
+            // The design keeps search, chips and sort above an open playlist; using them leaves it.
+            if (openPlaylist != null) {
+                playlistDetail(openPlaylist, currentTrackId, actions, onBack = { onOpenPlaylist(null) })
+                return@LazyColumn
             }
 
             val q = query.trim()
@@ -494,7 +509,7 @@ private fun LazyListScope.playlistDetail(
     item(key = "detail-header") {
         var renaming by rememberSaveable { mutableStateOf(false) }
         var deleting by rememberSaveable { mutableStateOf(false) }
-        Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+        Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
             Row(
                 Modifier
                     .heightIn(min = 48.dp)
@@ -590,6 +605,7 @@ private fun LazyListScope.playlistDetail(
                     isCurrent = t.id.value == currentTrackId,
                     menu = trackMenu(t, extra),
                     artShape = RoundedCornerShape(Radius.sm),
+                    showDuration = true,
                 )
             }
         }

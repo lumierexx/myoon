@@ -34,8 +34,9 @@ import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
 
 /**
- * Dock menus. Auto-DJ (stage 8) joins when it works; until then it is a
- * preview only, never a dead menu entry.
+ * Dock menus, in design order. Auto-DJ (stage 6) goes between Search and
+ * Collection once it works; until then it is a preview only, never a dead
+ * menu entry. Items share the width equally, so a fourth one keeps the grid.
  */
 enum class DockTab(val label: Int, val icon: ImageVector, val activeIcon: ImageVector) {
     Home(R.string.tab_home, Symbols.Home, Symbols.HomeFilled),
@@ -49,6 +50,8 @@ data class MiniPlayerState(
     val artworkUrl: String?,
     val isPlaying: Boolean,
     val isBuffering: Boolean,
+    /** Waiting to resume after a dropped connection: shows pause so the resume can be cancelled. */
+    val isWaiting: Boolean = false,
 )
 
 /**
@@ -58,7 +61,7 @@ data class MiniPlayerState(
 @Composable
 fun FloatingDock(
     tabs: List<DockTab>,
-    selected: DockTab,
+    selected: DockTab?,
     onSelect: (DockTab) -> Unit,
     miniPlayer: MiniPlayerState?,
     onTogglePlay: () -> Unit,
@@ -114,6 +117,7 @@ fun MiniPlayer(
                         stringResource(
                             when {
                                 state.isBuffering -> R.string.loading_track
+                                state.isWaiting -> R.string.waiting_network
                                 state.isPlaying -> R.string.now_playing
                                 else -> R.string.paused
                             },
@@ -126,8 +130,8 @@ fun MiniPlayer(
         }
         Row {
             IconButton48(
-                icon = if (state.isPlaying) Symbols.PauseFilled else Symbols.PlayArrowFilled,
-                contentDescription = stringResource(if (state.isPlaying) R.string.action_pause else R.string.action_play),
+                icon = if (state.isPlaying || state.isWaiting) Symbols.PauseFilled else Symbols.PlayArrowFilled,
+                contentDescription = stringResource(if (state.isPlaying || state.isWaiting) R.string.action_pause else R.string.action_play),
                 onClick = onTogglePlay,
                 iconSize = 24.dp,
                 tint = MyoonColors.TextPrimary,
@@ -143,9 +147,9 @@ fun MiniPlayer(
     }
 }
 
-/** `silver-glass rounded-full p-xs grid`: 52 dp items, active item white 10 % with a filled icon. */
+/** `silver-glass rounded-full p-xs grid`: 52 dp items, active item white 10 % with a filled icon; none on Profil. */
 @Composable
-fun NavPill(tabs: List<DockTab>, selected: DockTab, onSelect: (DockTab) -> Unit, modifier: Modifier = Modifier) {
+fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.nav_main)
     Row(
         modifier

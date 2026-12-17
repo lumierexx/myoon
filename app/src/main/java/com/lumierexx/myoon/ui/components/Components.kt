@@ -179,6 +179,7 @@ fun TrackRow(
     isCurrent: Boolean = false,
     menu: List<Pair<String, () -> Unit>> = emptyList(),
     artShape: Shape = RoundedCornerShape(Radius.default),
+    showDuration: Boolean = false,
 ) {
     Row(
         modifier
@@ -205,8 +206,9 @@ fun TrackRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                // "Artist · Album" (design); duration when the provider has no album.
-                val second = track.album?.takeIf { it.isNotBlank() } ?: track.durationMs?.let(::formatDuration)
+                // "Artist · Album" (design); "Artist · 04:42" in a playlist, or when there is no album.
+                val album = track.album?.takeIf { it.isNotBlank() && !showDuration }
+                val second = album ?: track.durationMs?.let(::formatDuration)
                 val sub = second?.let { stringResource(R.string.track_subtitle, track.artist, it) } ?: track.artist
                 Text(sub, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

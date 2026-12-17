@@ -51,7 +51,7 @@ Radius dalam dp:
 
 ## Pola layar
 
-- **Dock:** dua kapsul terpisah, yaitu mini player di atas dan menu di bawah. Jaraknya 8 dp, 12 dp dari tepi layar, lebar maksimal 369 dp. Menu hanya memuat layar yang sudah berfungsi: Beranda dan Cari. Koleksi masuk di tahap 4, Auto-DJ di tahap 8.
+- **Dock:** dua kapsul terpisah, yaitu mini player di atas dan menu di bawah. Jaraknya 8 dp, 12 dp dari tepi layar, lebar maksimal 369 dp. Menu hanya memuat layar yang sudah berfungsi: Beranda, Cari, dan Koleksi (tahap 4). Auto-DJ masuk di tahap 6 di antara Cari dan Koleksi; setiap menu mendapat lebar yang sama, seperti `grid-cols-4` di desain.
 - **Garis latar:** 2–3 garis gelombang diagonal (rotasi −14°, skala 1,15, opasitas .16–.20). Garis bergeser pelan dalam siklus 14 detik dan diam jika animasi sistem dimatikan.
 - **Cari:** keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo:
   - kosong → riwayat;
@@ -63,4 +63,4 @@ Radius dalam dp:
   - Seek bar bergelombang (garis 3 dp, gelombang 18 unit, thumb 4 × 20) dan tombol putar perak 64 dp.
   - Tombol like, tambah ke playlist, ⋮, dan pratinjau lirik baru muncul saat fiturnya ada.
 - **Tentang:** kotak ikon 72 dp berisi ikon launcher perak, teks "Myōon", versi asli, Mode Ringan, daftar lisensi asli, dan penafian bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
-- **Layar preview:** Koleksi, Lirik, Auto-DJ, dan Profil hanya ada sebagai `@Preview` (`ui/pending/`). Di build debug, layar ini bisa dibuka lewat `DesignGalleryActivity` untuk screenshot. Layar-layar ini belum masuk navigasi.
+- **Layar preview:** Lirik dan Auto-DJ hanya ada sebagai `@Preview` (`ui/pending/`). Di build debug, layar ini bisa dibuka lewat `DesignGalleryActivity` untuk screenshot. Layar-layar ini belum masuk navigasi. Koleksi dan Profil masuk navigasi di tahap 4.

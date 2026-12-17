@@ -326,8 +326,8 @@ private fun PrimaryControls(state: PlayerUiState, actions: PlayerActions, onTime
         )
         IconButton48(Symbols.SkipPreviousFilled, stringResource(R.string.action_previous), actions::previous, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
         IconButton48(
-            if (state.isPlaying) Symbols.PauseFilled else Symbols.PlayArrowFilled,
-            stringResource(if (state.isPlaying) R.string.action_pause else R.string.action_play),
+            if (state.showsPause) Symbols.PauseFilled else Symbols.PlayArrowFilled,
+            stringResource(if (state.showsPause) R.string.action_pause else R.string.action_play),
             actions::togglePlay,
             iconSize = 32.dp,
             tint = MyoonColors.OnPrimary,

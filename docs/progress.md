@@ -237,7 +237,24 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Hal yang sama diterapkan untuk penulisan dari service.
 - Tes instrumentasi baru `PlaybackServiceTest.playedSongGoesToHistoryAndQueueIsSaved` belum dijalankan karena butuh HP.
 
-**Belum (butuh HP, menunggu pagi)**
-- Tes instrumentasi.
-- Uji manual: suka, playlist, antrean kembali setelah aplikasi ditutup, lanjut otomatis dengan mode pesawat, dan migrasi data dari build 3C yang terpasang.
-- Screenshot Koleksi, Profil, dan Beranda dibandingkan dengan desain final.
+**Uji di HP (2026-12-17 pagi, HP uji (Android 16), font 1,15×)**
+- **Upgrade tanpa copot:** build release tahap 4 (kunci debug SDK yang sama dengan 3C) dipasang di atas 3C. Riwayat pencarian (5 entri, urutan sama) dan Mode Ringan (dinyalakan dulu di 3C) ikut pindah.
+- **Audio uji (build debug):**
+  - Lolos: menu ⋮ (Putar berikutnya, Tambah ke antrean, Sukai), hati di Pemutar, dan riwayat ("Baru Diputar" langsung terisi).
+  - Lolos, semua fungsi playlist: buat dari Pemutar dan dari tombol +, tambah, tolak duplikat ("Sudah ada di …"), pindah atas/bawah, hapus lagu, ganti nama, hapus dengan konfirmasi (Batal mempertahankan).
+  - Lolos, antrean setelah tutup paksa saat memutar: kembali di lagu dan posisi yang sama (00:40), jeda, belum di-resolve; Putar melanjutkan dari 00:40.
+- **Lanjut otomatis (release, 1 lagu YouTube, tanpa verifikasi bot):** skrip di HP menyalakan dan mematikan mode pesawat, lalu mencatat status setiap 5 detik. Log ada di `.myoon-internal/logs/`.
+  - A: putus 8 detik setelah offline, lalu lanjut sendiri dalam 5 detik setelah online di posisi yang sama.
+  - B: jeda ditekan saat offline, tetap jeda setelah online.
+  - C: jeda ditekan setelah error, tidak lanjut setelah online.
+- **Ditemukan dan diperbaiki saat uji:**
+  - Detail playlist: cari, chip, dan baris urutan tetap tampil seperti desain, dan baris lagu berisi "artis · durasi".
+  - Profil tampil dengan dock tanpa menu aktif, dan labelnya "Mode ringan".
+  - Pesan singkat untuk Putar berikutnya dan Tambah ke antrean.
+  - Saat menunggu koneksi, mini player dan Pemutar menampilkan Jeda ("Menunggu koneksi") supaya lanjut otomatis bisa dibatalkan. Sebelumnya hanya ada Putar, yang justru mencoba lagi.
+- **Screenshot:** Beranda, Koleksi, detail playlist, Profil, dan Pemutar dibandingkan dengan desain final. Beda yang tersisa disengaja:
+  - Belum ada data rekomendasi, Album/Artis, dan lirik.
+  - Ada kartu Riwayat Putar, serta tombol Putar dan ⋮ di detail playlist.
+- **Tes instrumentasi:** suite penuh pernah macet di `PlaybackServiceTest.shuffleAndRepeatModesApply` (lebih dari 20 menit tanpa log dari service). Tes yang sama lulus dalam 2 detik saat dijalankan sendiri. Atas arahan pengguna, suite dihentikan dan tidak diulang; uji manual dianggap cukup. Suite dijalankan lagi sekali di akhir rilis 1.0.
+- **Tanda tangan rilis:** `keystore.properties` (diisi pengguna, tidak dibaca) dan `keystore.properties.example`. Build release gagal dengan pesan jelas jika file tidak ada atau tidak lengkap.
+- **Dock:** tes baru memastikan label tetap muat di sel 4 kolom (font 1,3×) untuk Auto-DJ nanti.

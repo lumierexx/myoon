@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.ui.player
 
 import android.app.Application
+import android.widget.Toast
 import android.content.ComponentName
 import android.os.Bundle
 import android.util.Log
@@ -12,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
@@ -73,8 +75,13 @@ data class PlayerUiState(
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val failure: PlaybackFailure? = null,
+    /** Stopped by a dropped connection and set to resume once online; shown as playing so it can be paused. */
+    val waitingForNetwork: Boolean = false,
     val sleepTimer: SleepTimer? = null,
 ) {
+    /** What play/pause buttons show: pause while playing or while waiting to resume. */
+    val showsPause: Boolean get() = isPlaying || waitingForNetwork
+
     val current: QueueEntry? get() = queue.getOrNull(currentIndex)
     val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }
@@ -128,6 +135,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun enqueue(track: Track) = withController { c ->
         c.addMediaItem(track.toMediaItem())
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        toast(R.string.queue_added, track.title)
     }
 
     /** Inserts [track] right after the current one. */
@@ -135,10 +143,17 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val at = if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1
         c.addMediaItem(at, track.toMediaItem())
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        toast(R.string.queue_play_next, track.title)
+    }
+
+    private fun toast(text: Int, title: String) {
+        val app = getApplication<Application>()
+        Toast.makeText(app, app.getString(text, title), Toast.LENGTH_SHORT).show()
     }
 
     fun togglePlay() = withController { c ->
-        if (c.isPlaying) {
+        // Pausing while waiting for the network cancels the automatic resume.
+        if (c.isPlaying || _state.value.waitingForNetwork) {
             c.pause()
         } else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
@@ -226,6 +241,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         val extras = (p as? MediaController)?.sessionExtras ?: Bundle.EMPTY
+        val waiting = p.playerError != null && p.playWhenReady && extras.getBoolean(SessionContract.EXTRA_AUTO_RESUME, false)
         val error = p.playerError?.takeUnless { it === dismissedError }
         _state.update {
             it.copy(
@@ -241,6 +257,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 failure = error?.let { e ->
                     PlaybackFailure(reasonOf(e, extras), extras.getBoolean(SessionContract.EXTRA_AUTO_RESUME, false))
                 },
+                waitingForNetwork = waiting,
                 sleepTimer = sleepTimerOf(extras),
             )
         }
