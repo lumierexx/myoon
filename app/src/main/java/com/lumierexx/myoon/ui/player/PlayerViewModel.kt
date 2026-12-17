@@ -102,6 +102,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFastPosition(fast: Boolean) {
         tickMs = if (fast) 200L else 500L
+        // Start the lyrics from the true position instead of waiting for the next tick.
+        if (fast) controller?.let { _position.value = it.currentPosition }
     }
 
     /** Seeks to [ms] in the current song (a tapped lyric line). */

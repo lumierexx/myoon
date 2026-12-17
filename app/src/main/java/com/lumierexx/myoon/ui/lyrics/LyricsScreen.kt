@@ -31,6 +31,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,7 +120,13 @@ fun LyricsScreen(
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                when (lyrics) {
+                // Lyrics still belonging to the previous song (right after a skip) count as loading.
+                val forThisSong = when (lyrics) {
+                    is LyricsUiState.Ready -> lyrics.trackId == current.mediaId
+                    is LyricsUiState.Failed -> lyrics.trackId == current.mediaId
+                    else -> true
+                }
+                when (if (forThisSong) lyrics else LyricsUiState.Loading(current.mediaId)) {
                     is LyricsUiState.Loading, LyricsUiState.Idle -> LoadingLines(Modifier.padding(vertical = Space.xl))
                     is LyricsUiState.Failed -> StatePanel(
                         Symbols.Error,
@@ -126,8 +135,9 @@ fun LyricsScreen(
                         iconTint = MyoonColors.Error,
                         action = stringResource(R.string.action_retry) to actions::retry,
                     )
-                    is LyricsUiState.Ready -> when (val l = lyrics.lyrics) {
-                        is Lyrics.Synced -> SyncedLines(l.lines, position, actions::seekTo)
+                    is LyricsUiState.Ready -> when (val l = (lyrics as LyricsUiState.Ready).lyrics) {
+                        // Keyed by song: a new song starts with a fresh list and scroll position.
+                        is Lyrics.Synced -> key(current.mediaId) { SyncedLines(l.lines, position, actions::seekTo) }
                         is Lyrics.Plain -> PlainLyrics(l.text)
                         Lyrics.None -> StatePanel(Symbols.Lyrics, stringResource(R.string.lyrics_empty_title), stringResource(R.string.lyrics_empty_body))
                     }
@@ -204,10 +214,20 @@ private fun SyncedLines(lines: List<LyricLine>, position: State<Long>, onSeek: (
     val shown = remember(lines) { lines.filter { it.text.isNotBlank() } }
     val active by remember(shown) { derivedStateOf { LrcParser.activeIndex(shown, position.value) } }
     val listState = rememberLazyListState()
-    LaunchedEffect(active) {
-        if (active >= 0) {
-            val viewport = listState.layoutInfo.viewportSize.height
-            listState.animateScrollToItem(active, scrollOffset = -viewport / 3)
+    // Keep the sung line in the upper third. The first move (and big jumps after a seek)
+    // snap; a step to the next line glides. Before the first line, the list sits at the top.
+    LaunchedEffect(shown) {
+        snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
+        var last = Int.MIN_VALUE
+        snapshotFlow { active }.collect { i ->
+            val target = i.coerceAtLeast(0)
+            val offset = -listState.layoutInfo.viewportSize.height / 3
+            if (last == Int.MIN_VALUE || kotlin.math.abs(target - last) > 3) {
+                listState.scrollToItem(target, offset)
+            } else {
+                listState.animateScrollToItem(target, offset)
+            }
+            last = target
         }
     }
     LazyColumn(
