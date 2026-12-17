@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +69,7 @@ private val Credits = listOf(
     "Haze" to "Apache 2.0",
     "Material Symbols" to "Apache 2.0",
     "Figtree Typeface" to "SIL OFL 1.1",
+    "Lirik dari LRCLIB" to "lrclib.net",
 )
 
 /** Tentang Myōon: identity, app info, "Mode ringan", licences and the unofficial-app disclaimer. */
@@ -143,6 +146,17 @@ fun AboutScreen(lightMode: Boolean, onLightModeChange: (Boolean) -> Unit, onBack
                     RowDivider()
                     InfoRow(stringResource(R.string.about_catalog), stringResource(R.string.about_catalog_value))
                     RowDivider()
+                    InfoRow(stringResource(R.string.about_license), "GPL-3.0-or-later")
+                    RowDivider()
+                    // Shown only once the public repository exists (res/values/config.xml).
+                    val sourceUrl = stringResource(R.string.source_url)
+                    if (sourceUrl.isNotBlank()) {
+                        val uri = LocalUriHandler.current
+                        Box(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.about_source_open)) { uri.openUri(sourceUrl) }) {
+                            InfoRow(stringResource(R.string.about_source), sourceUrl.removePrefix("https://"))
+                        }
+                        RowDivider()
+                    }
                     LightModeRow(lightMode, onLightModeChange)
                 }
             }

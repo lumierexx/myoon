@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- Public source repository (GPLv3 Corresponding Source). Leave empty until the
+         repository is pushed; the "Kode sumber" row in Tentang stays hidden while empty. -->
+    <string name="source_url" translatable="false"></string>
+</resources>

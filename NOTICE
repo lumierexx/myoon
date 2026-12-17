@@ -49,6 +49,27 @@ desugar_jdk_libs_nio
   Copyright The Android Open Source Project / Oracle
   GPL-2.0 with Classpath Exception
 
+kotlinx.serialization (core 1.7.3, transitive via Coil / Compose Multiplatform)
+  Copyright JetBrains s.r.o.
+  Apache License 2.0
+
+Accompanist drawablepainter 0.37.3 (transitive via Coil)
+  Copyright The Android Open Source Project
+  Apache License 2.0
+
+Annotation-only artifacts (transitive via Guava, Room and Compose):
+  - error_prone_annotations 2.28.0, j2objc-annotations 3.0.0,
+    jspecify 1.0.0, Guava failureaccess 1.0.2: Apache License 2.0
+  - checker-qual 3.43.0: MIT License
+
+-------------------------------------------------------------------------------
+Online services (no code bundled)
+-------------------------------------------------------------------------------
+
+LRCLIB (https://lrclib.net): lyrics are fetched from its public API at
+  runtime and cached on the device. Lyrics remain the property of their
+  respective rights holders.
+
 -------------------------------------------------------------------------------
 Code adapted from GPL upstream projects
 -------------------------------------------------------------------------------

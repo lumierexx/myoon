@@ -359,13 +359,15 @@ private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, m
             }
         }
         val shape = RoundedCornerShape(Radius.x2l)
+        val playLabel = stringResource(R.string.action_play_track, track.title)
         Row(Modifier.fillMaxWidth().silverGlass(shape).height(IntrinsicSize.Min)) {
             Box(
                 Modifier
                     .weight(1f)
                     .aspectRatio(1f)
                     .background(MyoonColors.SurfaceElevated)
-                    .clickable(role = Role.Button, onClick = onPlay),
+                    .clickable(role = Role.Button, onClick = onPlay)
+                    .semantics { contentDescription = playLabel },
             ) { Artwork(track.artworkUrl, Modifier.fillMaxSize(), RoundedCornerShape(0.dp)) }
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(Space.md),

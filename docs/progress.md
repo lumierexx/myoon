@@ -382,3 +382,16 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Link Spotify ditolak di dalam dialog dengan pesan yang jelas.
   - Cadangkan/Pulihkan belum diuji di HP, karena pemilih file adalah aplikasi lain dan menurut aturan input aku tidak boleh mengetuknya. Bagian ini butuh ketukan pengguna.
 
+
+## Pengecekan HP gabungan dan persiapan 1.0 (2026-12-17)
+
+- **Lirik di HP (release):**
+  - Error: jaringan Myōon diblokir per aplikasi (`cmd connectivity`). Kartu menampilkan "Gagal memuat lirik" + "Coba lagi".
+  - Setelah jaringan dibuka, "Coba lagi" menampilkan skeleton memuat kira-kira 0,2 detik, lalu lirik "Kanyaah".
+  - Kosong: belum terbukti di HP. Lagu tanpa lirik di daftar tes ternyata punya lirik di LRCLIB. Status ini tercakup tes laptop.
+- **Animasi pindah menu:** rekaman layar Koleksi → Beranda memperlihatkan fade + geser pendek selama ±150 ms tanpa layar kosong.
+- **Font 1,3×:** Auto-DJ, Lirik, dan dock kecil tetap terbaca, tidak terpotong, dan tidak tumpang-tindih. Setelan dikembalikan ke 1,15.
+- **TalkBack:** pemeriksaan pohon aksesibilitas menemukan 0 tombol tanpa label di Auto-DJ dan Lirik. Di Beranda, sampul kartu "Mirip …" belum berlabel, lalu diperbaiki ("Putar <judul>"). Saat TalkBack dinyalakan, TalkBack membuka tutorialnya sendiri (aplikasi lain), jadi pembacaan dock tidak dicek lewat input. TalkBack dimatikan lagi.
+- **Tentang:** baris Lisensi (GPL-3.0-or-later), kredit LRCLIB, dan slot "Kode sumber" yang tersembunyi selama `source_url` di `res/values/config.xml` masih kosong.
+- **NOTICE:** dilengkapi dengan dependensi transitif dari `releaseRuntimeClasspath`: kotlinx.serialization, Accompanist drawablepainter, anotasi (Apache 2.0 / MIT), dan LRCLIB sebagai layanan daring.
+- **Rilis:** versionName 1.0.0 (versionCode 100), ditandatangani dengan skema v2 memakai kunci rilis.

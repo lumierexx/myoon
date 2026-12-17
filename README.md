@@ -7,7 +7,7 @@ Myōon adalah klien streaming musik Android **tidak resmi** yang open source, un
 
 ## Status
 
-Myōon masih dalam pengembangan awal dan belum ada rilis. Lihat [roadmap](docs/roadmap.md) dan [progres](docs/progress.md).
+Versi 1.0.0: cari dan putar lagu, antrean, playlist dan lagu disukai di HP, riwayat, Auto-DJ, lirik dari LRCLIB, cadangkan/pulihkan data, dan impor playlist dari link. Login untuk sinkronisasi playlist direncanakan di 1.1. Lihat [roadmap](docs/roadmap.md) dan [progres](docs/progress.md).
 
 ## Prinsip
 
@@ -20,9 +20,20 @@ Myōon masih dalam pengembangan awal dan belum ada rilis. Lihat [roadmap](docs/r
 Kebutuhan: JDK 21 dan Android SDK dengan platform 37.2.
 
 ```sh
-./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
+./gradlew :core:test :provider-youtube:test :app:testDebugUnitTest
+./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+APK rilis ditandatangani memakai kunci di luar repositori. Salin `keystore.properties.example` menjadi `keystore.properties` (diabaikan Git), isi path kunci, alias, dan password, lalu jalankan:
+
+```sh
+./gradlew :app:assembleRelease
+```
+
+## Kode sumber (Corresponding Source)
+
+Setiap APK Myōon yang dibagikan disertai kode sumber lengkap untuk versi yang sama: isi repositori ini pada tag rilisnya (misalnya `v1.0.0`), termasuk skrip build Gradle. Dependensi diambil dari Maven Central, Google Maven, dan JitPack dengan versi yang dikunci di `gradle/libs.versions.toml`.
 
 ## Lisensi
 
