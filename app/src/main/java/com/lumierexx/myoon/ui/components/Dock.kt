@@ -87,7 +87,7 @@ fun MiniPlayer(
     Row(
         modifier
             .fillMaxWidth()
-            .silverGlass(CircleShape, sheen = miniPlayerSheen(accent), sheenDegrees = 120f)
+            .silverGlass(CircleShape, sheen = miniPlayerSheen(accent), sheenDegrees = 120f, look = DockLook)
             .padding(horizontal = Space.md, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -146,7 +146,7 @@ fun MiniPlayer(
 
 /** Mini player sheen: 120° from the cover colour (silver until stage 5) through white to graphite. */
 private fun miniPlayerSheen(accent: Color) = listOf(
-    0f to accent.copy(alpha = 0.18f),
-    0.45f to Color.White.copy(alpha = 0.10f),
-    1f to Color(24, 24, 28).copy(alpha = 0.45f),
+    0f to accent.copy(alpha = 0.14f),
+    0.45f to Color.White.copy(alpha = 0.03f),
+    1f to Color(10, 10, 12).copy(alpha = 0.30f),
 )

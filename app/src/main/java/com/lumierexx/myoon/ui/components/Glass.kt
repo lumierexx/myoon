@@ -51,6 +51,28 @@ private val DefaultSheen = listOf(
     1f to MyoonColors.Primary.copy(alpha = 0.06f),
 )
 
+/**
+ * Dock glass (menu and mini player): darker and calmer than the silver panels, an even
+ * thin grey rim, no inner top light and only a faint sheen, as in the reference
+ * photos the user picked for the dock.
+ */
+data class GlassLook(val base: Color, val rim: Brush, val innerLight: Boolean)
+
+val SilverLook = GlassLook(GlassBase, GlassRim, innerLight = true)
+
+val DockLook = GlassLook(
+    base = Color(12, 12, 14).copy(alpha = 0.82f),
+    rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.10f))),
+    innerLight = false,
+)
+
+/** Dock sheen: barely there, so the glass reads as dark smoke. */
+val DockSheen = listOf(
+    0f to Color.White.copy(alpha = 0.04f),
+    0.5f to Color.White.copy(alpha = 0.01f),
+    1f to Color.White.copy(alpha = 0.02f),
+)
+
 /** Builds a CSS `linear-gradient(<deg>, …)` brush for a box of any size. */
 fun cssLinearGradient(degrees: Float, stops: List<Pair<Float, Color>>): Brush =
     object : androidx.compose.ui.graphics.ShaderBrush() {
@@ -82,6 +104,7 @@ fun Modifier.silverGlass(
     shape: Shape,
     sheen: List<Pair<Float, Color>> = DefaultSheen,
     sheenDegrees: Float = 135f,
+    look: GlassLook = SilverLook,
 ): Modifier {
     val env = LocalGlass.current
     val blur = env.hazeState != null && !env.lightMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -90,7 +113,7 @@ fun Modifier.silverGlass(
         blurRadius(28.dp)
         noiseFactor(0f)
         backgroundColor(MyoonColors.Surface)
-        colorEffects(listOf(HazeColorEffect.tint(GlassBase)))
+        colorEffects(listOf(HazeColorEffect.tint(look.base)))
         fallbackColorEffect(HazeColorEffect.tint(MyoonColors.SurfaceSecondary))
     }
     return this
@@ -104,7 +127,14 @@ fun Modifier.silverGlass(
             },
         )
         .background(cssLinearGradient(sheenDegrees, sheen))
-        .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White, offset = DpOffset(0.dp, 1.dp), alpha = 0.30f))
-        .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White, offset = DpOffset(0.dp, (-1).dp), alpha = 0.06f))
-        .border(1.dp, GlassRim, shape)
+        .then(
+            if (look.innerLight) {
+                Modifier
+                    .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White, offset = DpOffset(0.dp, 1.dp), alpha = 0.30f))
+                    .innerShadow(shape, Shadow(radius = 0.dp, color = Color.White, offset = DpOffset(0.dp, (-1).dp), alpha = 0.06f))
+            } else {
+                Modifier
+            },
+        )
+        .border(1.dp, look.rim, shape)
 }

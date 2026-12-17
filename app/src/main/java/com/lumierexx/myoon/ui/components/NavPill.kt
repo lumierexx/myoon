@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -55,22 +59,31 @@ import com.lumierexx.myoon.ui.theme.Space
 import kotlinx.coroutines.launch
 
 /**
- * `silver-glass rounded-full p-xs grid`: 52 dp items; the active one sits on a white 10 %
- * capsule with a filled icon. None is active on Profil.
+ * Dock menu on dark smoke glass, styled after the user's reference photos: 52 dp items
+ * with semi-bold labels; the active one sits on a grey capsule (lighter top left, thin
+ * rim) with a filled icon. None is active on Profil.
  *
  * The capsule is one layer that slides between items: a tap moves it, and a long press
- * lifts it (slightly larger, with a soft silver sheen) so it follows the finger; the
- * item under it lights up with a light tick, and the screen changes only on release.
+ * lifts it into a clear dark lens with a brighter rim that follows the finger; items
+ * under the lens light up, a light tick marks each new item, and the screen changes
+ * only on release.
  * A cancelled gesture sends it back. Position and scale are read in the layout/draw
  * phase, so dragging does not recompose the dock. TalkBack still selects the items
  * themselves; animations follow the system animation scale.
  */
+/** Tab labels: semi-bold, a size up from meta text, as in the reference photos. */
+private val TabLabel = MyoonType.LabelMd.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+
+/** Unselected items: light grey, readable on the dark dock glass. */
+private val TabIdle = Color(0xFFB4B4BA)
+
 @Composable
 fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.nav_main)
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val inset = with(LocalDensity.current) { Space.xs.toPx() }
+    val rimPx = with(LocalDensity.current) { 1.dp.toPx() }
     val currentOnSelect by rememberUpdatedState(onSelect)
     val selectedIndex = tabs.indexOf(selected)
     // Read inside the long-lived gesture handler, which must see the latest selection.
@@ -85,6 +98,14 @@ fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit
     var dragging by remember { mutableStateOf(false) }
     // The item the capsule is over while dragging; -1 when not dragging.
     var hovered by remember { mutableIntStateOf(-1) }
+
+    // Items the lens covers by at least a quarter while dragging; changes only at boundaries.
+    val covered by remember(cellPx, tabs.size) {
+        derivedStateOf {
+            if (cellPx <= 0f) emptySet()
+            else (0 until tabs.size).filterTo(HashSet()) { i -> cellPx - kotlin.math.abs(x.value - i * cellPx) >= cellPx * 0.25f }
+        }
+    }
 
     fun slotOf(i: Int) = i * cellPx
     fun indexAt(px: Float) = ((px - inset) / cellPx).toInt().coerceIn(0, tabs.lastIndex)
@@ -105,7 +126,7 @@ fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit
     Box(
         modifier
             .fillMaxWidth()
-            .silverGlass(CircleShape)
+            .silverGlass(CircleShape, sheen = DockSheen, look = DockLook)
             .onSizeChanged { widthPx = it.width },
     ) {
         // The capsule, under the items: drawn only (draw phase), never laid out again.
@@ -114,29 +135,41 @@ fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit
                 .matchParentSize()
                 .drawBehind {
                     if (cellPx <= 0f || shown.value == 0f) return@drawBehind
-                    val s = 1f + 0.08f * lift.value
+                    val l = lift.value
+                    val a = shown.value
                     val h = size.height - 2 * inset
-                    val w = cellPx * s
-                    val hh = h * s
+                    // Lifted it becomes a clear lens, a little wider and as tall as the dock inside its rim.
+                    val w = cellPx * (1f + 0.10f * l)
+                    val hh = h + (size.height - 2 * rimPx - h) * l
                     val left = inset + x.value + (cellPx - w) / 2
-                    val top = inset + (h - hh) / 2
+                    val top = (size.height - hh) / 2
                     val r = CornerRadius(hh / 2, hh / 2)
                     val topLeft = Offset(left, top)
                     val box = Size(w, hh)
-                    drawRoundRect(Color.White.copy(alpha = 0.10f + 0.04f * lift.value), topLeft, box, r, alpha = shown.value)
-                    if (lift.value > 0f) {
-                        drawRoundRect(
-                            Brush.linearGradient(
-                                listOf(Color.White.copy(alpha = 0.16f), MyoonColors.Primary.copy(alpha = 0.04f), Color.White.copy(alpha = 0.10f)),
-                                start = topLeft,
-                                end = topLeft + Offset(w, hh),
-                            ),
-                            topLeft,
-                            box,
-                            r,
-                            alpha = lift.value * shown.value,
-                        )
-                    }
+                    // Resting: grey capsule, lighter towards the top left, with a thin rim.
+                    drawRoundRect(
+                        Brush.linearGradient(
+                            listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.06f)),
+                            start = topLeft,
+                            end = topLeft + Offset(w, hh),
+                        ),
+                        topLeft, box, r, alpha = a * (1f - l),
+                    )
+                    // Lifted: dark, see-through lens.
+                    drawRoundRect(Color.Black.copy(alpha = 0.22f), topLeft, box, r, alpha = a * l)
+                    drawRoundRect(
+                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), startY = top, endY = top + hh * 0.5f),
+                        topLeft, box, r, alpha = a * l,
+                    )
+                    val stroke = rimPx * (1f + 0.5f * l)
+                    drawRoundRect(
+                        Color.White.copy(alpha = 0.13f + 0.22f * l),
+                        topLeft + Offset(stroke / 2, stroke / 2),
+                        Size(w - stroke, hh - stroke),
+                        CornerRadius(hh / 2 - stroke / 2, hh / 2 - stroke / 2),
+                        style = Stroke(stroke),
+                        alpha = a,
+                    )
                 },
         )
         Row(
@@ -147,8 +180,8 @@ fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit
                 .selectableGroup(),
         ) {
             tabs.forEachIndexed { i, tab ->
-                val active = if (hovered >= 0) i == hovered else tab == selected
-                val fg by animateColorAsState(if (active) MyoonColors.TextPrimary else MyoonColors.TextSecondary, tween(180), label = "tabFg")
+                val active = if (dragging) i in covered else tab == selected
+                val fg by animateColorAsState(if (active) MyoonColors.TextPrimary else TabIdle, tween(180), label = "tabFg")
                 Column(
                     Modifier
                         .weight(1f)
@@ -160,8 +193,8 @@ fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterVertically),
                 ) {
-                    Icon(if (active) tab.activeIcon else tab.icon, null, tint = fg, modifier = Modifier.size(22.dp))
-                    OneLine(stringResource(tab.label), MyoonType.MetaSm, fg)
+                    Icon(if (active) tab.activeIcon else tab.icon, null, tint = fg, modifier = Modifier.size(24.dp))
+                    OneLine(stringResource(tab.label), TabLabel, fg)
                 }
             }
         }

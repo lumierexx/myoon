@@ -321,3 +321,12 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Status memuat, kosong, dan error dipilih otomatis menurut data dan hanya diuji di laptop.
 - `ui/pending` dan `DesignGalleryActivity` dihapus karena semua layar sudah nyata.
 
+## Dock mengikuti foto acuan pengguna (2026-12-17)
+
+- Atas permintaan pengguna (3 foto), dock dan mini player memakai `DockLook`, sedangkan panel lain tetap memakai silver glass desain:
+  - Kaca asap gelap, bingkai abu tipis rata, tanpa garis terang di atas.
+  - Penanda aktif berupa kapsul abu (lebih terang di kiri atas) dengan bingkai tipis.
+  - Label semi-bold 13 sp, ikon 24 dp, dan menu tidak aktif berwarna abu terang.
+- Saat ditekan lama, penanda menjadi lensa gelap bening dengan bingkai lebih terang. Menu yang tertutup lensa ikut terang.
+- Dicek di HP (release): tampilan diam dan saat digeser, lalu gerakan dibatalkan.
+
