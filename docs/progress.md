@@ -308,3 +308,16 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Lagu yang sama dari kanal label muncul dua kali ("Hindia - Membasuh" dan "Membasuh"). Sekarang dicegah dengan kunci lagu dan artis efektif, termasuk saat "Ganti".
 - **YouTube:** 2 lagu diputar ("Bertaut" dan "Yang Patah Tumbuh…"), tanpa verifikasi bot.
 
+## Tahap 7: Lirik (2026-12-17)
+
+- **Tes laptop:**
+  - `LyricsTest` 7 lulus: LRC dengan offset dan multi-stamp, baris aktif, kecocokan ≤3 detik, penolakan versi remix/live/beda artis, sinkron lebih dulu dari biasa, instrumental dianggap kosong.
+  - `LyricsRepositoryTest` 4 lulus: cache, hasil meragukan disimpan sebagai kosong selama 7 hari, error tidak di-cache, parsing JSON LRCLIB.
+  - Seluruh `:app:testDebugUnitTest` lulus (27 tes). Room naik ke skema 3 dengan auto-migration.
+- **HP (release):**
+  - Kartu "Pratinjau lirik" muncul di Pemutar.
+  - "Tampilkan lirik" membuka Lirik dengan lirik sinkron "Gala bunga matahari" dari LRCLIB, dengan baris aktif penuh dan lainnya 40%.
+  - Pemutar belum menyala, jadi tidak ada lagu YouTube yang diputar.
+  - Status memuat, kosong, dan error dipilih otomatis menurut data dan hanya diuji di laptop.
+- `ui/pending` dan `DesignGalleryActivity` dihapus karena semua layar sudah nyata.
+

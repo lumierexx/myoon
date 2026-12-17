@@ -55,6 +55,11 @@ import com.lumierexx.myoon.ui.library.LocalLibrary
 import com.lumierexx.myoon.ui.library.ProfileScreen
 import com.lumierexx.myoon.ui.library.TrackActions
 import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.ui.lyrics.LyricsActions
+import com.lumierexx.myoon.ui.lyrics.LyricsPreviewCard
+import com.lumierexx.myoon.ui.lyrics.LyricsScreen
+import com.lumierexx.myoon.ui.lyrics.LyricsUiState
+import com.lumierexx.myoon.ui.lyrics.LyricsViewModel
 import com.lumierexx.myoon.ui.player.PlayerActions
 import com.lumierexx.myoon.ui.player.PlayerScreen
 import com.lumierexx.myoon.ui.player.PlayerViewModel
@@ -89,6 +94,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    val lyricsVm: LyricsViewModel = viewModel()
+    val lyricsState by lyricsVm.state.collectAsStateWithLifecycle()
     var collectionFilter by rememberSaveable { mutableStateOf(CollectionFilter.All) }
     var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Song waiting for "Tambahkan ke Playlist" (rows, Pemutar).
@@ -98,10 +106,20 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     var dockPx by remember { mutableIntStateOf(0) }
 
     val current = state.current
-    LaunchedEffect(current == null) { if (current == null) playerOpen = false }
+    LaunchedEffect(current == null) {
+        if (current == null) {
+            playerOpen = false
+            lyricsOpen = false
+        }
+    }
+    // Lyrics are asked for only while Pemutar or Lirik is open, one song at a time.
+    val lyricsWanted = playerOpen || lyricsOpen
+    LaunchedEffect(current?.mediaId, lyricsWanted) { if (lyricsWanted) lyricsVm.follow(current?.toTrack()) }
+    LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
 
-    val overlay = playerOpen || profileOpen || aboutOpen
-    BackHandler(enabled = playerOpen) { playerOpen = false }
+    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen
+    BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
+    BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
     BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
     BackHandler(enabled = !overlay && tab == DockTab.Collection && openPlaylistId != null) { openPlaylistId = null }
@@ -116,6 +134,17 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
 
     // Lists scroll under the dock: pad by the dock height plus 12 dp margin and a gap.
     val bottomPadding = with(density) { dockPx.toDp() } + 36.dp
+
+    val lyricsActions = remember(vm, lyricsVm) {
+        object : LyricsActions {
+            override fun close() { lyricsOpen = false }
+            override fun previous() = vm.previous()
+            override fun togglePlay() = vm.togglePlay()
+            override fun next() = vm.next()
+            override fun seekTo(ms: Long) = vm.seekTo(ms)
+            override fun retry() = lyricsVm.retry()
+        }
+    }
 
     val actions = remember(vm) {
         object : PlayerActions {
@@ -304,7 +333,35 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 enter = slideInVertically(tween(250)) { it },
                 exit = slideOutVertically(tween(220)) { it },
             ) {
-                PlayerScreen(state = state, position = position, liked = current?.mediaId in libraryState.likedIds, actions = actions)
+                PlayerScreen(
+                    state = state,
+                    position = position,
+                    liked = current?.mediaId in libraryState.likedIds,
+                    actions = actions,
+                    lyricsCard = {
+                        val ready = lyricsState as? LyricsUiState.Ready
+                        if (ready != null && ready.trackId == current?.mediaId) {
+                            LyricsPreviewCard(ready.lyrics, position, onOpen = { lyricsOpen = true }, modifier = Modifier.padding(top = Space.xs))
+                        }
+                    },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = lyricsOpen && current != null,
+                enter = slideInVertically(tween(250)) { it },
+                exit = slideOutVertically(tween(220)) { it },
+            ) {
+                current?.let { entry ->
+                    LyricsScreen(
+                        current = entry,
+                        lyrics = lyricsState,
+                        position = position,
+                        durationMs = state.durationMs,
+                        isPlaying = state.showsPause,
+                        actions = lyricsActions,
+                    )
+                }
             }
 
             addTarget?.let { track ->

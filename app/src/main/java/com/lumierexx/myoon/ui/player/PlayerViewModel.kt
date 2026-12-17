@@ -95,6 +95,21 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
      * the tick only recomposes the seek bar, not every screen that reads [state].
      */
     private val _position = MutableStateFlow(0L)
+
+    /** 500 ms normally; 200 ms while synced lyrics are on screen. */
+    @Volatile
+    private var tickMs = 500L
+
+    fun setFastPosition(fast: Boolean) {
+        tickMs = if (fast) 200L else 500L
+    }
+
+    /** Seeks to [ms] in the current song (a tapped lyric line). */
+    fun seekTo(ms: Long) = withController { c ->
+        c.seekTo(ms)
+        _position.value = ms
+        if (!c.isPlaying) c.play()
+    }
     val position: StateFlow<Long> = _position.asStateFlow()
 
     private val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
@@ -127,7 +142,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                     val duration = c.duration
                     if (duration > 0 && duration != _state.value.durationMs) _state.update { it.copy(durationMs = duration) }
                 }
-                delay(500)
+                delay(tickMs)
             }
         }
     }

@@ -84,7 +84,7 @@ Acuan: [design.md](design.md).
   - riwayat (`LocalPrefs` di Room, maksimal 20);
   - saran (`CatalogProvider.suggestions`, debounce 250 ms);
   - memuat, hasil, kosong, atau gagal dengan alasan dari `CatalogException`.
-- **`ui/pending`:** Lirik dan Auto-DJ hanya sebagai `@Preview`. Build debug punya `DesignGalleryActivity` (tanpa ikon launcher) untuk screenshot.
+- **Lirik (tahap 7):** `LyricsRepository` mengambil dari LRCLIB (`/api/get`, lalu `/api/search`) lewat OkHttp, tanpa akun atau key. Yang dikirim hanya judul, artis, dan durasi. `LyricsMatch` (`:core`) baru menerima hasil kalau durasinya berselisih ≤3 detik, judulnya sama setelah dibersihkan, dan artisnya cocok. Kalau salah satu durasi tidak ada, judul harus persis sama. Versi remix, live, akustik, atau cover harus sama-sama ada di kedua sisi. Selain itu dianggap meragukan dan ditampilkan kosong. Hasil disimpan di tabel Room `lyrics` (skema 3). "Tidak ada lirik" ditanya ulang setelah 7 hari, sedangkan kegagalan jaringan tidak di-cache. Lirik hanya diminta saat Pemutar atau Lirik terbuka. Tombol Terjemahan dari desain tidak dipasang.
 - **Batas MediaSession:**
   - Penyebab exception tidak menyeberang session. Karena itu `PlaybackService` menaruh alasan gagal dari provider (`myoon.error_reason`) dan status timer tidur di session extras (`SessionContract`).
   - Timer diatur lewat custom command `SLEEP_TIMER`, yang hanya diterima dari paket Myōon sendiri.

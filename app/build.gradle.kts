@@ -121,6 +121,8 @@ dependencies {
     implementation(libs.haze.blur)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    // Already on the classpath through Coil; declared for LRCLIB calls.
+    implementation(libs.okhttp)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)

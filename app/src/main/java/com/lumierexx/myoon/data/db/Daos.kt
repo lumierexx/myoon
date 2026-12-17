@@ -218,3 +218,13 @@ interface DiscoverDao {
     @Query("SELECT COUNT(*) FROM related_fetches")
     fun fetchCount(): Flow<Int>
 }
+
+@Dao
+interface LyricsDao {
+    @Query("SELECT * FROM lyrics WHERE trackId = :trackId")
+    suspend fun get(trackId: String): LyricsEntity?
+
+    @Upsert
+    suspend fun put(entity: LyricsEntity)
+}
+

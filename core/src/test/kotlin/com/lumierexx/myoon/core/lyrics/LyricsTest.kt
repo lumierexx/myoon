@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.core.lyrics
+
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LyricsTest {
+    private val bertaut = Track(TrackId("x"), "Bertaut", "Nadin Amizah", durationMs = 316_000)
+
+    private fun cand(title: String = "Bertaut", artist: String = "Nadin Amizah", sec: Double? = 316.0, synced: String? = "[00:01.00]a", plain: String? = "a", instrumental: Boolean = false) =
+        LyricsCandidate(title, artist, sec, instrumental, plain, synced)
+
+    @Test
+    fun parsesStampsFractionsMultiStampsAndOffset() {
+        val lines = LrcParser.parse(
+            """
+            [ar:Someone]
+            [offset:+500]
+            [00:12.34]Satu
+            [00:05.1][01:00.123]Dua
+            [00:20]
+            """.trimIndent(),
+        )
+        assertEquals(listOf(4_600L, 11_840L, 19_500L, 59_623L), lines.map { it.timeMs })
+        assertEquals(listOf("Dua", "Satu", "", "Dua"), lines.map { it.text })
+    }
+
+    @Test
+    fun activeIndexFollowsPosition() {
+        val lines = listOf(LyricLine(1_000, "a"), LyricLine(5_000, "b"), LyricLine(9_000, "c"))
+        assertEquals(-1, LrcParser.activeIndex(lines, 500))
+        assertEquals(0, LrcParser.activeIndex(lines, 1_000))
+        assertEquals(1, LrcParser.activeIndex(lines, 8_999))
+        assertEquals(2, LrcParser.activeIndex(lines, 60_000))
+        assertEquals(-1, LrcParser.activeIndex(emptyList(), 10))
+    }
+
+    @Test
+    fun acceptsTheSameSongWithinThreeSeconds() {
+        assertTrue(LyricsMatch.accepts(bertaut, cand(sec = 318.5)))
+        assertTrue(LyricsMatch.accepts(bertaut, cand(title = "Bertaut", artist = "Nadin Amizah, Someone")))
+        val upload = Track(TrackId("y"), "Hindia - Membasuh ft. Rara Sekar (Official Music Video)", "Sun Eater", durationMs = 397_000)
+        assertTrue(LyricsMatch.accepts(upload, cand("Membasuh", "Hindia", 396.0)))
+    }
+
+    @Test
+    fun doubtfulMatchesAreRejected() {
+        assertFalse("length", LyricsMatch.accepts(bertaut, cand(sec = 330.0)))
+        assertFalse("artist", LyricsMatch.accepts(bertaut, cand(artist = "Somebody Else")))
+        assertFalse("title", LyricsMatch.accepts(bertaut, cand(title = "Bertaut (Remix by DJ Panjang Sekali)")))
+        // Without a length on either side only an exact title counts.
+        assertFalse(LyricsMatch.accepts(bertaut, cand(title = "Bertaut Live", sec = null)))
+        assertTrue(LyricsMatch.accepts(bertaut, cand(sec = null)))
+    }
+
+    @Test
+    fun bestPicksClosestLengthAmongAccepted() {
+        val far = cand(sec = 318.9)
+        val near = cand(sec = 316.2)
+        val wrong = cand(artist = "X", sec = 316.0)
+        assertEquals(near, LyricsMatch.best(bertaut, listOf(far, wrong, near)))
+        assertNull(LyricsMatch.best(bertaut, listOf(wrong)))
+    }
+
+    @Test
+    fun preferSyncedThenPlainInstrumentalIsNone() {
+        assertTrue(LyricsMatch.toLyrics(cand()) is Lyrics.Synced)
+        assertEquals(Lyrics.Plain("baris"), LyricsMatch.toLyrics(cand(synced = null, plain = " baris ")))
+        assertEquals(Lyrics.None, LyricsMatch.toLyrics(cand(instrumental = true)))
+        assertEquals(Lyrics.None, LyricsMatch.toLyrics(cand(synced = "", plain = "")))
+    }
+
+    @Test
+    fun queryCleansUploadTitles() {
+        val upload = Track(TrackId("y"), "Hindia - Membasuh ft. Rara Sekar (Official Music Video)", "Sun Eater")
+        assertEquals("Membasuh" to "Hindia", LyricsMatch.query(upload))
+        assertEquals("Bertaut" to "Nadin Amizah", LyricsMatch.query(bertaut))
+    }
+}

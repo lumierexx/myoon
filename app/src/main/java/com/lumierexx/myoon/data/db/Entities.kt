@@ -87,6 +87,18 @@ data class RelatedFetchEntity(
     val fetchedAt: Long,
 )
 
+/**
+ * Lyrics per song from LRCLIB: [kind] is synced, plain or none (no lyrics, an
+ * instrumental, or a doubtful match). Synced lyrics are stored as LRC. Added in schema 3.
+ */
+@Entity(tableName = "lyrics")
+data class LyricsEntity(
+    @PrimaryKey val trackId: String,
+    val kind: String,
+    val body: String,
+    val fetchedAt: Long,
+)
+
 /** Recent searches. [key] is the lower-cased query, so "Tulus" and "tulus" are one entry. */
 @Entity(tableName = "search_history", indices = [Index("searchedAt")])
 data class SearchEntity(

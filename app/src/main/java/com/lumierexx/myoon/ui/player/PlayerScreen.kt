@@ -116,6 +116,8 @@ fun PlayerScreen(
     liked: Boolean,
     actions: PlayerActions,
     modifier: Modifier = Modifier,
+    /** "Pratinjau lirik" card under the utility row; empty when the song has no lyrics. */
+    lyricsCard: @Composable () -> Unit = {},
 ) {
     val current = state.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
@@ -159,6 +161,7 @@ fun PlayerScreen(
                     onShare = { current?.let { shareTrack(context, it) } },
                     onQueue = { sheet = Sheet.Queue },
                 )
+                lyricsCard()
             }
         }
     }

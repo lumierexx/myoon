@@ -63,4 +63,4 @@ Radius dalam dp:
   - Seek bar bergelombang (garis 3 dp, gelombang 18 unit, thumb 4 × 20) dan tombol putar perak 64 dp.
   - Tombol like, tambah ke playlist, ⋮, dan pratinjau lirik baru muncul saat fiturnya ada.
 - **Tentang:** kotak ikon 72 dp berisi ikon launcher perak, teks "Myōon", versi asli, Mode Ringan, daftar lisensi asli, dan penafian bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
-- **Layar preview:** Lirik dan Auto-DJ hanya ada sebagai `@Preview` (`ui/pending/`). Di build debug, layar ini bisa dibuka lewat `DesignGalleryActivity` untuk screenshot. Layar-layar ini belum masuk navigasi. Koleksi dan Profil masuk navigasi di tahap 4.
+- **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari kartu "Pratinjau lirik" di Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.

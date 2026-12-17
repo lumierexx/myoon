@@ -7,6 +7,8 @@ import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
+import com.lumierexx.myoon.data.lyrics.LrclibSource
+import com.lumierexx.myoon.data.lyrics.LyricsRepository
 import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.data.QueueStore
@@ -16,6 +18,8 @@ import com.lumierexx.myoon.provider.RoutingProvider
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
 import com.lumierexx.myoon.provider.youtube.YouTubeMusicProvider
 import kotlinx.coroutines.CoroutineScope
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
@@ -37,6 +41,11 @@ class AppGraph(private val app: Context) {
     val queueStore by lazy { QueueStore(database) }
     val discover by lazy { DiscoverRepository(database, catalog) }
     val autoDj by lazy { AutoDjController(discover) }
+    private val http by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
+    val lyrics by lazy {
+        val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"
+        LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"))
+    }
 
     /** Media cache: one instance per folder for the whole process (SimpleCache requirement). */
     val mediaCache by lazy { MediaCache.create(app) }
