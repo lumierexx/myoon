@@ -395,3 +395,9 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Tentang:** baris Lisensi (GPL-3.0-or-later), kredit LRCLIB, dan slot "Kode sumber" yang tersembunyi selama `source_url` di `res/values/config.xml` masih kosong.
 - **NOTICE:** dilengkapi dengan dependensi transitif dari `releaseRuntimeClasspath`: kotlinx.serialization, Accompanist drawablepainter, anotasi (Apache 2.0 / MIT), dan LRCLIB sebagai layanan daring.
 - **Rilis:** versionName 1.0.0 (versionCode 100), ditandatangani dengan skema v2 memakai kunci rilis.
+- **Layar mati 15 menit (10.14–10.29):** Auto-DJ berjalan tanpa charger dan dengan ADB diputus. Pada 10.18 stasiun menambah 8 lagu sendiri (`refill +8`), dan pada 10.29 lagu masih diputar.
+- **Suite instrumentasi (sekali, HP terbuka):**
+  - 19 tes OK, termasuk 2 tes YouTube yang sengaja dilewati.
+  - Percobaan pertama gagal karena HP terkunci. Percobaan berikutnya menemukan bug nyata: dengan font 1,3× di lebar 369 dp, label "Beranda" terpotong. Label dock sekarang mengecil otomatis hanya saat tidak muat.
+  - Aplikasi debug sudah dihapus lagi.
+- **8 layar vs desain final:** cocok. Bedanya hanya keadaan data dan koreksi pengguna (dock, seek bar, garis latar).

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -205,7 +208,15 @@ fun NavPill(
                     verticalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterVertically),
                 ) {
                     Icon(if (active) tab.activeIcon else tab.icon, null, tint = fg, modifier = Modifier.size(24.dp))
-                    OneLine(stringResource(tab.label), TabLabel, fg)
+                    // Shrinks only when the label would not fit (narrow phone with large font).
+                    BasicText(
+                        stringResource(tab.label),
+                        style = TabLabel,
+                        color = { fg },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = TabLabel.fontSize, stepSize = 0.5.sp),
+                    )
                 }
             }
         }

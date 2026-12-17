@@ -64,3 +64,4 @@ Radius dalam dp:
   - Tombol like, tambah ke playlist, ⋮, dan pratinjau lirik baru muncul saat fiturnya ada.
 - **Tentang:** kotak ikon 72 dp berisi ikon launcher perak, teks "Myōon", versi asli, Mode Ringan, daftar lisensi asli, dan penafian bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
 - **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari kartu "Pratinjau lirik" di Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.
+- **Koreksi pengguna yang lebih baru dari desain final (jangan dikembalikan):** dock mengikuti foto rujukan pengguna (kaca lebih transparan, kapsul lensa saat digeser, mengecil saat scroll), garis latar Pemutar, dan seek bar. Kartu "Pratinjau lirik" selalu tampil, termasuk saat lirik tidak tersedia.
