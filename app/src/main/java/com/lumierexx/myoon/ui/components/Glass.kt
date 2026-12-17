@@ -35,11 +35,10 @@ data class GlassEnvironment(val hazeState: HazeState?, val lightMode: Boolean)
 val LocalGlass = compositionLocalOf { GlassEnvironment(hazeState = null, lightMode = false) }
 
 /**
- * `.silver-glass` base over a 28 px backdrop blur. Design: rgba(18, 18, 22, 0.58);
- * raised to 0.70 so icons and labels stay readable over bright covers while the
- * colours behind still show faintly.
+ * `.silver-glass` base over a 28 px backdrop blur: rgba(18, 18, 22, 0.58) as designed
+ * (the user asked for more see-through glass again after it was raised to 0.70).
  */
-private val GlassBase = Color(18, 18, 22).copy(alpha = 0.70f)
+private val GlassBase = Color(18, 18, 22).copy(alpha = 0.58f)
 
 /** 1 dp rim, a little brighter along the top edge; no glow. */
 private val GlassRim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.12f)))
@@ -61,16 +60,17 @@ data class GlassLook(val base: Color, val rim: Brush, val innerLight: Boolean)
 val SilverLook = GlassLook(GlassBase, GlassRim, innerLight = true)
 
 val DockLook = GlassLook(
-    base = Color(12, 12, 14).copy(alpha = 0.82f),
+    // See-through smoke: the blur keeps labels readable, colours behind show through.
+    base = Color(12, 12, 14).copy(alpha = 0.55f),
     rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.17f), Color.White.copy(alpha = 0.10f))),
     innerLight = false,
 )
 
-/** Dock sheen: barely there, so the glass reads as dark smoke. */
-val DockSheen = listOf(
-    0f to Color.White.copy(alpha = 0.04f),
-    0.5f to Color.White.copy(alpha = 0.01f),
-    1f to Color.White.copy(alpha = 0.02f),
+/** Menu sheen: dark glass with a soft silver cast (135°). */
+val MenuSheen = listOf(
+    0f to Color.White.copy(alpha = 0.07f),
+    0.45f to Color.White.copy(alpha = 0.015f),
+    1f to MyoonColors.Primary.copy(alpha = 0.05f),
 )
 
 /** Builds a CSS `linear-gradient(<deg>, …)` brush for a box of any size. */

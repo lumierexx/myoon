@@ -2,7 +2,9 @@
 package com.lumierexx.myoon.ui.nav
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,6 +76,7 @@ import com.lumierexx.myoon.ui.search.SearchViewModel
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.Space
 import dev.chrisbanes.haze.hazeSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import dev.chrisbanes.haze.rememberHazeState
 
 /** App shell: Beranda, Cari and Koleksi under the floating dock; Pemutar, Profil and Tentang on top. */
@@ -104,6 +107,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val haze = rememberHazeState()
     val density = LocalDensity.current
     var dockPx by remember { mutableIntStateOf(0) }
+    val dockScroll = remember(density) { DockScroll(with(density) { 48.dp.toPx() }) }
+    val talkBack = rememberTouchExploration()
 
     val current = state.current
     LaunchedEffect(current == null) {
@@ -118,6 +123,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
 
     val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen
+    // Another screen or list always starts with the full dock.
+    LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen) { dockScroll.expand() }
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
@@ -204,10 +211,21 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
     ) {
         Box(Modifier.fillMaxSize().background(MyoonColors.Surface)) {
-            Box(Modifier.fillMaxSize().hazeSource(haze)) {
+            Box(Modifier.fillMaxSize().hazeSource(haze).nestedScroll(dockScroll.connection)) {
                 // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
                 CompositionLocalProvider(LocalBackdropVisible provides !overlay) {
-                    when (tab) {
+                    // Switching menus: the new screen fades in and slides a little from the side
+                    // of its menu (left or right of the old one), the old one fades out.
+                    AnimatedContent(
+                        targetState = tab,
+                        transitionSpec = {
+                            val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                            (fadeIn(tween(220, delayMillis = 60)) + slideInHorizontally(tween(280)) { dir * it / 12 })
+                                .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(280)) { -dir * it / 16 })
+                        },
+                        label = "tab",
+                    ) { shownTab ->
+                    when (shownTab) {
                         DockTab.Home -> HomeScreen(
                             library = libraryState,
                             feed = homeFeed,
@@ -267,6 +285,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             bottomPadding = bottomPadding,
                         )
                     }
+                    }
                 }
             }
 
@@ -317,6 +336,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onTogglePlay = vm::togglePlay,
                     onNext = vm::next,
                     onOpenPlayer = { playerOpen = true },
+                    compact = dockScroll.compact && !talkBack && !profileOpen,
+                    onExpand = dockScroll::expand,
                 )
             }
 
@@ -341,7 +362,11 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     lyricsCard = {
                         val ready = lyricsState as? LyricsUiState.Ready
                         if (ready != null && ready.trackId == current?.mediaId) {
-                            LyricsPreviewCard(ready.lyrics, position, onOpen = { lyricsOpen = true }, modifier = Modifier.padding(top = Space.xs))
+                            // Pemutar covers the tabs: blurring them would show their ghost through
+                            // the card, so the card uses the solid glass surface here.
+                            CompositionLocalProvider(LocalGlass provides GlassEnvironment(null, lightMode)) {
+                                LyricsPreviewCard(ready.lyrics, position, onOpen = { lyricsOpen = true }, modifier = Modifier.padding(top = Space.xs))
+                            }
                         }
                     },
                 )

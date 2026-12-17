@@ -78,7 +78,14 @@ private val TabLabel = MyoonType.LabelMd.copy(fontSize = 13.sp, lineHeight = 16.
 private val TabIdle = Color(0xFFB4B4BA)
 
 @Composable
-fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit, modifier: Modifier = Modifier) {
+fun NavPill(
+    tabs: List<DockTab>,
+    selected: DockTab?,
+    onSelect: (DockTab) -> Unit,
+    modifier: Modifier = Modifier,
+    /** False when the caller draws the glass (the collapsing dock). */
+    glass: Boolean = true,
+) {
     val label = stringResource(R.string.nav_main)
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -126,7 +133,7 @@ fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit
     Box(
         modifier
             .fillMaxWidth()
-            .silverGlass(CircleShape, sheen = DockSheen, look = DockLook)
+            .then(if (glass) Modifier.silverGlass(CircleShape, sheen = MenuSheen, look = DockLook) else Modifier)
             .onSizeChanged { widthPx = it.width },
     ) {
         // The capsule, under the items: drawn only (draw phase), never laid out again.
@@ -155,10 +162,14 @@ fun NavPill(tabs: List<DockTab>, selected: DockTab?, onSelect: (DockTab) -> Unit
                         ),
                         topLeft, box, r, alpha = a * (1f - l),
                     )
-                    // Lifted: dark, see-through lens.
-                    drawRoundRect(Color.Black.copy(alpha = 0.22f), topLeft, box, r, alpha = a * l)
+                    // Lifted: a clear lens, a little larger, with a soft silver sheen.
+                    drawRoundRect(Color.Black.copy(alpha = 0.14f), topLeft, box, r, alpha = a * l)
                     drawRoundRect(
-                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), startY = top, endY = top + hh * 0.5f),
+                        Brush.linearGradient(
+                            listOf(Color.White.copy(alpha = 0.13f), MyoonColors.Primary.copy(alpha = 0.04f), Color.White.copy(alpha = 0.08f)),
+                            start = topLeft,
+                            end = topLeft + Offset(w, hh),
+                        ),
                         topLeft, box, r, alpha = a * l,
                     )
                     val stroke = rimPx * (1f + 0.5f * l)

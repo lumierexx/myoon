@@ -247,6 +247,7 @@
     <string name="about_disclaimer">Penafian: Myōon adalah aplikasi pihak ketiga yang tidak resmi dan tidak berafiliasi dengan, didukung, atau disponsori oleh YouTube atau Google. Katalog dan stream diambil langsung dari perangkat tanpa API resmi, sehingga penggunaannya bisa melanggar Ketentuan Layanan YouTube. Gunakan dengan risiko sendiri. YouTube dan YouTube Music adalah merek dagang Google LLC. Seluruh hak cipta sampul album, lagu, dan metadata tetap menjadi milik masing-masing artis dan penerbit.</string>
     <string name="queue_added">%1$s ditambahkan ke antrean</string>
     <string name="queue_play_next">%1$s diputar berikutnya</string>
+    <string name="dock_expand">Tampilkan menu</string>
     <!-- Lirik -->
     <string name="lyrics_back">Kembali ke pemutar</string>
     <string name="lyrics_preview">Pratinjau lirik</string>
