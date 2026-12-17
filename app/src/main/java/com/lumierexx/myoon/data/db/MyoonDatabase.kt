@@ -37,6 +37,7 @@ abstract class MyoonDatabase : RoomDatabase() {
     abstract fun queue(): QueueDao
     abstract fun discover(): DiscoverDao
     abstract fun lyrics(): LyricsDao
+    abstract fun backup(): BackupDao
 
     companion object {
         const val NAME = "myoon.db"

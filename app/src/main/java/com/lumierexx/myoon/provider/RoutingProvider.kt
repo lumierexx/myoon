@@ -27,6 +27,8 @@ class RoutingProvider(
     override suspend fun track(id: TrackId): Track? =
         if (isTest(id)) testAudio!!.track(id) else catalog.track(id)
 
+    override suspend fun playlist(listId: String) = catalog.playlist(listId)
+
     override suspend fun related(id: TrackId): List<Track> =
         if (isTest(id)) emptyList() else catalog.related(id)
 

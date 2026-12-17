@@ -2,7 +2,19 @@
 package com.lumierexx.myoon.ui.library
 
 import android.app.Application
+import android.net.Uri
+import com.lumierexx.myoon.data.ImportOutcome
+import com.lumierexx.myoon.data.ImportProblem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import android.util.Log
 import android.widget.Toast
+import com.lumierexx.myoon.data.backup.BackupCodec
+import com.lumierexx.myoon.data.backup.BackupFormatException
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lumierexx.myoon.R
@@ -31,6 +43,7 @@ data class LibraryUiState(
 
 class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     private val repo = app.appGraph.library
+    private val backup = app.appGraph.backup
 
     val state: StateFlow<LibraryUiState> = combine(
         repo.likedTracks,
@@ -92,9 +105,112 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.clearHistory() }
     }
 
-    private fun toast(text: String) = Toast.makeText(app, text, Toast.LENGTH_SHORT).show()
+    private val _importing = MutableStateFlow(false)
+
+    /** True while "Impor dari link" is fetching. */
+    val importing: StateFlow<Boolean> = _importing.asStateFlow()
+
+    /**
+     * Imports a playlist link. The result is also announced as a toast, so it reaches the
+     * person even if the dialog was closed meanwhile; [onDone] lets the dialog react.
+     */
+    fun importPlaylist(link: String, onDone: (ImportOutcome, String) -> Unit) {
+        if (_importing.value) return
+        _importing.value = true
+        viewModelScope.launch {
+            val outcome = try {
+                app.appGraph.importer.import(link)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "import failed: ${e.javaClass.simpleName}")
+                ImportOutcome.Failed(ImportProblem.Unknown)
+            } finally {
+                _importing.value = false
+            }
+            val message = when (outcome) {
+                is ImportOutcome.Done -> app.getString(R.string.import_done, outcome.name, outcome.added, outcome.skipped)
+                is ImportOutcome.Failed -> app.getString(
+                    when (outcome.problem) {
+                        ImportProblem.NotAPlaylist -> R.string.import_not_playlist
+                        ImportProblem.NeedsLogin -> R.string.import_needs_login
+                        ImportProblem.Mix -> R.string.import_mix
+                        ImportProblem.NotFound -> R.string.import_not_found
+                        ImportProblem.Empty -> R.string.import_empty
+                        ImportProblem.Network -> R.string.import_network
+                        ImportProblem.BotCheck -> R.string.import_bot
+                        ImportProblem.Unknown -> R.string.import_unknown
+                    },
+                )
+            }
+            toast(message, long = true)
+            onDone(outcome, message)
+        }
+    }
+
+    /** "Cadangkan data": likes, playlists and history to the file the person picked. */
+    fun backupTo(uri: Uri) {
+        viewModelScope.launch {
+            val message = try {
+                val data = backup.export()
+                withContext(Dispatchers.IO) {
+                    val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no stream")
+                    out.bufferedWriter().use { it.write(BackupCodec.encode(data)) }
+                }
+                app.getString(R.string.backup_done, data.liked.size, data.playlists.size, data.history.size)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "backup failed: ${e.javaClass.simpleName}")
+                app.getString(R.string.backup_failed)
+            }
+            toast(message, long = true)
+        }
+    }
+
+    /**
+     * "Pulihkan data": reads and checks the whole file first; only a valid backup is
+     * merged (one transaction). A damaged or foreign file changes nothing.
+     */
+    fun restoreFrom(uri: Uri) {
+        viewModelScope.launch {
+            val message = try {
+                val text = withContext(Dispatchers.IO) {
+                    val input = app.contentResolver.openInputStream(uri) ?: throw IOException("no stream")
+                    input.use { stream ->
+                        // Read at most MAX_BYTES + 1, so an oversized file is refused without loading it whole.
+                        val buffer = java.io.ByteArrayOutputStream()
+                        val chunk = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = stream.read(chunk)
+                            if (n < 0) break
+                            buffer.write(chunk, 0, n)
+                            if (buffer.size() > BackupCodec.MAX_BYTES) throw BackupFormatException("too large")
+                        }
+                        buffer.toString(Charsets.UTF_8.name())
+                    }
+                }
+                val data = withContext(Dispatchers.Default) { BackupCodec.decode(text) }
+                val r = backup.restore(data)
+                app.getString(R.string.restore_done, r.liked, r.playlistsNew, r.playlistsMerged, r.history)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupFormatException) {
+                Log.w(TAG, "restore rejected: ${e.message}")
+                app.getString(R.string.restore_bad_file)
+            } catch (e: Exception) {
+                Log.w(TAG, "restore failed: ${e.javaClass.simpleName}")
+                app.getString(R.string.restore_unreadable)
+            }
+            toast(message, long = true)
+        }
+    }
+
+    private fun toast(text: String, long: Boolean = false) =
+        Toast.makeText(app, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
 
     private companion object {
         const val RECENT_LIMIT = 50
+        const val TAG = "MyoonLibrary"
     }
 }

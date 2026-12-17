@@ -228,3 +228,49 @@ interface LyricsDao {
     suspend fun put(entity: LyricsEntity)
 }
 
+/** Reading everything for "Cadangkan data" and merging for "Pulihkan data". */
+@Dao
+interface BackupDao {
+    @Query(
+        "SELECT * FROM tracks WHERE id IN (SELECT trackId FROM liked_tracks UNION " +
+            "SELECT trackId FROM playlist_tracks UNION SELECT trackId FROM play_history)",
+    )
+    suspend fun referencedTracks(): List<TrackEntity>
+
+    @Query("SELECT * FROM liked_tracks ORDER BY likedAt")
+    suspend fun allLiked(): List<LikedEntity>
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt")
+    suspend fun allPlaylists(): List<PlaylistEntity>
+
+    @Query("SELECT * FROM playlist_tracks ORDER BY playlistId, position")
+    suspend fun allPlaylistTracks(): List<PlaylistTrackEntity>
+
+    @Query("SELECT * FROM play_history ORDER BY playedAt")
+    suspend fun allHistory(): List<PlayHistoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTracksIfAbsent(tracks: List<TrackEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertLikedIfAbsent(liked: LikedEntity): Long
+
+    @Query("SELECT * FROM playlists WHERE name = :name ORDER BY createdAt LIMIT 1")
+    suspend fun playlistByName(name: String): PlaylistEntity?
+
+    @Insert
+    suspend fun insertPlaylist(playlist: PlaylistEntity): Long
+
+    @Query("SELECT COALESCE(MAX(position), -1) FROM playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun maxPosition(playlistId: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPlaylistTrack(item: PlaylistTrackEntity): Long
+
+    @Query("SELECT * FROM play_history WHERE trackId = :trackId")
+    suspend fun historyEntry(trackId: String): PlayHistoryEntity?
+
+    @Upsert
+    suspend fun upsertHistory(entry: PlayHistoryEntity)
+}
+

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.data
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.data.backup.BackupCodec
+import com.lumierexx.myoon.data.backup.BackupFormatException
+import com.lumierexx.myoon.data.backup.BackupRepository
+import com.lumierexx.myoon.data.db.LikedEntity
+import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.db.PlayHistoryEntity
+import com.lumierexx.myoon.data.db.PlaylistEntity
+import com.lumierexx.myoon.data.db.PlaylistTrackEntity
+import com.lumierexx.myoon.data.db.toEntity
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BackupTest {
+    private lateinit var source: MyoonDatabase
+    private lateinit var target: MyoonDatabase
+
+    @Before
+    fun open() {
+        source = testDatabase()
+        target = testDatabase()
+    }
+
+    @After
+    fun close() {
+        source.close()
+        target.close()
+    }
+
+    private suspend fun fill(db: MyoonDatabase) {
+        val lib = db.library()
+        lib.upsertTracks(listOf("a", "b", "c").map { track(it).toEntity() })
+        lib.insertLiked(LikedEntity("a", 10))
+        val id = lib.insertPlaylist(PlaylistEntity(name = "Pagi", createdAt = 5))
+        lib.insertPlaylistTrack(PlaylistTrackEntity(id, "b", 0))
+        lib.insertPlaylistTrack(PlaylistTrackEntity(id, "a", 1))
+        lib.insertPlay(PlayHistoryEntity("c", playedAt = 100, playCount = 3))
+    }
+
+    @Test
+    fun roundTripRestoresLikesPlaylistsAndHistory() = runTest {
+        fill(source)
+        val file = BackupCodec.encode(BackupRepository(source).export())
+        val result = BackupRepository(target).restore(BackupCodec.decode(file))
+
+        assertEquals(1, result.liked)
+        assertEquals(1, result.playlistsNew)
+        assertEquals(2, result.playlistSongs)
+        assertEquals(1, result.history)
+        val dao = target.backup()
+        assertEquals(listOf("a"), dao.allLiked().map { it.trackId })
+        assertEquals(listOf("b", "a"), dao.allPlaylistTracks().map { it.trackId })
+        assertEquals(3, dao.historyEntry("c")!!.playCount)
+        assertEquals("Title c", target.library().track("c")!!.title)
+    }
+
+    @Test
+    fun restoreMergesAndTwiceAddsNothing() = runTest {
+        fill(source)
+        val data = BackupCodec.decode(BackupCodec.encode(BackupRepository(source).export()))
+        // Target already has its own "Pagi" with song c, a newer play of c and another like.
+        val lib = target.library()
+        lib.upsertTracks(listOf(track("c").toEntity(), track("d").toEntity()))
+        val pagi = lib.insertPlaylist(PlaylistEntity(name = "Pagi", createdAt = 1))
+        lib.insertPlaylistTrack(PlaylistTrackEntity(pagi, "c", 0))
+        lib.insertPlay(PlayHistoryEntity("c", playedAt = 500, playCount = 1))
+        lib.insertLiked(LikedEntity("d", 20))
+
+        val repo = BackupRepository(target)
+        val first = repo.restore(data)
+        assertEquals(0, first.playlistsNew)
+        assertEquals(1, first.playlistsMerged)
+        val dao = target.backup()
+        assertEquals(listOf("c", "b", "a"), dao.allPlaylistTracks().filter { it.playlistId == pagi }.map { it.trackId })
+        assertEquals(setOf("a", "d"), dao.allLiked().map { it.trackId }.toSet())
+        val c = dao.historyEntry("c")!!
+        assertEquals(500, c.playedAt)
+        assertEquals(3, c.playCount)
+
+        val second = repo.restore(data)
+        assertEquals(0, second.liked + second.playlistsNew + second.playlistSongs + second.history)
+        assertEquals(1, dao.allPlaylists().size)
+        assertEquals(3, dao.allPlaylistTracks().size)
+    }
+
+    @Test
+    fun damagedFilesAreRejectedBeforeAnyChange() = runTest {
+        fill(source)
+        val good = BackupCodec.encode(BackupRepository(source).export())
+        val bad = listOf(
+            "",
+            "bukan json",
+            good.substring(0, good.length / 2),
+            """{"format":"lain","version":1}""",
+            good.replace("\"version\":1", "\"version\":9"),
+            // A like pointing at a song the file does not contain.
+            good.replace("\"trackId\":\"a\",\"likedAt\"", "\"trackId\":\"zz\",\"likedAt\""),
+            good.replace("\"playCount\":3", "\"playCount\":\"tiga\""),
+        )
+        bad.forEach { text ->
+            try {
+                BackupCodec.decode(text)
+                fail("accepted: ${text.take(40)}")
+            } catch (_: BackupFormatException) {
+            }
+        }
+        // Nothing reached the database.
+        assertTrue(target.backup().allLiked().isEmpty())
+        assertTrue(target.backup().referencedTracks().isEmpty())
+    }
+}

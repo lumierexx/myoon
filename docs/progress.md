@@ -361,3 +361,24 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Input HP:** semua input lewat `tools/device-input.sh`, yang berhenti kalau Myōon tidak di layar depan.
 - **YouTube:** 2 lagu ("Nobody", "Dilemma").
 
+## Fitur terakhir 1.0: cadangan dan impor link (2026-12-17)
+
+- **Cadangkan/Pulihkan data (Profil):**
+  - File JSON (`myoon-backup` versi 1) berisi suka, playlist, dan riwayat, disimpan lewat pemilih file Android.
+  - Pemulihan memeriksa seluruh file dulu: format, versi, setiap field, setiap rujukan lagu, dan batas 20 MB. Setelah lolos, data digabung dalam satu transaksi.
+  - Aturan gabung: suka dan riwayat yang belum ada ditambahkan, riwayat yang sudah ada memakai waktu terbaru dan hitungan terbesar, dan playlist bernama sama mendapat lagu yang belum ada.
+  - Pulihkan dua kali tidak menambah apa pun. File rusak ditolak dengan pesan "Data tidak diubah".
+- **Impor dari link (Koleksi):**
+  - Menerima link `music.youtube.com`, `youtube.com`, `youtu.be`, `watch?…&list=`, dan ID polos. Daftar akun (LM, LL, WL) dan mix RD ditolak sebelum ada permintaan ke YouTube.
+  - Playlist publik atau tidak publik dibaca lewat `PlaylistExtractor` NewPipe tanpa login, maksimal 20 halaman atau 1.000 lagu. Lagu privat, terhapus, tanpa durasi, atau ganda dihitung "dilewati".
+  - Hasilnya disimpan sebagai playlist lokal baru. Nama yang sama otomatis diberi " (2)". Verifikasi bot dilaporkan apa adanya.
+- **Kartu "Pratinjau lirik":** sekarang selalu tampil, dengan isi memuat, lirik, "Lirik belum tersedia", atau gagal dengan "Coba lagi" (permintaan pengguna).
+- **Tes laptop:**
+  - `BackupTest` 3: bolak-balik, gabung dua kali, 7 jenis file rusak tanpa perubahan.
+  - `PlaylistLinkTest` 2 (15 bentuk link) dan `PlaylistImporterTest` 2.
+  - Total `core` 47 + `provider-youtube` 2 + `app` 36 = 85, semua lulus.
+- **HP (release):**
+  - Impor link album "Selamat Ulang Tahun" menghasilkan playlist lokal 10 lagu (42 menit) yang langsung terbuka.
+  - Link Spotify ditolak di dalam dialog dengan pesan yang jelas.
+  - Cadangkan/Pulihkan belum diuji di HP, karena pemilih file adalah aplikasi lain dan menurut aturan input aku tidak boleh mengetuknya. Bagian ini butuh ketukan pengguna.
+

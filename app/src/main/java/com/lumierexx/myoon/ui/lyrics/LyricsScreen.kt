@@ -252,37 +252,61 @@ private fun SyncedLines(lines: List<LyricLine>, position: State<Long>, onSeek: (
 }
 
 /**
- * "Pratinjau lirik" card in Pemutar: four lines around the sung one (or the first
- * four), and "Tampilkan lirik". Only shown when the song has lyrics.
+ * "Pratinjau lirik" card in Pemutar, always shown: four lines around the sung one
+ * (or the first four) with "Tampilkan lirik"; while loading, skeleton lines; without
+ * lyrics, a short note; after a failure, the note and "Coba lagi".
  */
 @Composable
-fun LyricsPreviewCard(lyrics: Lyrics, position: State<Long>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val lines: List<String>
-    val activeLine: Int
-    when (lyrics) {
-        is Lyrics.Synced -> {
-            val shown = remember(lyrics) { lyrics.lines.filter { it.text.isNotBlank() } }
-            val active by remember(shown) { derivedStateOf { LrcParser.activeIndex(shown, position.value) } }
-            val start = (active - 1).coerceIn(0, (shown.size - 4).coerceAtLeast(0))
-            lines = shown.drop(start).take(4).map { it.text }
-            activeLine = if (active >= 0) active - start else -1
-        }
-        is Lyrics.Plain -> {
-            lines = remember(lyrics) { lyrics.text.lines().filter { it.isNotBlank() }.take(4) }
-            activeLine = -1
-        }
-        Lyrics.None -> return
-    }
+fun LyricsPreviewCard(state: LyricsUiState, position: State<Long>, onOpen: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxWidth().silverGlass(RoundedCornerShape(Radius.x2l)).padding(Space.lg),
         verticalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         Text(stringResource(R.string.lyrics_preview), style = MyoonType.TitleLg, color = MyoonColors.TextPrimary)
-        Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-            lines.forEachIndexed { i, l ->
-                Text(l, style = MyoonType.SectionHeading, color = if (i == activeLine) MyoonColors.TextPrimary else MyoonColors.TextSecondary)
+        when (state) {
+            is LyricsUiState.Ready -> when (val lyrics = state.lyrics) {
+                is Lyrics.Synced -> {
+                    val shown = remember(lyrics) { lyrics.lines.filter { it.text.isNotBlank() } }
+                    val active by remember(shown) { derivedStateOf { LrcParser.activeIndex(shown, position.value) } }
+                    val start = (active - 1).coerceIn(0, (shown.size - 4).coerceAtLeast(0))
+                    PreviewLines(shown.drop(start).take(4).map { it.text }, if (active >= 0) active - start else -1)
+                    PillButton(stringResource(R.string.lyrics_show), onOpen, style = PillStyle.Primary, horizontalPadding = Space.lg, minHeight = 44.dp)
+                }
+                is Lyrics.Plain -> {
+                    PreviewLines(remember(lyrics) { lyrics.text.lines().filter { it.isNotBlank() }.take(4) }, -1)
+                    PillButton(stringResource(R.string.lyrics_show), onOpen, style = PillStyle.Primary, horizontalPadding = Space.lg, minHeight = 44.dp)
+                }
+                Lyrics.None -> CardNote(Symbols.Lyrics, stringResource(R.string.lyrics_empty_title), stringResource(R.string.lyrics_empty_body))
+            }
+            is LyricsUiState.Failed -> {
+                CardNote(Symbols.Error, stringResource(R.string.lyrics_failed_title), stringResource(R.string.lyrics_failed_body), MyoonColors.Error)
+                PillButton(stringResource(R.string.action_retry), onRetry, style = PillStyle.Secondary, horizontalPadding = Space.lg, minHeight = 44.dp)
+            }
+            is LyricsUiState.Loading, LyricsUiState.Idle -> Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                listOf(0.8f, 0.6f, 0.7f).forEach {
+                    SkeletonBlock(Modifier.fillMaxWidth(it).height(20.dp), RoundedCornerShape(Radius.sm))
+                }
             }
         }
-        PillButton(stringResource(R.string.lyrics_show), onOpen, style = PillStyle.Primary, horizontalPadding = Space.lg, minHeight = 44.dp)
+    }
+}
+
+@Composable
+private fun PreviewLines(lines: List<String>, activeLine: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        lines.forEachIndexed { i, l ->
+            Text(l, style = MyoonType.SectionHeading, color = if (i == activeLine) MyoonColors.TextPrimary else MyoonColors.TextSecondary)
+        }
+    }
+}
+
+@Composable
+private fun CardNote(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String, tint: Color = MyoonColors.TextSecondary) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.Top) {
+        androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
+            Text(body, style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
+        }
     }
 }

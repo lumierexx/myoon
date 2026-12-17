@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.provider.youtube
 
 import com.lumierexx.myoon.core.model.ResolvedStream
+import com.lumierexx.myoon.core.importing.RemotePlaylist
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.provider.CatalogException
@@ -113,6 +114,38 @@ class YouTubeMusicProvider(
         }
     }
 
+    /**
+     * A public or unlisted playlist, page by page, without login. Songs that cannot be
+     * played (private or removed videos, no length, repeats) are counted as skipped.
+     */
+    override suspend fun playlist(listId: String): RemotePlaylist = withContext(io) {
+        try {
+            val extractor = service.getPlaylistExtractor("https://www.youtube.com/playlist?list=$listId")
+            extractor.fetchPage()
+            val name = extractor.name.orEmpty().ifBlank { listId }
+            val tracks = LinkedHashMap<TrackId, Track>()
+            var skipped = 0
+            var page = extractor.initialPage
+            var pages = 0
+            while (true) {
+                page.items.forEach { item ->
+                    val track = toTrack(item)?.takeIf { (it.durationMs ?: 0L) > 0 && !isUnavailable(item.name) }
+                    if (track == null || tracks.containsKey(track.id)) skipped++ else tracks[track.id] = track
+                }
+                pages++
+                if (!page.hasNextPage() || pages >= MAX_PLAYLIST_PAGES || tracks.size >= MAX_PLAYLIST_SONGS) break
+                page = extractor.getPage(page.nextPage)
+            }
+            val kept = tracks.values.take(MAX_PLAYLIST_SONGS)
+            remember(kept)
+            RemotePlaylist(name, kept, skipped + (tracks.size - kept.size))
+        } catch (e: Exception) {
+            // Bot checks and login stay as they are; "not available" means private or removed here.
+            val reason = failureReason(e).let { if (it == StreamResolveException.Reason.UNAVAILABLE) StreamResolveException.Reason.NOT_FOUND else it }
+            throw CatalogException(reason, "Playlist $listId failed: ${e.message}", e)
+        }
+    }
+
     private fun keepRelated(id: TrackId, extractor: StreamExtractor): List<Track> {
         val tracks = runCatching { extractor.relatedItems?.items.orEmpty() }.getOrDefault(emptyList())
             .filterIsInstance<StreamInfoItem>()
@@ -187,6 +220,13 @@ class YouTubeMusicProvider(
         private val RELATED_DURATION_MS = 60_000L..15 * 60_000L
 
         /** "Sal Priadi - Gala bunga matahari" by Sal Priadi → "Gala bunga matahari". */
+        private const val MAX_PLAYLIST_PAGES = 20
+        private const val MAX_PLAYLIST_SONGS = 1_000
+
+        /** Placeholders YouTube shows for songs that are gone. */
+        internal fun isUnavailable(name: String?): Boolean =
+            name == null || name == "[Private video]" || name == "[Deleted video]" || name == "[Video pribadi]" || name == "[Video dihapus]"
+
         internal fun cleanTitle(title: String, artist: String): String {
             if (artist.isBlank()) return title
             val prefix = Regex("^" + Regex.escape(artist) + "\\s*[-–—:]\\s*", RegexOption.IGNORE_CASE)

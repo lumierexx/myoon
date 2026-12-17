@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,8 +71,17 @@ fun ProfileScreen(
     onAbout: () -> Unit,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
+    onBackup: (Uri) -> Unit = {},
+    onRestore: (Uri) -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    // Android's own file picker: the person chooses where the backup goes and which file to restore.
+    val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(onBackup)
+    }
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onRestore)
+    }
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
         BackgroundWaves(WaveSets.Two220, areaHeight = 320.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
         Column(
@@ -105,6 +117,8 @@ fun ProfileScreen(
                     onLiked = { onOpenCollection(CollectionFilter.Liked) },
                     onClearHistory = { confirmClear = true },
                     onAbout = onAbout,
+                    onBackup = { createFile.launch(backupFileName()) },
+                    onRestore = { openFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 )
             }
         }
@@ -176,6 +190,8 @@ private fun Settings(
     onLiked: () -> Unit,
     onClearHistory: () -> Unit,
     onAbout: () -> Unit,
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     val shape = RoundedCornerShape(Radius.x2l)
     Column(
@@ -200,6 +216,10 @@ private fun Settings(
             onClearHistory,
             enabled = state.historyCount > 0,
         )
+        RowDivider()
+        SettingRow(Symbols.Upload, stringResource(R.string.profile_backup), stringResource(R.string.profile_backup_sub), onBackup)
+        RowDivider()
+        SettingRow(Symbols.Download, stringResource(R.string.profile_restore), stringResource(R.string.profile_restore_sub), onRestore)
         RowDivider()
         val a11y = stringResource(R.string.about_light_mode_a11y)
         Row(
@@ -234,6 +254,10 @@ private fun Settings(
 }
 
 /** `px-lg py-md min-h-[60px]` row with a 22 dp icon and a chevron. */
+/** "myoon-cadangan-2026-12-17.json" */
+private fun backupFileName(): String =
+    "myoon-cadangan-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + ".json"
+
 @Composable
 private fun SettingRow(
     icon: ImageVector,

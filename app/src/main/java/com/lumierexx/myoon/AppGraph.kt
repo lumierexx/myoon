@@ -7,6 +7,8 @@ import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
+import com.lumierexx.myoon.data.PlaylistImporter
+import com.lumierexx.myoon.data.backup.BackupRepository
 import com.lumierexx.myoon.data.lyrics.LrclibSource
 import com.lumierexx.myoon.data.lyrics.LyricsRepository
 import com.lumierexx.myoon.data.LibraryRepository
@@ -38,6 +40,8 @@ class AppGraph(private val app: Context) {
     val database by lazy { MyoonDatabase.open(app) }
     val prefs by lazy { LocalPrefs(database, appScope, LocalPrefs.legacyPrefs(app)) }
     val library by lazy { LibraryRepository(database) }
+    val backup by lazy { BackupRepository(database) }
+    val importer by lazy { PlaylistImporter(database, router) }
     val queueStore by lazy { QueueStore(database) }
     val discover by lazy { DiscoverRepository(database, catalog) }
     val autoDj by lazy { AutoDjController(discover) }

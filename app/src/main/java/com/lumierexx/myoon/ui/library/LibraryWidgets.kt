@@ -54,6 +54,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -259,6 +260,59 @@ fun PlaylistNameDialog(title: String, initial: String, onDismiss: () -> Unit, on
                 }
             },
         )
+    }
+}
+
+/**
+ * "Impor dari link": paste a YouTube Music playlist link. While importing the field and
+ * button are locked; a problem is shown under the field and the dialog stays open.
+ */
+@Composable
+fun ImportLinkDialog(working: Boolean, error: String?, onDismiss: () -> Unit, onImport: (String) -> Unit) {
+    val field = rememberTextFieldState("")
+    val link = field.text.toString()
+    val go = { if (link.isNotBlank() && !working) onImport(link.trim()) }
+    MyoonDialog(
+        stringResource(R.string.import_title),
+        onDismiss,
+        confirm = stringResource(if (working) R.string.import_working else R.string.import_action) to go,
+        confirmEnabled = link.isNotBlank() && !working,
+    ) {
+        Text(stringResource(R.string.import_body), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        val a11y = stringResource(R.string.import_field_a11y)
+        val shape = RoundedCornerShape(Radius.default)
+        BasicTextField(
+            state = field,
+            enabled = !working,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            textStyle = MyoonType.BodyMd.copy(color = MyoonColors.TextPrimary),
+            cursorBrush = SolidColor(MyoonColors.Primary),
+            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = ImeAction.Go),
+            onKeyboardAction = { go() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focus)
+                .semantics { contentDescription = a11y },
+            decorator = { inner ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .background(MyoonColors.SurfaceElevated, shape)
+                        .border(1.dp, if (error != null) MyoonColors.Error else MyoonColors.Primary, shape)
+                        .padding(horizontal = Space.md),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (link.isEmpty()) Text(stringResource(R.string.import_hint), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
+                    inner()
+                }
+            },
+        )
+        if (error != null) {
+            Text(error, style = MyoonType.BodyMd, color = MyoonColors.Error, modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
+        }
     }
 }
 

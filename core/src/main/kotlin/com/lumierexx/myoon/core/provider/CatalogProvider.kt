@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.core.provider
 
+import com.lumierexx.myoon.core.importing.RemotePlaylist
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 
@@ -14,4 +15,11 @@ interface CatalogProvider {
 
     /** Query completions while typing. Failures may simply return an empty list. */
     suspend fun suggestions(query: String): List<String> = emptyList()
+
+    /**
+     * A public or unlisted playlist by its list ID, without login.
+     * @throws CatalogException NOT_FOUND for private, removed or unknown playlists.
+     */
+    suspend fun playlist(listId: String): RemotePlaylist =
+        throw CatalogException(StreamResolveException.Reason.NOT_FOUND, "Playlists are not supported")
 }

@@ -92,6 +92,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val autoDj: AutoDjViewModel = viewModel()
     val autoDjState by autoDj.state.collectAsStateWithLifecycle()
     val libraryState by library.state.collectAsStateWithLifecycle()
+    val importing by library.importing.collectAsStateWithLifecycle()
     val lightMode by prefs.lightMode.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
@@ -200,6 +201,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun openProfile() {
                 profileOpen = true
             }
+            override fun importPlaylist(link: String, onDone: (com.lumierexx.myoon.data.ImportOutcome, String) -> Unit) =
+                library.importPlaylist(link, onDone)
+
             override fun openSearch() {
                 tab = DockTab.Search
             }
@@ -282,6 +286,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onOpenPlaylist = { openPlaylistId = it },
                             currentTrackId = current?.mediaId,
                             actions = collectionActions,
+                            importing = importing,
                             bottomPadding = bottomPadding,
                         )
                     }
@@ -302,6 +307,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onOpenCollection = { openCollection(it) },
                     onClearHistory = library::clearHistory,
                     onAbout = { aboutOpen = true },
+                    onBackup = library::backupTo,
+                    onRestore = library::restoreFrom,
                     bottomPadding = bottomPadding,
                     // Profil keeps the dock above it (design), so it is also a blur source.
                     modifier = Modifier.hazeSource(haze, zIndex = 1f),
@@ -360,13 +367,16 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     liked = current?.mediaId in libraryState.likedIds,
                     actions = actions,
                     lyricsCard = {
-                        val ready = lyricsState as? LyricsUiState.Ready
-                        if (ready != null && ready.trackId == current?.mediaId) {
-                            // Pemutar covers the tabs: blurring them would show their ghost through
-                            // the card, so the card uses the solid glass surface here.
-                            CompositionLocalProvider(LocalGlass provides GlassEnvironment(null, lightMode)) {
-                                LyricsPreviewCard(ready.lyrics, position, onOpen = { lyricsOpen = true }, modifier = Modifier.padding(top = Space.xs))
-                            }
+                        // Lyrics still of the previous song count as loading.
+                        val shown = when (val l = lyricsState) {
+                            is LyricsUiState.Ready -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
+                            is LyricsUiState.Failed -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
+                            else -> l
+                        }
+                        // Pemutar covers the tabs: blurring them would show their ghost through
+                        // the card, so the card uses the solid glass surface here.
+                        CompositionLocalProvider(LocalGlass provides GlassEnvironment(null, lightMode)) {
+                            LyricsPreviewCard(shown, position, onOpen = { lyricsOpen = true }, onRetry = lyricsVm::retry, modifier = Modifier.padding(top = Space.xs))
                         }
                     },
                 )

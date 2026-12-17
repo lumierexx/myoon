@@ -104,6 +104,8 @@ interface CollectionActions {
     fun playlistTracks(id: Long): Flow<List<Track>>
     fun openProfile()
     fun openSearch()
+    /** "Impor dari link"; [onDone] gets the outcome and its message. */
+    fun importPlaylist(link: String, onDone: (com.lumierexx.myoon.data.ImportOutcome, String) -> Unit)
 }
 
 /**
@@ -121,7 +123,10 @@ fun CollectionScreen(
     actions: CollectionActions,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
+    importing: Boolean = false,
 ) {
+    var importOpen by rememberSaveable { mutableStateOf(false) }
+    var importError by rememberSaveable { mutableStateOf<String?>(null) }
     val queryField = rememberTextFieldState()
     val query = queryField.text.toString()
     var sort by rememberSaveable { mutableStateOf(SortOrder.Recent) }
@@ -143,6 +148,17 @@ fun CollectionScreen(
         ) {
             item(key = "header") {
                 PageHeader(stringResource(R.string.collection_title)) {
+                    IconButton48(
+                        Symbols.Link,
+                        stringResource(R.string.import_a11y),
+                        {
+                            importError = null
+                            importOpen = true
+                        },
+                        iconSize = 22.dp,
+                        tint = MyoonColors.TextPrimary,
+                        background = CircleOutline,
+                    )
                     IconButton48(
                         Symbols.Add,
                         stringResource(R.string.playlist_create_title),
@@ -290,6 +306,26 @@ fun CollectionScreen(
                 }
             }
         }
+    }
+
+    if (importOpen) {
+        ImportLinkDialog(
+            working = importing,
+            error = importError,
+            onDismiss = { importOpen = false },
+            onImport = { link ->
+                importError = null
+                actions.importPlaylist(link) { outcome, message ->
+                    if (outcome is com.lumierexx.myoon.data.ImportOutcome.Done) {
+                        importOpen = false
+                        onFilter(CollectionFilter.All)
+                        onOpenPlaylist(outcome.playlistId)
+                    } else {
+                        importError = message
+                    }
+                }
+            },
+        )
     }
 
     if (creating) {
