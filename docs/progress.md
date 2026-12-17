@@ -330,3 +330,21 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - Saat ditekan lama, penanda menjadi lensa gelap bening dengan bingkai lebih terang. Menu yang tertutup lensa ikut terang.
 - Dicek di HP (release): tampilan diam dan saat digeser, lalu gerakan dibatalkan.
 
+## Dock mengecil saat scroll dan animasi pindah menu (2026-12-17)
+
+- **Perilaku dock:**
+  - Scroll ke bawah ≥48 dp melipat menu jadi lingkaran berisi ikon aktif. Mini player turun ke sebelahnya dan menampilkan judul dan artis.
+  - Dock terbuka lagi saat scroll ke atas ≥48 dp, saat daftar ditarik di posisi paling atas, atau saat lingkaran diketuk. Mengetuk lingkaran tidak memindahkan layar.
+  - Dock tetap penuh saat pindah menu, saat tidak ada lagu, di daftar yang tidak bisa di-scroll, saat TalkBack aktif, dan di Profil.
+  - Satu pegas yang bisa berbalik arah, dibaca di tahap layout dan gambar. Tinggi area dock tetap, jadi padding daftar tidak berubah.
+- **Tampilan:**
+  - Pindah menu memakai animasi fade dan geser kecil sesuai arah menu.
+  - Mini player diberi tint gelap dari sampul, menu tetap silver, dan penanda yang diangkat mendapat kilau perak.
+  - Kaca lebih tembus: base desain 0,58 dan dock 0,55.
+  - Kartu "Pratinjau lirik" di Pemutar sekarang padat, karena sebelumnya bayangan tab di bawahnya ikut ter-blur dan tembus.
+- **Tes laptop:** `DockScrollTest` 3 lulus (ambang, gerakan kecil bolak-balik, buka di atas, ketuk). Seluruh unit test app lulus (30 tes).
+- **HP (release):**
+  - Lulus: scroll turun/naik, ketuk lingkaran (tetap di Beranda), gerakan kecil tidak membuat dock berkedip, geser penanda Beranda→Cari (layar pindah ke Cari), serta Mode Ringan (permukaan solid, lipat dan geser tetap jalan). Mode Ringan dikembalikan ke mati.
+  - Scroll Beranda: 755 frame, 0,26% lambat (sebelumnya 0,47%), jadi blur tidak perlu diringankan.
+  - Insiden: satu tombol Back keluar ke layar utama HP, lalu ketukan berikutnya membuka aplikasi lain. Aplikasi itu langsung ditutup ke layar utama tanpa interaksi.
+
