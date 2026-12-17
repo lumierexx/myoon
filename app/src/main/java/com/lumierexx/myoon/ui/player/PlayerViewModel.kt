@@ -132,6 +132,18 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         c.play()
     }
 
+    /** Continues [tracks] at [index] from [positionMs]; just plays when that song is already loaded. */
+    fun resume(tracks: List<Track>, index: Int, positionMs: Long) = withController { c ->
+        if (c.currentMediaItem?.mediaId == tracks[index].id.value) {
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            c.play()
+        } else {
+            c.setMediaItems(tracks.map(Track::toMediaItem), index, positionMs)
+            c.prepare()
+            c.play()
+        }
+    }
+
     fun enqueue(track: Track) = withController { c ->
         c.addMediaItem(track.toMediaItem())
         if (c.playbackState == Player.STATE_IDLE) c.prepare()

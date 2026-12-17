@@ -23,6 +23,7 @@ import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQu
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 
 /**
@@ -40,6 +41,11 @@ class YouTubeMusicProvider(
     private val service = ServiceList.YouTube
     private val known = object : LinkedHashMap<TrackId, Track>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TrackId, Track>) = size > 1_000
+    }
+
+    /** Related tracks per song, read from the same watch page that playback resolves. */
+    private val relatedCache = object : LinkedHashMap<TrackId, List<Track>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TrackId, List<Track>>) = size > 200
     }
 
     init {
@@ -90,10 +96,39 @@ class YouTubeMusicProvider(
         }
     }
 
+    /**
+     * Songs related to [id] (the watch page's "up next" list), without login. Free when the
+     * song was resolved for playback in this session; otherwise one page fetch.
+     */
+    override suspend fun related(id: TrackId): List<Track> {
+        synchronized(relatedCache) { relatedCache[id] }?.let { return it }
+        return withContext(io) {
+            try {
+                val extractor = service.getStreamExtractor(watchUrl(id))
+                extractor.fetchPage()
+                keepRelated(id, extractor)
+            } catch (e: Exception) {
+                throw CatalogException(failureReason(e), "Related failed for $id: ${e.message}", e)
+            }
+        }
+    }
+
+    private fun keepRelated(id: TrackId, extractor: StreamExtractor): List<Track> {
+        val tracks = runCatching { extractor.relatedItems?.items.orEmpty() }.getOrDefault(emptyList())
+            .filterIsInstance<StreamInfoItem>()
+            .mapNotNull(::toTrack)
+            .filter { t -> t.id != id && (t.durationMs ?: 0L) in RELATED_DURATION_MS }
+            .distinctBy { it.id }
+        remember(tracks)
+        synchronized(relatedCache) { relatedCache[id] = tracks }
+        return tracks
+    }
+
     override suspend fun resolve(id: TrackId): ResolvedStream = withContext(io) {
         val audio = try {
             val extractor = service.getStreamExtractor(watchUrl(id))
             extractor.fetchPage()
+            keepRelated(id, extractor)
             extractor.audioStreams
         } catch (e: Exception) {
             throw StreamResolveException(failureReason(e), "Cannot resolve $id: ${e.message}", e)
@@ -111,10 +146,11 @@ class YouTubeMusicProvider(
 
     private fun toTrack(item: StreamInfoItem): Track? {
         val id = runCatching { service.streamLHFactory.getId(item.url) }.getOrNull() ?: return null
+        val artist = item.uploaderName.orEmpty().removeSuffix(TOPIC_SUFFIX)
         return Track(
             id = TrackId(id),
-            title = item.name,
-            artist = item.uploaderName.orEmpty().removeSuffix(TOPIC_SUFFIX),
+            title = cleanTitle(item.name, artist),
+            artist = artist,
             durationMs = item.duration.takeIf { it > 0 }?.times(1000),
             artworkUrl = bestImage(item.thumbnails),
         )
@@ -146,6 +182,16 @@ class YouTubeMusicProvider(
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
+
+        /** Songs only: skips shorts, mixes and hour-long compilations among related videos. */
+        private val RELATED_DURATION_MS = 60_000L..15 * 60_000L
+
+        /** "Sal Priadi - Gala bunga matahari" by Sal Priadi → "Gala bunga matahari". */
+        internal fun cleanTitle(title: String, artist: String): String {
+            if (artist.isBlank()) return title
+            val prefix = Regex("^" + Regex.escape(artist) + "\\s*[-–—:]\\s*", RegexOption.IGNORE_CASE)
+            return title.replaceFirst(prefix, "").ifBlank { title }
+        }
 
         internal fun watchUrl(id: TrackId) = "https://www.youtube.com/watch?v=${id.value}"
 

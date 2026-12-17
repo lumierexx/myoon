@@ -69,6 +69,7 @@ import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
 import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.Symbols
+import com.lumierexx.myoon.ui.components.rememberCoverAccent
 import com.lumierexx.myoon.ui.components.WaveSets
 import com.lumierexx.myoon.ui.components.WavySeekBar
 import com.lumierexx.myoon.ui.components.formatDuration
@@ -102,9 +103,6 @@ interface PlayerActions {
 
 private enum class Sheet { None, Queue, Timer, Options }
 
-/** Accent of the atmosphere; becomes the cover colour in stage 5. */
-private val Atmosphere = MyoonColors.Primary
-
 /**
  * Pemutar: full-bleed artwork hero fading into obsidian, wavy seek bar,
  * primary controls and a utility row. No dock here.
@@ -115,10 +113,12 @@ fun PlayerScreen(state: PlayerUiState, liked: Boolean, actions: PlayerActions, m
     val current = state.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
     val context = LocalContext.current
+    // Atmosphere (tint and first wave) follows the cover; controls stay silver.
+    val atmosphere = rememberCoverAccent(current?.artworkUrl)
 
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
         // Diagonal lines from 340 dp, under everything.
-        BackgroundWaves(WaveSets.player(Atmosphere), areaHeight = 360.dp, svgHeight = 240.dp, opacity = 0.20f, topOffset = 340.dp)
+        BackgroundWaves(WaveSets.player(atmosphere), areaHeight = 360.dp, svgHeight = 240.dp, opacity = 0.20f, topOffset = 340.dp)
 
         Column(
             Modifier
@@ -135,7 +135,7 @@ fun PlayerScreen(state: PlayerUiState, liked: Boolean, actions: PlayerActions, m
                         .fillMaxWidth()
                         .wrapContentHeight(Alignment.Top, unbounded = true)
                         .requiredHeight(520.dp)
-                        .background(Brush.verticalGradient(listOf(Atmosphere.copy(alpha = 0.14f), MyoonColors.Surface.copy(alpha = 0f)))),
+                        .background(Brush.verticalGradient(listOf(atmosphere.copy(alpha = 0.14f), MyoonColors.Surface.copy(alpha = 0f)))),
                 )
                 HeroOverlay(state, liked, actions, heroHaze, onOptions = { sheet = Sheet.Options })
             }

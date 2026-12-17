@@ -71,7 +71,7 @@ fun FloatingDock(
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         if (miniPlayer != null) {
-            MiniPlayer(miniPlayer, onTogglePlay, onNext, onOpenPlayer)
+            MiniPlayer(miniPlayer, onTogglePlay, onNext, onOpenPlayer, accent = rememberCoverAccent(miniPlayer.artworkUrl))
         }
         NavPill(tabs, selected, onSelect)
     }

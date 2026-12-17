@@ -58,6 +58,8 @@ import com.lumierexx.myoon.ui.player.PlayerActions
 import com.lumierexx.myoon.ui.player.PlayerScreen
 import com.lumierexx.myoon.ui.player.PlayerViewModel
 import com.lumierexx.myoon.ui.player.SleepTimerOption
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.lumierexx.myoon.ui.home.HomeViewModel
 import com.lumierexx.myoon.ui.search.SearchScreen
 import com.lumierexx.myoon.ui.search.SearchViewModel
 import com.lumierexx.myoon.ui.theme.MyoonColors
@@ -71,6 +73,8 @@ import dev.chrisbanes.haze.rememberHazeState
 fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryViewModel, prefs: LocalPrefs) {
     val state by vm.state.collectAsStateWithLifecycle()
     val searchState by search.state.collectAsStateWithLifecycle()
+    val home: HomeViewModel = viewModel()
+    val homeFeed by home.feed.collectAsStateWithLifecycle()
     val libraryState by library.state.collectAsStateWithLifecycle()
     val lightMode by prefs.lightMode.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
@@ -167,11 +171,18 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 when (tab) {
                     DockTab.Home -> HomeScreen(
                         library = libraryState,
+                        feed = homeFeed,
                         testTracks = state.library,
                         currentTrackId = current?.mediaId,
+                        currentPositionMs = { vm.state.value.positionMs },
                         onPlay = vm::playTracks,
+                        onResume = { vm.resume(it.queue, it.index, it.positionMs) },
                         onOpenLiked = { openCollection(CollectionFilter.Liked) },
                         onOpenPlaylist = { openCollection(CollectionFilter.All, it) },
+                        onArtist = { name ->
+                            search.submit(name)
+                            tab = DockTab.Search
+                        },
                         onAccount = { profileOpen = true },
                         onSearch = { tab = DockTab.Search },
                         bottomPadding = bottomPadding,

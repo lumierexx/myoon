@@ -5,6 +5,7 @@ import android.content.Context
 import com.lumierexx.myoon.core.playback.StreamUrlCache
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
+import com.lumierexx.myoon.data.DiscoverRepository
 import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.data.QueueStore
@@ -33,6 +34,7 @@ class AppGraph(private val app: Context) {
     val prefs by lazy { LocalPrefs(database, appScope, LocalPrefs.legacyPrefs(app)) }
     val library by lazy { LibraryRepository(database) }
     val queueStore by lazy { QueueStore(database) }
+    val discover by lazy { DiscoverRepository(database, catalog) }
 
     /** Media cache: one instance per folder for the whole process (SimpleCache requirement). */
     val mediaCache by lazy { MediaCache.create(app) }

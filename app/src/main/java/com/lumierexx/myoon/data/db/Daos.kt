@@ -116,6 +116,12 @@ interface LibraryDao {
     @Query("SELECT t.* FROM tracks t JOIN play_history h ON h.trackId = t.id ORDER BY h.playedAt DESC LIMIT :limit")
     fun recentTracks(limit: Int): Flow<List<TrackEntity>>
 
+    @Query(
+        "SELECT t.*, h.playCount, h.playedAt FROM tracks t JOIN play_history h ON h.trackId = t.id " +
+            "ORDER BY h.playedAt DESC LIMIT :limit",
+    )
+    fun playedRows(limit: Int): Flow<List<PlayedRow>>
+
     @Query("SELECT COUNT(*) FROM play_history")
     fun historyCount(): Flow<Int>
 
@@ -170,4 +176,45 @@ interface QueueDao {
 
     @Insert
     suspend fun insert(items: List<QueueItemEntity>)
+}
+
+@Dao
+interface DiscoverDao {
+    @Query("SELECT t.* FROM tracks t JOIN related_tracks r ON r.trackId = t.id WHERE r.seedId = :seedId ORDER BY r.position")
+    suspend fun related(seedId: String): List<TrackEntity>
+
+    @Query("SELECT fetchedAt FROM related_fetches WHERE seedId = :seedId")
+    suspend fun fetchedAt(seedId: String): Long?
+
+    @Upsert
+    suspend fun upsertTracks(tracks: List<TrackEntity>)
+
+    @Query("DELETE FROM related_tracks WHERE seedId = :seedId")
+    suspend fun clearRelated(seedId: String)
+
+    @Insert
+    suspend fun insertRelated(rows: List<RelatedEntity>)
+
+    @Upsert
+    suspend fun upsertFetch(fetch: RelatedFetchEntity)
+
+    /** Replaces the related songs of one seed in one step. */
+    @Transaction
+    suspend fun replaceRelated(seedId: String, tracks: List<TrackEntity>, at: Long) {
+        upsertTracks(tracks)
+        clearRelated(seedId)
+        insertRelated(tracks.mapIndexed { i, t -> RelatedEntity(seedId, i, t.id) })
+        upsertFetch(RelatedFetchEntity(seedId, at))
+    }
+
+    /** Drops seeds fetched before [before]; their tracks stay (other tables may use them). */
+    @Query("DELETE FROM related_tracks WHERE seedId IN (SELECT seedId FROM related_fetches WHERE fetchedAt < :before)")
+    suspend fun trimRelated(before: Long)
+
+    @Query("DELETE FROM related_fetches WHERE fetchedAt < :before")
+    suspend fun trimFetches(before: Long)
+
+    /** Fires when any related list changes. */
+    @Query("SELECT COUNT(*) FROM related_fetches")
+    fun fetchCount(): Flow<Int>
 }

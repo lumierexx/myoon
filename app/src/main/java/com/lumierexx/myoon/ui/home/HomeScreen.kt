@@ -60,6 +60,21 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.lumierexx.myoon.core.discover.FavoriteArtist
+import com.lumierexx.myoon.ui.components.IconButton48
+import com.lumierexx.myoon.ui.components.MyoonMenu
+import com.lumierexx.myoon.ui.components.formatDuration
+import com.lumierexx.myoon.ui.components.silverGlass
+import com.lumierexx.myoon.ui.library.LocalLibrary
 import java.time.LocalTime
 
 /** Greeting by local time of day ("Selamat malam"). No account name: Myōon works without login. */
@@ -84,18 +99,24 @@ private sealed interface QuickTile {
 }
 
 /**
- * Beranda from on-device data: quick access, "Baru Diputar" and "Lagu
- * Disukai". Recommendations arrive with stage 5; until then nothing is
- * shown in their place. Debug builds add the test tones at the end.
+ * Beranda in the design's order: quick access, "Mirip <artis>", "Baru Diputar",
+ * "Pilihan Cepat", "Artis Favorit" and "Lanjutkan Mendengarkan". Everything comes
+ * from on-device history and likes plus cached related songs; a section without
+ * data is left out. "Rekomendasi Untukmu" (albums and playlists) has no source
+ * without login and stays hidden. Debug builds add the test tones at the end.
  */
 @Composable
 fun HomeScreen(
     library: LibraryUiState,
+    feed: HomeFeed,
     testTracks: List<Track>,
     currentTrackId: String?,
+    currentPositionMs: () -> Long,
     onPlay: (List<Track>, Int) -> Unit,
+    onResume: (ContinueItem) -> Unit,
     onOpenLiked: () -> Unit,
     onOpenPlaylist: (Long) -> Unit,
+    onArtist: (String) -> Unit,
     onAccount: () -> Unit,
     onSearch: () -> Unit,
     bottomPadding: Dp,
@@ -142,15 +163,52 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (filter != HomeFilter.Playlists && library.recent.isNotEmpty()) {
+                val songs = filter != HomeFilter.Playlists
+                val featured = feed.featured
+                val featuredArtist = feed.featuredArtist
+                if (songs && featured != null && featuredArtist != null) {
+                    item(key = "featured") {
+                        FeaturedCard(
+                            artist = featuredArtist,
+                            track = featured,
+                            liked = featured.id.value in library.likedIds,
+                            modifier = Modifier.padding(top = Space.xl),
+                            onPlay = { onPlay(listOf(featured) + feed.quickPicks, 0) },
+                        )
+                    }
+                }
+                if (songs && library.recent.isNotEmpty()) {
                     item(key = "recent") {
                         RecentShelf(library.recent.take(SHELF_SIZE), Modifier.padding(top = Space.xl)) { i -> onPlay(library.recent, i) }
                     }
                 }
-                if (filter != HomeFilter.Playlists && library.liked.isNotEmpty()) {
-                    item(key = "liked") {
-                        LikedSection(library.liked.take(LIKED_PREVIEW), currentTrackId, onOpenLiked, Modifier.padding(top = Space.xl)) { i ->
-                            onPlay(library.liked, i)
+                if (songs && feed.quickPicks.isNotEmpty()) {
+                    item(key = "quickPicks") {
+                        TrackListSection(stringResource(R.string.home_quick_picks), Modifier.padding(top = Space.xl)) {
+                            feed.quickPicks.forEachIndexed { i, t ->
+                                if (i > 0) RowDivider()
+                                TrackRow(
+                                    track = t,
+                                    onClick = { onPlay(feed.quickPicks, i) },
+                                    isCurrent = t.id.value == currentTrackId,
+                                    menu = trackMenu(t),
+                                    showDuration = true,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (filter == HomeFilter.All && feed.artists.isNotEmpty()) {
+                    item(key = "artists") {
+                        ArtistShelf(feed.artists, Modifier.padding(top = Space.xl), onArtist)
+                    }
+                }
+                val cont = feed.continueItem
+                if (songs && cont != null) {
+                    item(key = "continue") {
+                        val position = if (cont.track.id.value == currentTrackId) currentPositionMs() else cont.positionMs
+                        TrackListSection(stringResource(R.string.home_continue), Modifier.padding(top = Space.xl)) {
+                            ContinueRow(cont, position, onClick = { onResume(cont) })
                         }
                     }
                 }
@@ -280,34 +338,156 @@ private fun RecentShelf(tracks: List<Track>, modifier: Modifier, onPlay: (Int) -
     }
 }
 
-/** "Lagu Disukai": heading with "Lihat semua", then `list-two-line` rows. */
+/** "Mirip <artis>": avatar and heading, then a silver-glass card (cover | details). */
 @Composable
-private fun LikedSection(
-    tracks: List<Track>,
-    currentTrackId: String?,
-    onSeeAll: () -> Unit,
-    modifier: Modifier,
-    onPlay: (Int) -> Unit,
-) {
-    Column(modifier.padding(horizontal = Space.page)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = Space.sm), verticalAlignment = Alignment.CenterVertically) {
-            SectionHeading(stringResource(R.string.home_liked), Modifier.weight(1f))
+private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, modifier: Modifier, onPlay: () -> Unit) {
+    val env = LocalLibrary.current
+    Column(modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+            Artwork(artist.topTrack.artworkUrl, Modifier.size(40.dp), CircleShape)
+            Column {
+                Text(stringResource(R.string.home_for_you), style = MyoonType.MetaSm, color = MyoonColors.TextSecondary)
+                SectionHeading(stringResource(R.string.home_similar_to, artist.name), Modifier.semantics { heading() })
+            }
+        }
+        val shape = RoundedCornerShape(Radius.x2l)
+        Row(Modifier.fillMaxWidth().silverGlass(shape).height(IntrinsicSize.Min)) {
             Box(
                 Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onSeeAll)
-                    .padding(horizontal = Space.xs),
-                contentAlignment = Alignment.Center,
-            ) { Text(stringResource(R.string.home_see_all), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary) }
+                    .weight(1f)
+                    .aspectRatio(1f)
+                    .background(MyoonColors.SurfaceElevated)
+                    .clickable(role = Role.Button, onClick = onPlay),
+            ) { Artwork(track.artworkUrl, Modifier.fillMaxSize(), RoundedCornerShape(0.dp)) }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().padding(Space.md),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(stringResource(R.string.home_filter_songs), style = MyoonType.MetaSm, color = MyoonColors.TextSecondary)
+                    Text(
+                        track.title,
+                        style = MyoonType.SongTitle,
+                        color = MyoonColors.TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(onClick = onPlay),
+                    )
+                    OneLine(track.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = Space.sm),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (env != null) {
+                        IconButton48(
+                            if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
+                            stringResource(if (liked) R.string.action_unlike_a11y else R.string.action_like_a11y, track.title),
+                            { env.actions.toggleLiked(track) },
+                            iconSize = 20.dp,
+                            tint = if (liked) MyoonColors.Primary else MyoonColors.TextSecondary,
+                        )
+                    } else {
+                        Spacer(Modifier.size(48.dp))
+                    }
+                    val playLabel = stringResource(R.string.action_play_track, track.title)
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = onPlay)
+                            .semantics { contentDescription = playLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(40.dp).background(MyoonColors.Primary, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Symbols.PlayArrowFilled, null, tint = MyoonColors.OnPrimary, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
+            }
         }
-        tracks.forEachIndexed { i, t ->
-            if (i > 0) RowDivider()
-            TrackRow(track = t, onClick = { onPlay(i) }, isCurrent = t.id.value == currentTrackId, menu = trackMenu(t))
+    }
+}
+
+/** A heading and `list-two-line` rows ("Pilihan Cepat", "Lanjutkan Mendengarkan"). */
+@Composable
+private fun TrackListSection(title: String, modifier: Modifier, rows: @Composable () -> Unit) {
+    Column(modifier.padding(horizontal = Space.page)) {
+        // Header row is min 48 dp tall in the design (it holds a link).
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = Space.sm), contentAlignment = Alignment.CenterStart) {
+            SectionHeading(title)
+        }
+        rows()
+    }
+}
+
+/** "Artis Favorit": 96 dp round images (the artist's most played cover) and names; opens Cari. */
+@Composable
+private fun ArtistShelf(artists: List<FavoriteArtist>, modifier: Modifier, onArtist: (String) -> Unit) {
+    Column(modifier) {
+        SectionHeading(stringResource(R.string.home_favorite_artists), Modifier.padding(horizontal = Space.page).padding(bottom = Space.md))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Space.page),
+            horizontalArrangement = Arrangement.spacedBy(Space.lg),
+        ) {
+            items(artists, key = { it.name }) { a ->
+                Column(
+                    Modifier
+                        .width(96.dp)
+                        .clip(RoundedCornerShape(Radius.sm))
+                        .clickable(role = Role.Button) { onArtist(a.name) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    Artwork(a.topTrack.artworkUrl, Modifier.size(96.dp), CircleShape)
+                    Text(
+                        a.name,
+                        style = MyoonType.ArtistName,
+                        color = MyoonColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One `list-two-line` row: "Sisa 01:54 · Album/Artis". */
+@Composable
+private fun ContinueRow(item: ContinueItem, positionMs: Long, onClick: () -> Unit) {
+    val t = item.track
+    val remaining = ((t.durationMs ?: 0L) - positionMs).coerceAtLeast(0L)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = Space.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
+    ) {
+        Row(
+            Modifier.weight(1f).clip(RoundedCornerShape(Radius.sm)).clickable(onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.md),
+        ) {
+            Artwork(t.artworkUrl, Modifier.size(48.dp), RoundedCornerShape(Radius.default))
+            Column(Modifier.weight(1f)) {
+                OneLine(t.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                val source = t.album?.takeIf { it.isNotBlank() } ?: t.artist
+                OneLine(stringResource(R.string.home_remaining, formatDuration(remaining), source), MyoonType.ArtistName, MyoonColors.TextSecondary)
+            }
+        }
+        val menu = trackMenu(t)
+        if (menu.isNotEmpty()) {
+            var open by remember { mutableStateOf(false) }
+            Box {
+                IconButton48(Symbols.MoreVert, stringResource(R.string.action_more, t.title), { open = true })
+                MyoonMenu(open, { open = false }, menu)
+            }
         }
     }
 }
 
 private const val QUICK_SIZE = 6
 private const val SHELF_SIZE = 10
-private const val LIKED_PREVIEW = 5

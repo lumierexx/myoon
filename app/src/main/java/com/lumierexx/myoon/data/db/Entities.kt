@@ -69,6 +69,24 @@ data class PlayHistoryEntity(
     val playCount: Int,
 )
 
+/**
+ * Related songs per seed song, as YouTube Music listed them (cache for Beranda and
+ * Auto-DJ). Added in schema 2.
+ */
+@Entity(tableName = "related_tracks", primaryKeys = ["seedId", "position"], indices = [Index("trackId")])
+data class RelatedEntity(
+    val seedId: String,
+    val position: Int,
+    val trackId: String,
+)
+
+/** When the related songs of a seed were last fetched. Added in schema 2. */
+@Entity(tableName = "related_fetches")
+data class RelatedFetchEntity(
+    @PrimaryKey val seedId: String,
+    val fetchedAt: Long,
+)
+
 /** Recent searches. [key] is the lower-cased query, so "Tulus" and "tulus" are one entry. */
 @Entity(tableName = "search_history", indices = [Index("searchedAt")])
 data class SearchEntity(
@@ -105,4 +123,11 @@ data class PlaylistSummary(
 data class PlaylistArtwork(
     val playlistId: Long,
     val artworkUrl: String?,
+)
+
+/** A history row with its track. */
+data class PlayedRow(
+    @androidx.room.Embedded val track: TrackEntity,
+    val playCount: Int,
+    val playedAt: Long,
 )

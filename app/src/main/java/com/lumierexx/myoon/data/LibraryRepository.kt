@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.data
 
 import androidx.room.withTransaction
+import com.lumierexx.myoon.core.discover.Played
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.db.LikedEntity
 import com.lumierexx.myoon.data.db.MyoonDatabase
@@ -98,6 +99,9 @@ class LibraryRepository(
     // ---------------------------------------------------------------- history
 
     fun recentTracks(limit: Int = 50): Flow<List<Track>> = dao.recentTracks(limit).map { it.map(TrackEntity::toTrack) }
+    /** History with play counts, newest first: the input of Beranda and Auto-DJ. */
+    fun played(limit: Int = 200): Flow<List<Played>> =
+        dao.playedRows(limit).map { rows -> rows.map { Played(it.track.toTrack(), it.playCount, it.playedAt) } }
     val historyCount: Flow<Int> = dao.historyCount()
     val lastPlayedAt: Flow<Long?> = dao.lastPlayedAt()
 

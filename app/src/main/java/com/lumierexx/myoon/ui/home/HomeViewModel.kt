@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.ui.home
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.core.discover.FavoriteArtist
+import com.lumierexx.myoon.core.discover.Mixer
+import com.lumierexx.myoon.core.discover.Played
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** "Lanjutkan Mendengarkan": the song the last queue stopped in, with that queue. */
+data class ContinueItem(val queue: List<Track>, val index: Int, val positionMs: Long) {
+    val track: Track get() = queue[index]
+}
+
+/** Beranda sections from real data; a null or empty section is hidden. */
+data class HomeFeed(
+    val featuredArtist: FavoriteArtist? = null,
+    val featured: Track? = null,
+    val quickPicks: List<Track> = emptyList(),
+    val artists: List<FavoriteArtist> = emptyList(),
+    val continueItem: ContinueItem? = null,
+)
+
+@OptIn(FlowPreview::class)
+class HomeViewModel(app: Application) : AndroidViewModel(app) {
+    private val graph = app.appGraph
+    private val library = graph.library
+    private val discover = graph.discover
+
+    private val _feed = MutableStateFlow(HomeFeed())
+    val feed: StateFlow<HomeFeed> = _feed.asStateFlow()
+
+    private var refreshJob: Job? = null
+    private var refreshedSeeds: Set<TrackId> = emptySet()
+
+    init {
+        viewModelScope.launch {
+            combine(library.played(HISTORY_WINDOW), library.likedTracks, discover.changes) { played, liked, _ -> played to liked }
+                .debounce(150)
+                .collect { (played, liked) ->
+                    _feed.value = withContext(Dispatchers.Default) { build(played, liked) }
+                    refreshSeeds(played, liked)
+                }
+        }
+    }
+
+    private suspend fun build(played: List<Played>, liked: List<Track>): HomeFeed {
+        val artists = Mixer.favoriteArtists(played, liked)
+        val top = artists.firstOrNull()
+        val seeds = Mixer.seeds(played, liked)
+        val recentIds = played.take(RECENT_EXCLUDE).map { it.track.id }.toSet()
+        val likedIds = liked.map { it.id }.toSet()
+        val featured = top?.let { Mixer.featured(it, discover.cached(it.topTrack.id), exclude = recentIds) }
+        val quick = Mixer.diversify(
+            seeds.map { discover.cached(it.id) },
+            exclude = recentIds + likedIds + listOfNotNull(featured?.id),
+            maxPerArtist = 1,
+            limit = QUICK_PICKS,
+        )
+        val saved = withContext(Dispatchers.IO) { runCatching { graph.queueStore.load() }.getOrNull() }
+        val cont = saved?.let { q ->
+            val t = q.tracks.getOrNull(q.index) ?: return@let null
+            val duration = t.durationMs ?: return@let null
+            val remaining = duration - q.positionMs
+            if (q.positionMs >= MIN_PROGRESS_MS && remaining >= MIN_REMAINING_MS) ContinueItem(q.tracks, q.index, q.positionMs) else null
+        }
+        return HomeFeed(top, featured, quick, artists, cont)
+    }
+
+    /** Fetches related songs for new seeds, one after another, in the background. */
+    private fun refreshSeeds(played: List<Played>, liked: List<Track>) {
+        val seeds = (Mixer.seeds(played, liked) + listOfNotNull(Mixer.favoriteArtists(played, liked).firstOrNull()?.topTrack))
+            .distinctBy { it.id }
+        val ids = seeds.map { it.id }.toSet()
+        if (ids == refreshedSeeds || refreshJob?.isActive == true) return
+        refreshedSeeds = ids
+        refreshJob = viewModelScope.launch(Dispatchers.IO) {
+            for (seed in seeds) {
+                if (discover.blocked) break
+                discover.related(seed.id)
+            }
+            discover.trim()
+        }
+    }
+
+    private companion object {
+        const val HISTORY_WINDOW = 200
+        const val RECENT_EXCLUDE = 10
+        const val QUICK_PICKS = 4
+        const val MIN_PROGRESS_MS = 10_000L
+        const val MIN_REMAINING_MS = 30_000L
+    }
+}

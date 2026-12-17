@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -21,14 +22,19 @@ import androidx.room.RoomDatabase
         SearchEntity::class,
         SettingEntity::class,
         QueueItemEntity::class,
+        RelatedEntity::class,
+        RelatedFetchEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    // 2: related-song cache for Beranda and Auto-DJ (new tables only).
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class MyoonDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
     abstract fun prefs(): PrefsDao
     abstract fun queue(): QueueDao
+    abstract fun discover(): DiscoverDao
 
     companion object {
         const val NAME = "myoon.db"

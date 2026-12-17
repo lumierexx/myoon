@@ -11,7 +11,7 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 3B | Desain final (Obsidian & Silver Glass) diterapkan ke semua layar; layar tanpa data jadi `@Preview` | Selesai (screenshot HP uji (Android 16) dibandingkan dengan HTML) |
 | 3C | Cari tersambung ke YouTube Music, alasan gagal, `SimpleCache` 512 MB, audio uji hanya debug, uji jaringan dan release | Selesai (layar mati 40 menit dengan lagu asli lolos, sambil diisi daya) |
 | 4 | Room (suka, playlist lokal, riwayat, antrean terakhir), **Koleksi**, **Profil**, Beranda dari data lokal, lanjut otomatis setelah jaringan putus, tanda tangan rilis | Selesai (uji manual di HP; suite instrumentasi penuh macet sekali, lihat progres) |
-| 5 | **Beranda** dari suka, riwayat, dan lagu terkait (tanpa login, di-cache) dan **warna dari sampul** | Belum |
+| 5 | **Beranda** dari suka, riwayat, dan lagu terkait (tanpa login, di-cache) dan **warna dari sampul** | Selesai |
 | 6 | **Auto-DJ** sebagai menu keempat dock (antrean dari lagu terkait, dipengaruhi suasana) | Belum |
 | 7 | **Lirik** LRCLIB: sinkron, biasa, memuat, kosong, error, cache; tanpa Terjemahan | Belum |
 | 8 | **Rilis 1.0.0**: rapikan beda dari desain, Tentang, lisensi, README, APK rilis bertanda tangan, suite instrumentasi | Belum |

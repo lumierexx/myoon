@@ -154,6 +154,13 @@
     <string name="home_filter_songs">Lagu</string>
     <string name="home_recent">Baru Diputar</string>
     <string name="home_liked">Lagu Disukai</string>
+    <string name="home_for_you">Rekomendasi untukmu</string>
+    <string name="home_similar_to">Mirip %1$s</string>
+    <string name="home_quick_picks">Pilihan Cepat</string>
+    <string name="home_favorite_artists">Artis Favorit</string>
+    <string name="home_continue">Lanjutkan Mendengarkan</string>
+    <string name="home_remaining">Sisa %1$s · %2$s</string>
+    <string name="action_play_track">Putar %1$s</string>
     <string name="home_see_all">Lihat semua</string>
 
     <!-- Player -->

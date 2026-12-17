@@ -258,3 +258,15 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Tes instrumentasi:** suite penuh pernah macet di `PlaybackServiceTest.shuffleAndRepeatModesApply` (lebih dari 20 menit tanpa log dari service). Tes yang sama lulus dalam 2 detik saat dijalankan sendiri. Atas arahan pengguna, suite dihentikan dan tidak diulang; uji manual dianggap cukup. Suite dijalankan lagi sekali di akhir rilis 1.0.
 - **Tanda tangan rilis:** `keystore.properties` (diisi pengguna, tidak dibaca) dan `keystore.properties.example`. Build release gagal dengan pesan jelas jika file tidak ada atau tidak lengkap.
 - **Dock:** tes baru memastikan label tetap muat di sel 4 kolom (font 1,3×) untuk Auto-DJ nanti.
+
+## Tahap 5: Beranda dan warna sampul (2026-12-17)
+
+- **Tes laptop:** `:core:test`, `:app:testDebugUnitTest`, dan `TitleTest` lulus semua (53 + 1).
+  - Tes baru: `DiscoverTest` 10 (artis utama, artis favorit, seed, keberagaman, warna sampul), `DiscoverRepositoryTest` 4 (cache segar/basi, error tetap memakai cache, verifikasi bot menghentikan request, migrasi skema 1→2 dengan data).
+- **HP (release, dipasang di atas tahap 4 tanpa copot):**
+  - Migrasi Room 1→2 berhasil, dan suka, riwayat, serta antrean tetap ada.
+  - Beranda menampilkan "Mirip Nadin Amizah", Baru Diputar, Pilihan Cepat, Artis Favorit, dan Lanjutkan Mendengarkan ("Sisa 04:47") dari data asli.
+  - Tint dan garis gelombang Pemutar serta kilau mini player mengikuti warna sampul.
+  - YouTube: 0 lagu diputar, 1 request lagu terkait, tanpa verifikasi bot.
+- Aplikasi debug dicopot dari HP atas permintaan pengguna.
+
