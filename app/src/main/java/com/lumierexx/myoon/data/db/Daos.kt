@@ -234,6 +234,18 @@ interface DiscoverDao {
 }
 
 @Dao
+interface MusicCheckDao {
+    @Query("SELECT trackId FROM music_check WHERE music = 0")
+    fun notMusic(): Flow<List<String>>
+
+    @Query("SELECT trackId FROM music_check WHERE trackId IN (:ids)")
+    suspend fun checked(ids: List<String>): List<String>
+
+    @Upsert
+    suspend fun put(rows: List<MusicCheckEntity>)
+}
+
+@Dao
 interface LyricsDao {
     @Query("SELECT * FROM lyrics WHERE trackId = :trackId")
     suspend fun get(trackId: String): LyricsEntity?

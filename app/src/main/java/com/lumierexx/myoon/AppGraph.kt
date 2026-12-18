@@ -9,6 +9,7 @@ import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
+import com.lumierexx.myoon.data.MusicCheck
 import com.lumierexx.myoon.data.PlaylistImporter
 import com.lumierexx.myoon.data.backup.BackupRepository
 import com.lumierexx.myoon.data.lyrics.LrclibSource
@@ -47,6 +48,7 @@ class AppGraph(private val app: Context) {
     val importer by lazy { PlaylistImporter(database, router) }
     val queueStore by lazy { QueueStore(database) }
     val discover by lazy { DiscoverRepository(database, catalog) }
+    val musicCheck by lazy { MusicCheck(database, catalog, { discover.blocked }) }
     val autoDj by lazy {
         AutoDjController(discover) { base ->
             // Songs-filtered search for the base artist, then liked songs; both pass the Auto-DJ filter.

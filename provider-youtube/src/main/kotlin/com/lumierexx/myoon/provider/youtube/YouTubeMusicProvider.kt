@@ -51,6 +51,11 @@ class YouTubeMusicProvider(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TrackId, List<Track>>) = size > 200
     }
 
+    /** Music or not, per video, from the watch page's category ("Music", "Education", ...). */
+    private val musicVerdicts = object : LinkedHashMap<TrackId, Boolean>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TrackId, Boolean>) = size > 500
+    }
+
     init {
         NewPipe.init(OkHttpDownloader(client), LOCALIZATION, COUNTRY)
     }
@@ -125,6 +130,34 @@ class YouTubeMusicProvider(
     }
 
     /**
+     * Whether [id] is music: its category is "Music" or it comes from an auto-generated
+     * "- Topic" song channel. Free for songs resolved in this session; otherwise one page fetch.
+     * Null when the page cannot be read.
+     */
+    override suspend fun isMusic(id: TrackId): Boolean? {
+        synchronized(musicVerdicts) { musicVerdicts[id] }?.let { return it }
+        return withContext(io) {
+            runCatching {
+                val extractor = service.getStreamExtractor(watchUrl(id))
+                extractor.fetchPage()
+                noteCategory(id, extractor)
+            }.getOrNull()
+        }
+    }
+
+    private fun noteCategory(id: TrackId, extractor: StreamExtractor): Boolean? {
+        val category = runCatching { extractor.category }.getOrNull().orEmpty()
+        val topic = runCatching { extractor.uploaderName }.getOrNull().orEmpty().endsWith(TOPIC_SUFFIX)
+        val music = when {
+            topic || category.equals(MUSIC_CATEGORY, ignoreCase = true) -> true
+            category.isBlank() -> return null
+            else -> false
+        }
+        synchronized(musicVerdicts) { musicVerdicts[id] = music }
+        return music
+    }
+
+    /**
      * A public or unlisted playlist, page by page, without login. Songs that cannot be
      * played (private or removed videos, no length, repeats) are counted as skipped.
      */
@@ -160,6 +193,7 @@ class YouTubeMusicProvider(
         val audio = try {
             val extractor = service.getStreamExtractor(watchUrl(id))
             extractor.fetchPage()
+            noteCategory(id, extractor)
             extractor.audioStreams
         } catch (e: Exception) {
             throw StreamResolveException(failureReason(e), "Cannot resolve $id: ${e.message}", e)
@@ -227,6 +261,7 @@ class YouTubeMusicProvider(
         /** Songs only: skips shorts, mixes and hour-long compilations among related videos. */
         /** YouTube Music radio of one song. */
         private const val MUSIC_RADIO = "RDAMVM"
+        private const val MUSIC_CATEGORY = "Music"
         private val LIVE_TYPES = setOf(StreamType.LIVE_STREAM, StreamType.AUDIO_LIVE_STREAM, StreamType.POST_LIVE_STREAM, StreamType.POST_LIVE_AUDIO_STREAM)
 
         /** "Sal Priadi - Gala bunga matahari" by Sal Priadi → "Gala bunga matahari". */

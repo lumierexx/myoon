@@ -428,3 +428,9 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Blokir jaringan per aplikasi tidak memicu lanjut otomatis, karena status jaringan HP tidak berubah. Setelah sinyal jaringan berubah, log menunjukkan "online again: resuming" dan lagu diputar lagi.
   - Uji Wi-Fi mati 2 menit gagal diselesaikan: Wi-Fi tidak menyala lagi dari skrip, jadi hasil lanjut otomatis setelah Wi-Fi kembali belum terbukti.
 - **Catatan:** riwayat dari sesi 1.0.0 masih berisi video bukan musik, yang muncul sebagai pilihan "Dasar" dan di Baru Diputar.
+- **Riwayat bukan musik (permintaan pengguna):** riwayat lama tidak dihapus.
+  - Item bukan musik disembunyikan dari pilihan "Dasar" Auto-DJ dan dari bahan rekomendasi Beranda. Riwayat dan Koleksi tetap menampilkannya.
+  - Penentunya kategori video di halaman tonton ("Music", atau kanal "- Topic"). Probe: video "blackhole" = Education, Kanyaah dan Linkin Park = Music.
+  - Hanya lagu yang akan dipakai yang dicek, maksimal 6 per kali. Hasilnya disimpan di tabel Room `music_check` (skema 4, AutoMigration), jadi tiap lagu cukup dicek sekali. Lookup yang gagal tidak disimpan.
+  - Tes `MusicCheckTest` 2. Total core 50 + provider 2 + app 39.
+- **Aturan baru di AGENTS.md:** tidak ada perintah yang memengaruhi seluruh HP atau aplikasi lain. Perubahan seperti itu dilakukan pengguna.

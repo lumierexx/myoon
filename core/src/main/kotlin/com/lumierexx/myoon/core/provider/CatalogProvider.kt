@@ -13,6 +13,9 @@ interface CatalogProvider {
 
     suspend fun related(id: TrackId): List<Track> = emptyList()
 
+    /** Whether the catalog files [id] under music; null when it cannot tell (or failed). */
+    suspend fun isMusic(id: TrackId): Boolean? = null
+
     /** Query completions while typing. Failures may simply return an empty list. */
     suspend fun suggestions(query: String): List<String> = emptyList()
 

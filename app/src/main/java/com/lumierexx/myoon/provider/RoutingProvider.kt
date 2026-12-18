@@ -32,6 +32,9 @@ class RoutingProvider(
     override suspend fun related(id: TrackId): List<Track> =
         if (isTest(id)) emptyList() else catalog.related(id)
 
+    override suspend fun isMusic(id: TrackId): Boolean? =
+        if (isTest(id)) true else catalog.isMusic(id)
+
     override suspend fun resolve(id: TrackId): ResolvedStream =
         if (isTest(id)) testAudio!!.resolve(id) else resolver.resolve(id)
 }

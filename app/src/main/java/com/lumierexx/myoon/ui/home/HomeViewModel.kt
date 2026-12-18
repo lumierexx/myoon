@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.home
 
+import com.lumierexx.myoon.data.musicOnly
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,7 +51,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            combine(library.played(HISTORY_WINDOW), library.likedTracks, discover.changes) { played, liked, _ -> played to liked }
+            // Recommendations are built from music only; non-music history stays in Riwayat.
+            combine(library.played(HISTORY_WINDOW), library.likedTracks, discover.changes, graph.musicCheck.notMusic) { played, liked, _, notMusic ->
+                played.musicOnly(notMusic) to liked
+            }
                 .debounce(150)
                 .collect { (played, liked) ->
                     _feed.value = withContext(Dispatchers.Default) { build(played, liked) }
@@ -89,7 +94,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (ids == refreshedSeeds || refreshJob?.isActive == true) return
         refreshedSeeds = ids
         refreshJob = viewModelScope.launch(Dispatchers.IO) {
+            // A seed found not to be music drops out of the feed (and its list is never used).
+            graph.musicCheck.check(seeds)
+            val notMusic = graph.musicCheck.notMusic.first()
             for (seed in seeds) {
+                if (seed.id in notMusic) continue
                 if (discover.blocked) break
                 discover.related(seed.id)
             }

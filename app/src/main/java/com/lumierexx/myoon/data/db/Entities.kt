@@ -99,6 +99,14 @@ data class LyricsEntity(
     val fetchedAt: Long,
 )
 
+/** Whether a song is music (its catalog category), checked once per song. History keeps every item. */
+@Entity(tableName = "music_check")
+data class MusicCheckEntity(
+    @PrimaryKey val trackId: String,
+    val music: Boolean,
+    val checkedAt: Long,
+)
+
 /** Recent searches. [key] is the lower-cased query, so "Tulus" and "tulus" are one entry. */
 @Entity(tableName = "search_history", indices = [Index("searchedAt")])
 data class SearchEntity(

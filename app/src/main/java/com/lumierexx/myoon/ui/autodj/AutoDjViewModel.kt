@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.autodj
 
+import com.lumierexx.myoon.core.model.TrackId
+import kotlinx.coroutines.Dispatchers
+import com.lumierexx.myoon.data.musicOnly
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,8 +37,11 @@ class AutoDjViewModel(app: Application) : AndroidViewModel(app) {
     private val chosenMood = MutableStateFlow<Mood?>(null)
     private var moodTouched = false
 
+    private var checkedSeeds: Set<TrackId> = emptySet()
+
     val state: StateFlow<AutoDjUiState> = combine(
-        graph.library.played(200),
+        // Non-music history (old Auto-DJ vlogs and the like) is never offered as a base.
+        graph.library.played(200).combine(graph.musicCheck.notMusic) { played, notMusic -> played.musicOnly(notMusic) },
         graph.library.likedTracks,
         chosenSeed,
         chosenMood,
@@ -44,6 +50,7 @@ class AutoDjViewModel(app: Application) : AndroidViewModel(app) {
         val seeds = (Mixer.seeds(played, liked, limit = 3) + Mixer.favoriteArtists(played, liked).map { it.topTrack })
             .distinctBy { it.id }
             .take(MAX_SEEDS)
+        checkSeeds(seeds)
         val session = station.session
         // The running station's base comes first, so its chip shows as chosen.
         val shown = if (session != null) (listOf(session.base) + seeds).distinctBy { it.id }.take(MAX_SEEDS) else seeds
@@ -55,6 +62,14 @@ class AutoDjViewModel(app: Application) : AndroidViewModel(app) {
             station = station,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AutoDjUiState())
+
+    /** Asks once per set of chips whether they are music; a "no" removes the chip via [MusicCheck.notMusic]. */
+    private fun checkSeeds(seeds: List<Track>) {
+        val ids = seeds.mapTo(HashSet()) { it.id }
+        if (ids == checkedSeeds) return
+        checkedSeeds = ids
+        viewModelScope.launch(Dispatchers.IO) { graph.musicCheck.check(seeds) }
+    }
 
     fun selectSeed(track: Track) {
         chosenSeed.value = track
