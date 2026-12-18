@@ -214,6 +214,20 @@ interface DiscoverDao {
     @Query("DELETE FROM related_fetches WHERE fetchedAt < :before")
     suspend fun trimFetches(before: Long)
 
+    /** Drops lists not stored under [prefix] (older sources, e.g. watch-page "up next"). */
+    @Query("DELETE FROM related_tracks WHERE seedId NOT LIKE :prefix || '%'")
+    suspend fun dropOtherRelated(prefix: String)
+
+    @Query("DELETE FROM related_fetches WHERE seedId NOT LIKE :prefix || '%'")
+    suspend fun dropOtherFetches(prefix: String)
+
+    /** Forgets songs nothing points at any more: not liked, in a playlist, history, queue or a related list. */
+    @Query(
+        "DELETE FROM tracks WHERE id NOT IN (SELECT trackId FROM liked_tracks UNION SELECT trackId FROM playlist_tracks " +
+            "UNION SELECT trackId FROM play_history UNION SELECT trackId FROM saved_queue UNION SELECT trackId FROM related_tracks)",
+    )
+    suspend fun dropUnusedTracks()
+
     /** Fires when any related list changes. */
     @Query("SELECT COUNT(*) FROM related_fetches")
     fun fetchCount(): Flow<Int>
@@ -226,6 +240,10 @@ interface LyricsDao {
 
     @Upsert
     suspend fun put(entity: LyricsEntity)
+
+    /** Keeps only the [keep] most recently fetched lyrics. */
+    @Query("DELETE FROM lyrics WHERE trackId NOT IN (SELECT trackId FROM lyrics ORDER BY fetchedAt DESC LIMIT :keep)")
+    suspend fun trim(keep: Int)
 }
 
 /** Reading everything for "Cadangkan data" and merging for "Pulihkan data". */

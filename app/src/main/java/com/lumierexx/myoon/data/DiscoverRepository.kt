@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.data
 
 import android.util.Log
+import com.lumierexx.myoon.core.discover.AutoPickFilter
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.provider.CatalogException
@@ -38,23 +39,24 @@ class DiscoverRepository(
     /** Changes whenever a related list is stored. */
     val changes: Flow<Int> = dao.fetchCount()
 
-    suspend fun cached(seed: TrackId): List<Track> = dao.related(seed.value).map { it.toTrack() }
+    suspend fun cached(seed: TrackId): List<Track> = dao.related(key(seed)).map { it.toTrack() }
 
     /**
      * Related songs of [seed]: the cache when fresh, otherwise one fetch. Failures keep the
      * cache. With [force] a fresh cache is fetched again (Auto-DJ needs more songs).
      */
     suspend fun related(seed: TrackId, force: Boolean = false): List<Track> {
-        val fetchedAt = dao.fetchedAt(seed.value)
+        val fetchedAt = dao.fetchedAt(key(seed))
         if (!force && fetchedAt != null && now() - fetchedAt < maxAgeMs) return cached(seed)
         if (blocked) return cached(seed)
         return network.withLock {
             // Another caller may have fetched it meanwhile.
-            val again = dao.fetchedAt(seed.value)
+            val again = dao.fetchedAt(key(seed))
             if (!force && again != null && now() - again < maxAgeMs) return@withLock cached(seed)
             try {
-                val tracks = catalog.related(seed)
-                if (tracks.isNotEmpty()) dao.replaceRelated(seed.value, tracks.map { it.toEntity() }, now())
+                // Storage keeps no kind, so non-music items are dropped before they are cached.
+                val tracks = catalog.related(seed).filter(AutoPickFilter::musicKind)
+                if (tracks.isNotEmpty()) dao.replaceRelated(key(seed), tracks.map { it.toEntity() }, now())
                 tracks.ifEmpty { cached(seed) }
             } catch (e: CatalogException) {
                 if (e.reason == StreamResolveException.Reason.BOT_CHECK || e.reason == StreamResolveException.Reason.LOGIN_REQUIRED) {
@@ -66,15 +68,25 @@ class DiscoverRepository(
         }
     }
 
-    /** Forgets lists older than 30 days. */
+    /**
+     * Keeps the cache small: lists older than 7 days, lists from older sources and songs
+     * nothing uses any more are dropped.
+     */
     suspend fun trim() {
-        val before = now() - 30 * 24 * HOUR
+        val before = now() - 7 * 24 * HOUR
         dao.trimRelated(before)
         dao.trimFetches(before)
+        dao.dropOtherRelated(KEY_PREFIX)
+        dao.dropOtherFetches(KEY_PREFIX)
+        dao.dropUnusedTracks()
     }
+
+    /** Lists are stored per source; "ytm:" = YouTube Music radio (1.0.1). */
+    private fun key(seed: TrackId) = KEY_PREFIX + seed.value
 
     private companion object {
         const val TAG = "MyoonDiscover"
         const val HOUR = 60 * 60 * 1000L
+        const val KEY_PREFIX = "ytm:"
     }
 }

@@ -3,9 +3,27 @@ package com.lumierexx.myoon
 
 import android.app.Application
 import android.content.Context
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import coil3.memory.MemoryCache
 
-class MyoonApp : Application() {
+class MyoonApp : Application(), SingletonImageLoader.Factory {
     val graph: AppGraph by lazy { AppGraph(this) }
+
+    /** Covers: a small memory cache and at most 32 MB on disk, so the app stays light. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.10).build() }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(context.cacheDir.resolve("covers"))
+                    .maxSizeBytes(32L * 1024 * 1024)
+                    .build()
+            }
+            .build()
 }
 
 val Context.appGraph: AppGraph get() = (applicationContext as MyoonApp).graph

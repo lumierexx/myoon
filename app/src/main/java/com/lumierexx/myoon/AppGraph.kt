@@ -2,6 +2,7 @@
 package com.lumierexx.myoon
 
 import android.content.Context
+import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.core.playback.StreamUrlCache
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
@@ -24,6 +25,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 
 /** Manual dependency graph. */
 class AppGraph(private val app: Context) {
@@ -44,7 +46,13 @@ class AppGraph(private val app: Context) {
     val importer by lazy { PlaylistImporter(database, router) }
     val queueStore by lazy { QueueStore(database) }
     val discover by lazy { DiscoverRepository(database, catalog) }
-    val autoDj by lazy { AutoDjController(discover) }
+    val autoDj by lazy {
+        AutoDjController(discover) { base ->
+            // Songs-filtered search for the base artist, then liked songs; both pass the Auto-DJ filter.
+            val artist = if (discover.blocked) null else runCatching { catalog.search(Mixer.artistOf(base)) }.getOrNull()
+            listOfNotNull(artist, library.likedTracks.first())
+        }
+    }
     private val http by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
     val lyrics by lazy {
         val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"

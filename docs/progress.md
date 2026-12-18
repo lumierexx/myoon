@@ -401,3 +401,20 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Percobaan pertama gagal karena HP terkunci. Percobaan berikutnya menemukan bug nyata: dengan font 1,3× di lebar 369 dp, label "Beranda" terpotong. Label dock sekarang mengecil otomatis hanya saat tidak muat.
   - Aplikasi debug sudah dihapus lagi.
 - **8 layar vs desain final:** cocok. Bedanya hanya keadaan data dan koreksi pengguna (dock, seek bar, garis latar).
+
+## 1.0.1: Auto-DJ hanya musik, cache kecil (2026-12-18)
+
+- **Penyebab:** lagu terkait diambil dari daftar "Berikutnya" di halaman tonton YouTube biasa, yang mencampur vlog, episode, dan Shorts. Saringannya cuma durasi.
+- **Sumber baru:** radio YouTube Music (`RDAMVM<id>`) lewat `PlaylistExtractor`. Probe ke dua lagu: masing-masing 24 item, semuanya lagu atau video musik dengan durasi.
+- **Saringan `AutoPickFilter` (`:core`)** untuk semua lagu yang masuk otomatis:
+  - Menolak Short, Live, Video biasa, item tanpa durasi, dan durasi di bawah 60 detik atau di atas 15 menit (lebih panjang hanya kalau lagu dasarnya panjang).
+  - Menolak judul bukan musik (vlog, #shorts, podcast, full episode).
+  - Item bukan musik dibuang sebelum disimpan ke cache.
+  - Kalau kurang, sisanya diisi dari lagu artis lagu dasar (pencarian berfilter lagu) dan lagu disukai, dengan saringan yang sama.
+  - Lagu yang dipilih manual tidak lewat saringan ini.
+- **Cache kecil:**
+  - Audio 512 → 64 MB.
+  - Sampul maksimal 32 MB di disk dan 10% memori.
+  - Lirik maksimal 300 lagu.
+  - Daftar lagu terkait disimpan 7 hari. Daftar dari sumber lama dan lagu yang tidak dipakai lagi dihapus.
+- **Tes laptop:** `AutoPickFilterTest` 3 (campuran lagu, Short, vlog 12 menit, live) dan tes controller untuk build, refill, dan pengisian. Tes controller sempat menemukan vlog yang lolos lewat cache Room, dan sudah diperbaiki. Total core 50 + provider 2 + app 37.

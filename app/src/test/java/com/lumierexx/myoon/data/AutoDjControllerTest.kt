@@ -5,11 +5,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.core.discover.Mood
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
+import com.lumierexx.myoon.core.model.TrackKind
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -52,5 +54,32 @@ class AutoDjControllerTest {
 
         controller.start(base, Mood.Night, night)
         assertEquals(Mood.Night, controller.state.value.session?.mood)
+    }
+
+    @Test
+    fun mixedCandidatesNeverReachTheQueueAndFallbackSongsFillTheGap() = runTest {
+        fun item(id: String, artist: String, title: String, ms: Long?, kind: TrackKind?) =
+            Track(TrackId(id), title, artist, durationMs = ms, kind = kind)
+        val mixed = listOf(
+            item("song", "Penyanyi A", "Lagu Bagus", 215_000, TrackKind.Song),
+            item("short", "Kreator B", "Potongan Lagu #shorts", 40_000, TrackKind.Short),
+            item("vlog", "Vlogger C", "Sehari di Studio", 12 * 60_000L, TrackKind.Video),
+            item("live", "Radio D", "Radio 24 Jam", null, TrackKind.Live),
+            item("episode", "Studio E", "Episode 4", 24 * 60_000L, null),
+        )
+        val fromArtist = (1..9).map { item("a$it", "Rekan $it", "Lagu Disukai $it", 200_000, TrackKind.Song) } +
+            item("aShort", "Base Artist", "Cuplikan #shorts", 30_000, TrackKind.Short)
+        val controller = AutoDjController(DiscoverRepository(db, Catalog(mixed))) { listOf(fromArtist) }
+
+        val queue = controller.build(base, null)!!
+        val ids = queue.map { it.id.value }
+        assertEquals("base", ids.first())
+        assertTrue("$ids", "song" in ids)
+        listOf("short", "vlog", "live", "episode", "aShort").forEach { assertFalse("$it slipped in: $ids", it in ids) }
+        assertEquals("topped up from the fallback songs", 9, queue.size)
+
+        controller.start(base, null, queue)
+        val more = controller.refill(queue.map { it.artist }).map { it.id.value }
+        listOf("short", "vlog", "live", "episode", "aShort").forEach { assertFalse("$it in refill: $more", it in more) }
     }
 }

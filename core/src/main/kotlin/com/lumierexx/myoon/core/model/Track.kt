@@ -21,4 +21,9 @@ data class Track(
     val album: String? = null,
     val durationMs: Long? = null,
     val artworkUrl: String? = null,
+    /** What the catalog says this item is, when it says; null when unknown (e.g. read from storage). */
+    val kind: TrackKind? = null,
 )
+
+/** Kind of a catalog item, as far as the catalog tells. */
+enum class TrackKind { Song, MusicVideo, Video, Short, Live }

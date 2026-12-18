@@ -14,14 +14,14 @@ import androidx.media3.datasource.cache.SimpleCache
 import java.io.File
 
 /**
- * Playback cache: up to 512 MB of recently played audio in the app's cache
+ * Playback cache: up to 64 MB (roughly 15 songs) of recently played audio in the app's cache
  * folder (Android may clear it; it is never exported or shown as files).
  * Keyed by track ID, not by the expiring stream URL, so a cached song plays
  * again without resolving or network.
  */
 @UnstableApi
 object MediaCache {
-    const val MAX_BYTES = 512L * 1024 * 1024
+    const val MAX_BYTES = 64L * 1024 * 1024
 
     fun create(context: Context, maxBytes: Long = MAX_BYTES): Cache = SimpleCache(
         File(context.cacheDir, "media"),

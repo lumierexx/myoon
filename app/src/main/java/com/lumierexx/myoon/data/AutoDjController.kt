@@ -3,6 +3,7 @@ package com.lumierexx.myoon.data
 
 import android.util.Log
 import com.lumierexx.myoon.core.discover.AutoDj
+import com.lumierexx.myoon.core.discover.AutoPickFilter
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.core.discover.Mood
 import com.lumierexx.myoon.core.model.Track
@@ -37,7 +38,11 @@ data class AutoDjState(
  * service asks for more songs before the queue runs out (so it keeps going with
  * the screen off), and any manual "play" ends the station.
  */
-class AutoDjController(private val discover: DiscoverRepository) {
+class AutoDjController(
+    private val discover: DiscoverRepository,
+    /** More music when too few related songs pass the filter: the base artist's songs, then liked songs. */
+    private val fallback: suspend (base: Track) -> List<List<Track>> = { emptyList() },
+) {
     private val _state = MutableStateFlow(AutoDjState())
     val state: StateFlow<AutoDjState> = _state.asStateFlow()
     private val refilling = Mutex()
@@ -54,22 +59,23 @@ class AutoDjController(private val discover: DiscoverRepository) {
         val avoidSongs: Set<String> = (avoidTracks + base).mapTo(HashSet(), Mixer::songKey)
         _state.update { it.copy(building = true, problem = null) }
         try {
-            var related = discover.related(base.id)
+            var related = AutoPickFilter.keep(discover.related(base.id), base)
             var picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs)
             if (picks.size < AutoDj.BATCH / 2 && avoid.isNotEmpty()) {
                 // "Ganti" used up the cached list: ask for a fresh one once.
-                related = discover.related(base.id, force = true)
+                related = AutoPickFilter.keep(discover.related(base.id, force = true), base)
                 picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs)
             }
             if (picks.isNotEmpty() && picks.size < AutoDj.BATCH) {
                 // A short list: widen with the related songs of the first picks.
-                val more = picks.take(2).map { discover.related(it.id) }
+                val more = picks.take(2).map { AutoPickFilter.keep(discover.related(it.id), base) }
                 val extra = AutoDj.pick(
                     more, mood, avoid + base.id + picks.map { it.id }, listOf(base.artist) + picks.map(Mixer::artistOf),
                     AutoDj.BATCH - picks.size, seenSongs = avoidSongs + picks.map(Mixer::songKey),
                 )
                 picks = picks + extra
             }
+            picks = picks + fill(base, mood, avoid + base.id, listOf(base.artist), picks, avoidSongs)
             if (picks.isEmpty()) {
                 _state.update { it.copy(problem = if (discover.blocked) AutoDjProblem.Blocked else AutoDjProblem.NoRelated) }
                 return null
@@ -101,8 +107,10 @@ class AutoDjController(private val discover: DiscoverRepository) {
      */
     suspend fun refill(queueArtists: List<String>): List<Track> = refilling.withLock {
         val session = _state.value.session ?: return emptyList()
-        val lists = AutoDj.refillSeeds(session.queued, session.base).map { discover.related(it.id) }
-        val picks = AutoDj.pick(lists, session.mood, session.seen, queueArtists, seenSongs = session.queued.mapTo(HashSet(), Mixer::songKey))
+        val lists = AutoDj.refillSeeds(session.queued, session.base).map { AutoPickFilter.keep(discover.related(it.id), session.base) }
+        val songs = session.queued.mapTo(HashSet(), Mixer::songKey)
+        var picks = AutoDj.pick(lists, session.mood, session.seen, queueArtists, seenSongs = songs)
+        picks = picks + fill(session.base, session.mood, session.seen, queueArtists, picks, songs)
         Log.i(TAG, "refill +${picks.size}")
         if (picks.isEmpty()) {
             if (discover.blocked) _state.update { it.copy(problem = AutoDjProblem.Blocked) }
@@ -112,6 +120,29 @@ class AutoDjController(private val discover: DiscoverRepository) {
         val now = _state.value.session ?: return emptyList()
         _state.update { it.copy(session = now.copy(queued = now.queued + picks)) }
         picks
+    }
+
+    /**
+     * Tops [picks] up to a batch from [fallback] when too few related songs passed the
+     * filter. The same filter applies: it is never loosened to fill a batch.
+     */
+    private suspend fun fill(
+        base: Track,
+        mood: Mood?,
+        seen: Set<TrackId>,
+        artists: List<String>,
+        picks: List<Track>,
+        seenSongs: Set<String>,
+    ): List<Track> {
+        if (picks.size >= AutoDj.BATCH) return emptyList()
+        val lists = runCatching { fallback(base) }.getOrDefault(emptyList()).map { AutoPickFilter.keep(it, base) }
+        if (lists.all { it.isEmpty() }) return emptyList()
+        val extra = AutoDj.pick(
+            lists, mood, seen + picks.map { it.id }, artists + picks.map(Mixer::artistOf),
+            AutoDj.BATCH - picks.size, seenSongs = seenSongs + picks.map(Mixer::songKey),
+        )
+        if (extra.isNotEmpty()) Log.i(TAG, "fill +${extra.size} from artist/liked")
+        return extra
     }
 
     private companion object {

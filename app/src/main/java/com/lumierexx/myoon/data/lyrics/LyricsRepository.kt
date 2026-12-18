@@ -42,6 +42,7 @@ class LyricsRepository(
         val chosen = exact ?: LyricsMatch.best(track, source.search(title, artist))
         val lyrics = chosen?.let(LyricsMatch::toLyrics) ?: Lyrics.None
         dao.put(lyrics.toEntity(track.id.value, now()))
+        dao.trim(MAX_CACHED)
         return lyrics
     }
 
@@ -66,5 +67,8 @@ class LyricsRepository(
 
         /** "No lyrics" is asked again after a week; found lyrics are kept. */
         const val NONE_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
+        /** Lyrics kept on the device; older ones are fetched again when needed. */
+        const val MAX_CACHED = 300
     }
 }
