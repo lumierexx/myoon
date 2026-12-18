@@ -79,10 +79,8 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val graph = appGraph
 
-        val dataSourceFactory = MediaCache.dataSourceFactory(
-            graph.mediaCache,
-            TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache),
-        )
+        // No audio cache: every play streams (seeks use range requests on the resolved URL).
+        val dataSourceFactory = TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache)
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory)

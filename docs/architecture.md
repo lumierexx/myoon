@@ -35,7 +35,7 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 - **Cache URL sampai kedaluwarsa.** `StreamUrlCache` (`:core`) memakai ulang `ResolvedStream` selama `expiresAtMs` belum lewat, dengan margin keamanan, dan menggabungkan permintaan paralel untuk ID yang sama.
 - **Retry 403 satu kali.** Jika upstream membalas HTTP 403, entri cache dibuang, URL di-resolve ulang, dan pembukaan dicoba sekali lagi. Jika 403 terulang, error diteruskan ke pemutar.
 - **Layar mati dan aplikasi lain.** `PlaybackService` adalah foreground service bertipe `mediaPlayback`. Notifikasi media dibuat otomatis oleh Media3. ExoPlayer memakai `WAKE_MODE_NETWORK`, audio focus, dan berhenti saat headset dicabut.
-- **Cache media (tahap 3C).** `CacheDataSource` di lapisan terluar (`MediaCache`): `SimpleCache` 512 MB dengan `LeastRecentlyUsedCacheEvictor` di `cacheDir/media`, satu instance per proses (`AppGraph`), tanpa ekspor dan tanpa tampilan file.
+- **Tanpa cache audio (1.0.1, keputusan pengguna).** `MediaCache`/`SimpleCache` dihapus. Setiap pemutaran langsung di-stream lewat `TrackDataSource`, dan lompat posisi memakai range request ke URL yang sudah di-resolve. Folder `cache/media` dan `exoplayer_internal.db` sisa versi lama dihapus saat aplikasi dibuka. Cache yang tersisa: sampul (Coil, 32 MB), lirik (300 lagu), daftar terkait (7 hari).
   - Kunci cache adalah ID lagu, bukan URL stream yang kedaluwarsa.
   - Rentang yang sudah ter-cache dibaca tanpa membuka `TrackDataSource`. Jadi tidak ada resolve dan tidak ada jaringan; lagu yang pernah diputar penuh bisa diputar lagi offline.
   - Rentang yang belum ter-cache diteruskan ke `TrackDataSource`.

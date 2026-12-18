@@ -413,8 +413,18 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Kalau kurang, sisanya diisi dari lagu artis lagu dasar (pencarian berfilter lagu) dan lagu disukai, dengan saringan yang sama.
   - Lagu yang dipilih manual tidak lewat saringan ini.
 - **Cache kecil:**
-  - Audio 512 → 64 MB.
+  - Cache audio dihapus seluruhnya (keputusan pengguna): semua lagu di-stream. Sisa cache versi lama dihapus saat aplikasi dibuka.
   - Sampul maksimal 32 MB di disk dan 10% memori.
   - Lirik maksimal 300 lagu.
   - Daftar lagu terkait disimpan 7 hari. Daftar dari sumber lama dan lagu yang tidak dipakai lagi dihapus.
 - **Tes laptop:** `AutoPickFilterTest` 3 (campuran lagu, Short, vlog 12 menit, live) dan tes controller untuk build, refill, dan pengisian. Tes controller sempat menemukan vlog yang lolos lewat cache Room, dan sudah diperbaiki. Total core 50 + provider 2 + app 37.
+- **HP (1.0.1 dipasang di atas 1.0.0):**
+  - Data utuh: 0 disukai, 1 playlist, 65 riwayat.
+  - Stasiun dari "Kanyaah" berisi 8 lagu, dan refill pertama (`refill +8`) juga 8 lagu. Semuanya lagu atau video musik berdurasi 3–6 menit, tanpa vlog atau Shorts.
+  - Rak "Mirip Lumi Athena" menampilkan lagu (Odetari).
+  - Lagu YouTube yang dipakai: 2 (Kanyaah, Membasuh).
+- **Tanpa cache audio:**
+  - Putar dan lompat posisi (ke 3.43) berjalan.
+  - Blokir jaringan per aplikasi tidak memicu lanjut otomatis, karena status jaringan HP tidak berubah. Setelah sinyal jaringan berubah, log menunjukkan "online again: resuming" dan lagu diputar lagi.
+  - Uji Wi-Fi mati 2 menit gagal diselesaikan: Wi-Fi tidak menyala lagi dari skrip, jadi hasil lanjut otomatis setelah Wi-Fi kembali belum terbukti.
+- **Catatan:** riwayat dari sesi 1.0.0 masih berisi video bukan musik, yang muncul sebagai pilihan "Dasar" dan di Baru Diputar.

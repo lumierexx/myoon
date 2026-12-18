@@ -13,6 +13,11 @@ import coil3.memory.MemoryCache
 class MyoonApp : Application(), SingletonImageLoader.Factory {
     val graph: AppGraph by lazy { AppGraph(this) }
 
+    override fun onCreate() {
+        super.onCreate()
+        graph.dropOldAudioCache()
+    }
+
     /** Covers: a small memory cache and at most 32 MB on disk, so the app stays light. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)

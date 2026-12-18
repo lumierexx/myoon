@@ -2,6 +2,7 @@
 package com.lumierexx.myoon
 
 import android.content.Context
+import java.io.File
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.core.playback.StreamUrlCache
 import com.lumierexx.myoon.core.provider.CatalogProvider
@@ -16,7 +17,6 @@ import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.data.QueueStore
 import com.lumierexx.myoon.data.db.MyoonDatabase
-import com.lumierexx.myoon.playback.MediaCache
 import com.lumierexx.myoon.provider.RoutingProvider
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
 import com.lumierexx.myoon.provider.youtube.YouTubeMusicProvider
@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** Manual dependency graph. */
 class AppGraph(private val app: Context) {
@@ -59,6 +60,16 @@ class AppGraph(private val app: Context) {
         LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"))
     }
 
-    /** Media cache: one instance per folder for the whole process (SimpleCache requirement). */
-    val mediaCache by lazy { MediaCache.create(app) }
+    /** Audio is not cached (1.0.1): removes what older versions stored, once, off the main thread. */
+    fun dropOldAudioCache() {
+        appScope.launch {
+            File(app.cacheDir, "media").takeIf { it.exists() }?.deleteRecursively()
+            if (app.getDatabasePath(OLD_CACHE_DB).exists()) app.deleteDatabase(OLD_CACHE_DB)
+        }
+    }
+
+    private companion object {
+        /** Index database of the removed Media3 SimpleCache. */
+        const val OLD_CACHE_DB = "exoplayer_internal.db"
+    }
 }
