@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import com.lumierexx.myoon.ui.components.TopTint
+import com.lumierexx.myoon.ui.components.MenuTint
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,6 +91,7 @@ fun ProfileScreen(
         uri?.let(onRestore)
     }
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
+        TopTint(MenuTint.Profile)
         BackgroundWaves(WaveSets.Two220, areaHeight = 320.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
         Column(
             Modifier

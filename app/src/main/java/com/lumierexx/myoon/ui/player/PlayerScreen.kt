@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import com.lumierexx.myoon.ui.components.CoverGlow
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -126,6 +132,17 @@ fun PlayerScreen(
     val atmosphere = rememberCoverAccent(current?.artworkUrl)
 
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
+        // Moving wash of the cover's colours behind everything, with a scrim for the controls.
+        CoverGlow(current?.artworkUrl, playing = state.isPlaying, modifier = Modifier.matchParentSize())
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0f to MyoonColors.Surface.copy(alpha = 0.25f),
+                    0.5f to MyoonColors.Surface.copy(alpha = 0.55f),
+                    1f to MyoonColors.Surface.copy(alpha = 0.85f),
+                ),
+            ),
+        )
         // Diagonal lines from 340 dp, under everything.
         BackgroundWaves(WaveSets.player(atmosphere), areaHeight = 360.dp, svgHeight = 240.dp, opacity = 0.20f, topOffset = 340.dp)
 
@@ -216,8 +233,16 @@ private fun Hero(state: PlayerUiState, heroHaze: HazeState) {
         Modifier
             .fillMaxWidth()
             .height(380.dp)
-            .background(MyoonColors.SurfaceElevated)
-            .hazeSource(heroHaze),
+            .hazeSource(heroHaze)
+            // The cover fades out downwards into the moving light instead of into flat black.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
     ) {
         Artwork(state.current?.artworkUrl?.let(::largeArtwork), Modifier.fillMaxSize(), RectangleShape)
         Box(
@@ -225,8 +250,7 @@ private fun Hero(state: PlayerUiState, heroHaze: HazeState) {
                 Brush.verticalGradient(
                     0f to MyoonColors.Surface.copy(alpha = 0.32f),
                     0.32f to MyoonColors.Surface.copy(alpha = 0f),
-                    0.76f to MyoonColors.Surface.copy(alpha = 0.72f),
-                    1f to MyoonColors.Surface,
+                    1f to MyoonColors.Surface.copy(alpha = 0.35f),
                 ),
             ),
         )
