@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -102,20 +103,30 @@ object MenuTint {
     }
 }
 
-/** The menu colour as a gradient from the top edge; [color] changes over 600 ms. */
+/**
+ * The menu colour as a gradient from the top edge. [color] is read only while drawing, so
+ * the shell's one animated colour blends over 600 ms without recomposing any screen.
+ */
 @Composable
-fun TopTint(color: Color, modifier: Modifier = Modifier, height: Dp = 440.dp, strength: Float = 0.30f) {
-    val shown by animateColorAsState(color, tween(600), label = "menuTint")
+fun TopTint(color: () -> Color, modifier: Modifier = Modifier, height: Dp = 440.dp, strength: Float = 0.30f) {
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
-            .background(
-                Brush.verticalGradient(
-                    0f to shown.copy(alpha = strength),
-                    0.45f to shown.copy(alpha = strength * 0.45f),
-                    1f to MyoonColors.Surface.copy(alpha = 0f),
-                ),
-            ),
+            .drawBehind {
+                val c = color()
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to c.copy(alpha = strength),
+                        0.45f to c.copy(alpha = strength * 0.45f),
+                        1f to c.copy(alpha = 0f),
+                    ),
+                )
+            },
     )
 }
+
+/** The menu colour shown at the top: the open menu, or Profil while it is open; blends over 600 ms. */
+@Composable
+fun animateMenuTint(tab: DockTab, profileOpen: Boolean) =
+    animateColorAsState(if (profileOpen) MenuTint.Profile else MenuTint.of(tab), tween(600), label = "menuTint")

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.lyrics
 
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import com.lumierexx.myoon.ui.components.formatDuration
+import com.lumierexx.myoon.ui.components.SeekMath
+import com.lumierexx.myoon.ui.components.WavySeekBar
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -51,7 +57,6 @@ import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.ui.components.Artwork
-import com.lumierexx.myoon.ui.components.BackgroundWaves
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PillButton
@@ -60,7 +65,6 @@ import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.SkeletonBlock
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
-import com.lumierexx.myoon.ui.components.WaveSets
 import com.lumierexx.myoon.ui.components.rememberCoverAccent
 import com.lumierexx.myoon.ui.components.silverGlass
 import com.lumierexx.myoon.ui.player.QueueEntry
@@ -96,12 +100,26 @@ fun LyricsScreen(
     modifier: Modifier = Modifier,
 ) {
     val accent = rememberCoverAccent(current.artworkUrl)
+    // While the bar is dragged (or a seek is on its way), the lines follow that time.
+    var scrubMs by remember { mutableStateOf<Long?>(null) }
+    val linePosition = remember(position) { derivedStateOf { scrubMs ?: position.value } }
+    var pendingSeek by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(pendingSeek) {
+        val target = pendingSeek ?: return@LaunchedEffect
+        withTimeoutOrNull(1_500) { snapshotFlow { position.value }.first { kotlin.math.abs(it - target) < 1_500 } }
+        scrubMs = null
+        pendingSeek = null
+    }
+    fun seekTo(ms: Long) {
+        scrubMs = ms
+        pendingSeek = ms
+        actions.seekTo(ms)
+    }
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
         Box(
             Modifier.fillMaxWidth().height(340.dp)
                 .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent))),
         )
-        BackgroundWaves(WaveSets.player(accent), areaHeight = 360.dp, svgHeight = 240.dp, opacity = 0.18f)
         Column(
             Modifier
                 .fillMaxSize()
@@ -137,7 +155,7 @@ fun LyricsScreen(
                     )
                     is LyricsUiState.Ready -> when (val l = (lyrics as LyricsUiState.Ready).lyrics) {
                         // Keyed by song: a new song starts with a fresh list and scroll position.
-                        is Lyrics.Synced -> key(current.mediaId) { SyncedLines(l.lines, position, actions::seekTo) }
+                        is Lyrics.Synced -> key(current.mediaId) { SyncedLines(l.lines, linePosition, ::seekTo) }
                         is Lyrics.Plain -> PlainLyrics(l.text)
                         Lyrics.None -> StatePanel(Symbols.Lyrics, stringResource(R.string.lyrics_empty_title), stringResource(R.string.lyrics_empty_body))
                     }
@@ -145,7 +163,9 @@ fun LyricsScreen(
             }
             RowDivider()
             Column(Modifier.padding(top = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-                ProgressLine(position, durationMs)
+                LyricsSeek(position, durationMs, onSeek = ::seekTo, onScrub = { f ->
+                    if (f != null) scrubMs = SeekMath.positionMs(f, durationMs) else if (pendingSeek == null) scrubMs = null
+                })
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Space.xl, Alignment.CenterHorizontally),
@@ -168,19 +188,16 @@ fun LyricsScreen(
     }
 }
 
-/** `h-xs` progress line; reads the position in the draw phase only. */
+/** The Pemutar seek bar (48 dp touch band); only this scope reads the position tick. */
 @Composable
-private fun ProgressLine(position: State<Long>, durationMs: Long) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(4.dp)
-            .drawBehind {
-                val r = CornerRadius(size.height / 2, size.height / 2)
-                drawRoundRect(MyoonColors.Outline, cornerRadius = r)
-                val f = if (durationMs > 0) (position.value.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-                drawRoundRect(MyoonColors.Primary, size = Size(size.width * f, size.height), cornerRadius = r)
-            },
+private fun LyricsSeek(position: State<Long>, durationMs: Long, onSeek: (Long) -> Unit, onScrub: (Float?) -> Unit) {
+    val positionMs = position.value
+    WavySeekBar(
+        progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
+        onSeek = { onSeek(SeekMath.positionMs(it, durationMs)) },
+        description = stringResource(R.string.a11y_seek),
+        valueText = stringResource(R.string.a11y_time_of, formatDuration(positionMs), formatDuration(durationMs)),
+        onScrub = onScrub,
     )
 }
 

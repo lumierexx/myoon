@@ -48,31 +48,42 @@ fun WavySeekBar(
     valueText: String,
     modifier: Modifier = Modifier,
     playedColor: Color = MyoonColors.Primary,
+    /** The fraction under the finger while dragging, null when the drag ends. */
+    onScrub: (Float?) -> Unit = {},
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val shown = if (dragging) dragValue else progress.coerceIn(0f, 1f)
     val seek by rememberUpdatedState(onSeek)
+    val scrub by rememberUpdatedState(onScrub)
 
     Canvas(
         modifier
             .fillMaxWidth()
             .height(48.dp)
             .pointerInput(Unit) {
-                detectTapGestures { seek((it.x / size.width).coerceIn(0f, 1f)) }
+                detectTapGestures { seek(SeekMath.fraction(it.x, size.width.toFloat())) }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = {
                         dragging = true
-                        dragValue = (it.x / size.width).coerceIn(0f, 1f)
+                        dragValue = SeekMath.fraction(it.x, size.width.toFloat())
+                        scrub(dragValue)
                     },
                     onDragEnd = {
                         dragging = false
+                        scrub(null)
                         seek(dragValue)
                     },
-                    onDragCancel = { dragging = false },
-                ) { change, _ -> dragValue = (change.position.x / size.width).coerceIn(0f, 1f) }
+                    onDragCancel = {
+                        dragging = false
+                        scrub(null)
+                    },
+                ) { change, _ ->
+                    dragValue = SeekMath.fraction(change.position.x, size.width.toFloat())
+                    scrub(dragValue)
+                }
             }
             .semantics {
                 contentDescription = description
@@ -88,8 +99,12 @@ fun WavySeekBar(
         val unit = size.width / 353f
         val stroke = 3.dp.toPx()
 
-        // Unplayed track: full-width straight line.
-        drawLine(MyoonColors.SurfaceElevated, Offset(0f, cy), Offset(size.width, cy), stroke, StrokeCap.Round)
+        // The wave runs from the left edge to the thumb, the straight track from the thumb to the
+        // right edge: both meet at the thumb, nothing is drawn twice (flat ends there).
+        val split = SeekMath.split(size.width, shown)
+        if (split.lineEnd > split.lineStart) {
+            drawLine(MyoonColors.SurfaceElevated, Offset(split.lineStart, cy), Offset(split.lineEnd, cy), stroke, StrokeCap.Butt)
+        }
 
         // Played wave: M0 14 Q9 6 18 14 T36 14 …, clipped at the progress.
         val wave = Path().apply {
@@ -103,9 +118,11 @@ fun WavySeekBar(
                 up = !up
             }
         }
-        val playedX = size.width * shown
-        clipRect(right = playedX) {
-            drawPath(wave, playedColor, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        val playedX = split.waveEnd
+        if (playedX > 0f) {
+            clipRect(left = 0f, right = playedX) {
+                drawPath(wave, playedColor, style = Stroke(width = stroke, cap = StrokeCap.Butt))
+            }
         }
 
         // Pill thumb 4 × 20 with a 2 dp ring in the surface colour.
@@ -124,5 +141,23 @@ fun WavySeekBar(
             size = Size(w, h),
             cornerRadius = CornerRadius(w / 2),
         )
+    }
+}
+
+/** Pure seek-bar geometry, shared by Pemutar and Lirik (tested on the laptop). */
+internal object SeekMath {
+    /** Where the wave stops and the straight track starts and ends, in px. */
+    data class Split(val waveEnd: Float, val lineStart: Float, val lineEnd: Float)
+
+    /** Fraction of the bar under [x] px of a [width] px bar, clamped to 0..1. */
+    fun fraction(x: Float, width: Float): Float = if (width <= 0f) 0f else (x / width).coerceIn(0f, 1f)
+
+    /** Song position for a fraction of [durationMs]. */
+    fun positionMs(fraction: Float, durationMs: Long): Long =
+        if (durationMs <= 0) 0 else Math.round(fraction.coerceIn(0f, 1f).toDouble() * durationMs)
+
+    fun split(width: Float, fraction: Float): Split {
+        val x = width * fraction.coerceIn(0f, 1f)
+        return Split(waveEnd = x, lineStart = x, lineEnd = width)
     }
 }

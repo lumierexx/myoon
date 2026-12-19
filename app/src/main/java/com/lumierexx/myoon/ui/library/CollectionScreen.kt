@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import com.lumierexx.myoon.ui.components.rememberFilterSwap
+import com.lumierexx.myoon.ui.components.filterSwap
+import com.lumierexx.myoon.ui.components.FilterChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -149,11 +152,13 @@ fun CollectionScreen(
     LaunchedEffect(query) { if (query.isNotBlank()) onOpenPlaylist(null) }
 
     val listState = rememberLazyListState()
+    val swap = rememberFilterSwap(filter, { it.ordinal }, listState)
+    val shownFilter = swap.shown
     Box(modifier.fillMaxSize()) {
         BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding(), animate = !listState.isScrollInProgress)
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            modifier = Modifier.fillMaxSize().statusBarsPadding().filterSwap(swap, listState, "sortbar"),
             contentPadding = PaddingValues(bottom = bottomPadding),
         ) {
             item(key = "header") {
@@ -192,7 +197,7 @@ fun CollectionScreen(
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     CollectionFilter.entries.filter { it != CollectionFilter.Account || account.signedIn }.forEach { f ->
-                        Chip(stringResource(f.label), f == filter) {
+                        FilterChip(stringResource(f.label), f == filter) {
                             onOpenPlaylist(null)
                             onOpenAccountPlaylist(null)
                             onFilter(f)
@@ -239,7 +244,7 @@ fun CollectionScreen(
             fun Track.matches() = q.isEmpty() || title.contains(q, true) || artist.contains(q, true)
             fun sortTracks(list: List<Track>) = if (sort == SortOrder.Name) list.sortedBy { it.title.lowercase(Locale.ROOT) } else list
 
-            when (filter) {
+            when (shownFilter) {
                 CollectionFilter.Account -> accountSection(account, currentTrackId, actions, onAccountRefresh, onOpenAccountPlaylist)
                 CollectionFilter.Liked -> songList(
                     key = "liked",
@@ -262,7 +267,7 @@ fun CollectionScreen(
                         .filter { q.isEmpty() || it.name.contains(q, true) }
                         .let { if (sort == SortOrder.Name) it.sortedBy { p -> p.name.lowercase(Locale.ROOT) } else it }
                     val cards = buildList {
-                        if (filter == CollectionFilter.All) {
+                        if (shownFilter == CollectionFilter.All) {
                             if (q.isEmpty() || likedLabel.contains(q, true)) add(Card.Liked(state.liked.size))
                             if (state.historyCount > 0 && (q.isEmpty() || historyLabel.contains(q, true))) {
                                 add(Card.History(state.recent.firstOrNull()?.artworkUrl, state.lastPlayedAt))
@@ -278,7 +283,7 @@ fun CollectionScreen(
                         }
                     }
                     when {
-                        filter == CollectionFilter.All && state.isEmpty && q.isEmpty() -> item(key = "empty") {
+                        shownFilter == CollectionFilter.All && state.isEmpty && q.isEmpty() -> item(key = "empty") {
                             StatePanel(
                                 Symbols.LibraryMusic,
                                 stringResource(R.string.collection_empty_title),
@@ -287,7 +292,7 @@ fun CollectionScreen(
                                 action = stringResource(R.string.playlist_new) to { creating = true },
                             )
                         }
-                        filter == CollectionFilter.Playlists && state.playlists.isEmpty() -> item(key = "empty") {
+                        shownFilter == CollectionFilter.Playlists && state.playlists.isEmpty() -> item(key = "empty") {
                             StatePanel(
                                 Symbols.PlaylistAdd,
                                 stringResource(R.string.playlists_empty_title),
@@ -369,22 +374,6 @@ private sealed interface Card {
 
     data class OfPlaylist(val playlist: Playlist) : Card {
         override val key get() = "p${playlist.id}"
-    }
-}
-
-@Composable
-private fun Chip(text: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = 48.dp)
-            .clip(CircleShape)
-            .background(if (active) MyoonColors.Primary else MyoonColors.SurfaceSecondary, CircleShape)
-            .then(if (active) Modifier else Modifier.border(1.dp, MyoonColors.Outline, CircleShape))
-            .selectable(selected = active, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = Space.lg),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = MyoonType.LabelMd, color = if (active) MyoonColors.OnPrimary else MyoonColors.TextSecondary)
     }
 }
 

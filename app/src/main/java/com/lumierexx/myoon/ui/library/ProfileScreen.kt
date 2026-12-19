@@ -79,6 +79,7 @@ fun ProfileScreen(
     account: AccountUi = AccountUi(),
     onSignIn: () -> Unit = {},
     onSignOut: () -> Unit = {},
+    topTint: () -> Color = { MenuTint.Profile },
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var warnSignIn by rememberSaveable { mutableStateOf(false) }
@@ -91,7 +92,7 @@ fun ProfileScreen(
         uri?.let(onRestore)
     }
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
-        TopTint(MenuTint.Profile)
+        TopTint(topTint)
         BackgroundWaves(WaveSets.Two220, areaHeight = 320.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
         Column(
             Modifier

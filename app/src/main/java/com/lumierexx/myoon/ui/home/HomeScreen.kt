@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.home
 
+import com.lumierexx.myoon.ui.components.rememberFilterSwap
+import com.lumierexx.myoon.ui.components.filterSwap
+import com.lumierexx.myoon.ui.components.FilterChip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -129,11 +132,13 @@ fun HomeScreen(
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val hasLibrary = !library.isEmpty
     val listState = rememberLazyListState()
+    val swap = rememberFilterSwap(filter, { it.ordinal }, listState)
+    val shownFilter = swap.shown
     Box(modifier.fillMaxSize()) {
         BackgroundWaves(WaveSets.Three240, areaHeight = 380.dp, svgHeight = 240.dp, opacity = 0.18f, modifier = Modifier.statusBarsPadding(), animate = !listState.isScrollInProgress)
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            modifier = Modifier.fillMaxSize().statusBarsPadding().filterSwap(swap, listState, "chips"),
             contentPadding = PaddingValues(bottom = bottomPadding),
         ) {
             item(key = "header") {
@@ -154,10 +159,10 @@ fun HomeScreen(
             if (hasLibrary) {
                 item(key = "chips") {
                     Row(Modifier.padding(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        HomeFilter.entries.forEach { f -> Chip(stringResource(f.label), f == filter) { filter = f } }
+                        HomeFilter.entries.forEach { f -> FilterChip(stringResource(f.label), f == filter) { filter = f } }
                     }
                 }
-                val tiles = quickTiles(library, filter)
+                val tiles = quickTiles(library, shownFilter)
                 if (tiles.isNotEmpty()) {
                     item(key = "quick") {
                         QuickGrid(tiles, Modifier.padding(top = Space.xl)) { tile ->
@@ -169,7 +174,7 @@ fun HomeScreen(
                         }
                     }
                 }
-                val songs = filter != HomeFilter.Playlists
+                val songs = shownFilter != HomeFilter.Playlists
                 val featured = feed.featured
                 val featuredArtist = feed.featuredArtist
                 if (songs && featured != null && featuredArtist != null) {
@@ -208,7 +213,7 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (filter == HomeFilter.All && feed.artists.isNotEmpty()) {
+                if (shownFilter == HomeFilter.All && feed.artists.isNotEmpty()) {
                     item(key = "artists") {
                         ArtistShelf(feed.artists, Modifier.padding(top = Space.xl), onArtist)
                     }
@@ -224,7 +229,7 @@ fun HomeScreen(
                 }
             }
             // Signed in: the account's own recommendation rows (songs only), shown as they come.
-            if (filter != HomeFilter.Playlists) {
+            if (shownFilter != HomeFilter.Playlists) {
                 accountShelves.forEachIndexed { n, shelf ->
                     item(key = "account-shelf-$n:${shelf.title}") {
                         val tracks = shelf.tracks.take(ACCOUNT_SHELF_SIZE)
@@ -270,22 +275,6 @@ private fun quickTiles(library: LibraryUiState, filter: HomeFilter): List<QuickT
         HomeFilter.Playlists -> library.playlists.forEach { if (size < QUICK_SIZE) add(QuickTile.OfPlaylist(it)) }
     }
 }.take(QUICK_SIZE)
-
-@Composable
-private fun Chip(text: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = 48.dp)
-            .clip(CircleShape)
-            .background(if (active) MyoonColors.Primary else MyoonColors.SurfaceSecondary, CircleShape)
-            .then(if (active) Modifier else Modifier.border(1.dp, MyoonColors.Outline, CircleShape))
-            .selectable(selected = active, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = Space.lg),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = MyoonType.LabelMd, color = if (active) MyoonColors.OnPrimary else MyoonColors.TextSecondary)
-    }
-}
 
 /** `grid-cols-2 gap-sm`: 52 dp art flush left, label-md title, `rounded-lg` graphite tile. */
 @Composable

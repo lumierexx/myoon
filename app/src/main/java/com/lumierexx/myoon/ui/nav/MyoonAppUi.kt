@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.nav
 
+import com.lumierexx.myoon.ui.components.animateMenuTint
 import com.lumierexx.myoon.ui.components.TopTint
-import com.lumierexx.myoon.ui.components.MenuTint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -103,6 +103,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     var profileOpen by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     var signInOpen by rememberSaveable { mutableStateOf(false) }
+    // One menu colour for the shell and Profil, so switching menus or opening Profil blends it.
+    val menuTint = animateMenuTint(tab, profileOpen)
     val accountVm: AccountViewModel = viewModel()
     val account by accountVm.ui.collectAsStateWithLifecycle()
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
@@ -225,7 +227,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         Box(Modifier.fillMaxSize().background(MyoonColors.Surface)) {
             Box(Modifier.fillMaxSize().hazeSource(haze).nestedScroll(dockScroll.connection)) {
                 // Each menu has its own colour at the top; switching menus blends it over.
-                TopTint(MenuTint.of(tab))
+                TopTint({ menuTint.value })
                 // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
                 CompositionLocalProvider(LocalBackdropVisible provides !overlay) {
                     // Switching menus: the new screen fades in and slides a little from the side
@@ -315,6 +317,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             ) {
                 ProfileScreen(
                     state = libraryState,
+                    topTint = { menuTint.value },
                     lightMode = lightMode,
                     onLightModeChange = prefs::setLightMode,
                     onBack = { profileOpen = false },

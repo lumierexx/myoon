@@ -69,7 +69,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.Artwork
-import com.lumierexx.myoon.ui.components.BackgroundWaves
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.components.OneLine
@@ -77,7 +76,6 @@ import com.lumierexx.myoon.ui.components.PlaybackErrorCard
 import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.rememberCoverAccent
-import com.lumierexx.myoon.ui.components.WaveSets
 import com.lumierexx.myoon.ui.components.WavySeekBar
 import com.lumierexx.myoon.ui.components.formatDuration
 import com.lumierexx.myoon.ui.library.MyoonSheet
@@ -143,8 +141,6 @@ fun PlayerScreen(
                 ),
             ),
         )
-        // Diagonal lines from 340 dp, under everything.
-        BackgroundWaves(WaveSets.player(atmosphere), areaHeight = 360.dp, svgHeight = 240.dp, opacity = 0.20f, topOffset = 340.dp)
 
         Column(
             Modifier

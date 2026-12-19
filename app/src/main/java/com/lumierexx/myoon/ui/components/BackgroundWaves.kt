@@ -47,12 +47,6 @@ object WaveSets {
         WaveStroke(188f, listOf(floatArrayOf(70f, 138f, 160f, 208f, 250f, 148f), floatArrayOf(340f, 88f, 420f, 148f, 510f, 78f)), Color(0xFF99999F), 0.9f),
         WaveStroke(216f, listOf(floatArrayOf(80f, 166f, 170f, 236f, 260f, 176f), floatArrayOf(350f, 116f, 430f, 176f, 510f, 106f)), MyoonColors.Primary, 0.7f),
     )
-
-    /** Pemutar: 480 × 240, 2 lines; the first takes the cover colour. */
-    fun player(accent: Color) = listOf(
-        WaveStroke(160f, listOf(floatArrayOf(60f, 110f, 150f, 180f, 240f, 120f), floatArrayOf(330f, 60f, 410f, 120f, 510f, 50f)), accent, 1.15f),
-        WaveStroke(190f, listOf(floatArrayOf(70f, 140f, 160f, 210f, 250f, 150f), floatArrayOf(340f, 90f, 420f, 150f, 510f, 80f)), MyoonColors.Primary, 0.9f),
-    )
 }
 
 /** False while something opaque covers the screen (Pemutar over the tabs): the lines stop drifting. */
