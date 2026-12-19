@@ -434,3 +434,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Hanya lagu yang akan dipakai yang dicek, maksimal 6 per kali. Hasilnya disimpan di tabel Room `music_check` (skema 4, AutoMigration), jadi tiap lagu cukup dicek sekali. Lookup yang gagal tidak disimpan.
   - Tes `MusicCheckTest` 2. Total core 50 + provider 2 + app 39.
 - **Aturan baru di AGENTS.md:** tidak ada perintah yang memengaruhi seluruh HP atau aplikasi lain. Perubahan seperti itu dilakukan pengguna.
+- **Uji jaringan putus (HP, 1.0.1, pengguna yang memutus internet):**
+  - Log: lagu error jaringan (2001) pada 21.06.02. Wi-Fi tervalidasi lagi pada 21.06.06, dan audio jalan lagi sendiri pada 21.06.08 tanpa ketukan. Lagu diputar terus sampai 21.12.15, lalu dijeda karena audio becoming noisy (headset dilepas).
+  - Putusnya yang terekam di log hanya beberapa detik, bukan 2 menit penuh.
+  - Pilihan "Dasar" dan Beranda tidak lagi menampilkan video bukan musik ("blackhole", "Sounds of Planets"), dan riwayat tetap utuh.
