@@ -53,6 +53,8 @@ import com.lumierexx.myoon.ui.library.CollectionFilter
 import com.lumierexx.myoon.ui.library.CollectionScreen
 import com.lumierexx.myoon.ui.library.LibraryEnvironment
 import com.lumierexx.myoon.ui.library.LibraryViewModel
+import com.lumierexx.myoon.ui.account.AccountViewModel
+import com.lumierexx.myoon.ui.account.SignInScreen
 import com.lumierexx.myoon.ui.library.LocalLibrary
 import com.lumierexx.myoon.ui.library.ProfileScreen
 import com.lumierexx.myoon.ui.library.TrackActions
@@ -98,6 +100,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    var signInOpen by rememberSaveable { mutableStateOf(false) }
+    val accountVm: AccountViewModel = viewModel()
+    val account by accountVm.ui.collectAsStateWithLifecycle()
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     val lyricsVm: LyricsViewModel = viewModel()
     val lyricsState by lyricsVm.state.collectAsStateWithLifecycle()
@@ -123,9 +128,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     LaunchedEffect(current?.mediaId, lyricsWanted) { if (lyricsWanted) lyricsVm.follow(current?.toTrack()) }
     LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
 
-    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen
+    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen
     // Another screen or list always starts with the full dock.
     LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen) { dockScroll.expand() }
+    BackHandler(enabled = signInOpen) { signInOpen = false }
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
@@ -248,6 +254,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onAccount = { profileOpen = true },
                             onSearch = { tab = DockTab.Search },
                             bottomPadding = bottomPadding,
+                            accountShelves = account.shelves,
                         )
                         DockTab.Search -> SearchScreen(
                             state = searchState,
@@ -288,6 +295,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             actions = collectionActions,
                             importing = importing,
                             bottomPadding = bottomPadding,
+                            account = account,
+                            onAccountRefresh = accountVm::refresh,
+                            onOpenAccountPlaylist = accountVm::openPlaylist,
                         )
                     }
                     }
@@ -309,6 +319,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onAbout = { aboutOpen = true },
                     onBackup = library::backupTo,
                     onRestore = library::restoreFrom,
+                    account = account,
+                    onSignIn = { signInOpen = true },
+                    onSignOut = accountVm::signOut,
                     bottomPadding = bottomPadding,
                     // Profil keeps the dock above it (design), so it is also a blur source.
                     modifier = Modifier.hazeSource(haze, zIndex = 1f),
@@ -345,6 +358,22 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onOpenPlayer = { playerOpen = true },
                     compact = dockScroll.compact && !talkBack && !profileOpen,
                     onExpand = dockScroll::expand,
+                )
+            }
+
+            AnimatedVisibility(
+                visible = signInOpen,
+                enter = slideInVertically(tween(250)) { it },
+                exit = slideOutVertically(tween(220)) { it },
+            ) {
+                SignInScreen(
+                    onCookies = accountVm::completeLogin,
+                    onClose = { signInOpen = false },
+                    onSignedIn = {
+                        signInOpen = false
+                        profileOpen = false
+                        openCollection(CollectionFilter.Account)
+                    },
                 )
             }
 

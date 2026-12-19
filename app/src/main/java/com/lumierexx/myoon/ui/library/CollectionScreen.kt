@@ -55,6 +55,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.core.provider.AccountCatalog
+import com.lumierexx.myoon.core.provider.AccountPlaylist
+import com.lumierexx.myoon.ui.account.AccountUi
+import com.lumierexx.myoon.ui.account.Load
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.ui.components.AccountButton
@@ -89,6 +93,8 @@ enum class CollectionFilter(val label: Int) {
     Liked(R.string.filter_liked),
     Playlists(R.string.filter_playlists),
     History(R.string.filter_history),
+    /** The signed-in YouTube Music account (shown only while signed in). */
+    Account(R.string.account_filter),
 }
 
 private enum class SortOrder(val label: Int) { Recent(R.string.sort_recent), Name(R.string.sort_name) }
@@ -124,7 +130,11 @@ fun CollectionScreen(
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
     importing: Boolean = false,
+    account: AccountUi = AccountUi(),
+    onAccountRefresh: () -> Unit = {},
+    onOpenAccountPlaylist: (AccountPlaylist?) -> Unit = {},
 ) {
+    val filter = if (filter == CollectionFilter.Account && !account.signedIn) CollectionFilter.All else filter
     var importOpen by rememberSaveable { mutableStateOf(false) }
     var importError by rememberSaveable { mutableStateOf<String?>(null) }
     val queryField = rememberTextFieldState()
@@ -181,9 +191,10 @@ fun CollectionScreen(
                         .padding(horizontal = Space.page),
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
-                    CollectionFilter.entries.forEach { f ->
+                    CollectionFilter.entries.filter { it != CollectionFilter.Account || account.signedIn }.forEach { f ->
                         Chip(stringResource(f.label), f == filter) {
                             onOpenPlaylist(null)
+                            onOpenAccountPlaylist(null)
                             onFilter(f)
                         }
                     }
@@ -229,6 +240,7 @@ fun CollectionScreen(
             fun sortTracks(list: List<Track>) = if (sort == SortOrder.Name) list.sortedBy { it.title.lowercase(Locale.ROOT) } else list
 
             when (filter) {
+                CollectionFilter.Account -> accountSection(account, currentTrackId, actions, onAccountRefresh, onOpenAccountPlaylist)
                 CollectionFilter.Liked -> songList(
                     key = "liked",
                     tracks = sortTracks(state.liked.filter { it.matches() }),
@@ -649,4 +661,142 @@ private fun LazyListScope.playlistDetail(
             }
         }
     }
+}
+
+// ---------------------------------------------------------------- YouTube Music account (read only)
+
+private fun LazyListScope.accountSection(
+    account: AccountUi,
+    currentTrackId: String?,
+    actions: CollectionActions,
+    onRefresh: () -> Unit,
+    onOpen: (AccountPlaylist?) -> Unit,
+) {
+    val open = account.open
+    if (open != null) {
+        val (playlist, load) = open
+        item(key = "acc-detail-header") {
+            Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+                Row(
+                    Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button) { onOpen(null) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                ) {
+                    Icon(Symbols.ArrowBack, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.back_to_collection), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
+                    AccountArt(playlist, Modifier.size(96.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                        SectionHeading(accountTitle(playlist))
+                        Text(stringResource(R.string.account_filter), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
+                    }
+                }
+                val tracks = (load as? Load.Ready)?.value.orEmpty()
+                if (tracks.isNotEmpty()) {
+                    PillButton(
+                        stringResource(R.string.playlist_play),
+                        { actions.play(tracks, 0) },
+                        style = PillStyle.Primary,
+                        icon = Symbols.PlayArrowFilled,
+                        horizontalPadding = Space.lg,
+                    )
+                }
+            }
+        }
+        when (load) {
+            Load.Loading -> item(key = "acc-detail-loading") { AccountLoading() }
+            is Load.Failed -> item(key = "acc-detail-failed") { AccountFailed { onOpen(playlist) } }
+            is Load.Ready -> if (load.value.isEmpty()) {
+                item(key = "acc-detail-empty") { AccountNote(R.string.account_playlist_empty) }
+            } else {
+                itemsIndexed(load.value, key = { _, t -> "acc-t:${t.id.value}" }) { i, t ->
+                    Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.sm else 0.dp)) {
+                        if (i > 0) RowDivider()
+                        TrackRow(
+                            track = t,
+                            onClick = { actions.play(load.value, i) },
+                            isCurrent = t.id.value == currentTrackId,
+                            menu = trackMenu(t),
+                            showDuration = true,
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+    when (val lists = account.playlists) {
+        null, Load.Loading -> item(key = "acc-loading") { AccountLoading() }
+        is Load.Failed -> item(key = "acc-failed") { AccountFailed(onRefresh) }
+        is Load.Ready -> {
+            val cards = listOf(AccountPlaylist(AccountCatalog.LIKED, "")) + lists.value.filter { it.id != AccountCatalog.LIKED }
+            itemsIndexed(cards, key = { _, p -> "acc-p:${p.id}" }) { i, p ->
+                Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.lg else 0.dp)) {
+                    if (i > 0) RowDivider()
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 68.dp)
+                            .clickable(role = Role.Button) { onOpen(p) }
+                            .padding(vertical = Space.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.md),
+                    ) {
+                        AccountArt(p, Modifier.size(52.dp))
+                        Column(Modifier.weight(1f)) {
+                            OneLine(accountTitle(p), MyoonType.SongTitle, MyoonColors.TextPrimary)
+                            OneLine(p.subtitle ?: stringResource(R.string.account_filter), MyoonType.ArtistName, MyoonColors.TextSecondary)
+                        }
+                        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+            if (lists.value.none { it.id != AccountCatalog.LIKED }) item(key = "acc-empty") { AccountNote(R.string.account_empty) }
+        }
+    }
+}
+
+@Composable
+private fun accountTitle(p: AccountPlaylist): String =
+    if (p.id == AccountCatalog.LIKED) stringResource(R.string.account_liked) else p.name
+
+@Composable
+private fun AccountArt(p: AccountPlaylist, modifier: Modifier) {
+    val shape = RoundedCornerShape(Radius.default)
+    if (p.id == AccountCatalog.LIKED || p.artworkUrl == null) {
+        Box(modifier.background(MyoonColors.SurfaceElevated, shape), contentAlignment = Alignment.Center) {
+            Icon(if (p.id == AccountCatalog.LIKED) Symbols.FavoriteFilled else Symbols.QueueMusic, null, tint = MyoonColors.Primary, modifier = Modifier.size(22.dp))
+        }
+    } else {
+        Artwork(p.artworkUrl, modifier, shape)
+    }
+}
+
+@Composable
+private fun AccountLoading() {
+    Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) {
+        androidx.compose.material3.CircularProgressIndicator(color = MyoonColors.Primary)
+    }
+}
+
+@Composable
+private fun AccountFailed(onRetry: () -> Unit) {
+    StatePanel(
+        Symbols.Error,
+        stringResource(R.string.account_load_failed),
+        stringResource(R.string.account_failed_network),
+        Modifier.padding(horizontal = Space.page).padding(top = Space.lg),
+        action = stringResource(R.string.account_retry) to onRetry,
+    )
+}
+
+@Composable
+private fun AccountNote(text: Int) {
+    Text(
+        stringResource(text),
+        style = MyoonType.BodyMd,
+        color = MyoonColors.TextSecondary,
+        modifier = Modifier.padding(horizontal = Space.page).padding(top = Space.lg),
+    )
 }

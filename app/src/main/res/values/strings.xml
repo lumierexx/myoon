@@ -287,4 +287,32 @@
     <string name="lyrics_empty_body">Lagu ini belum memiliki data lirik.</string>
     <string name="lyrics_failed_title">Gagal memuat lirik</string>
     <string name="lyrics_failed_body">Periksa koneksi internet Anda lalu coba lagi.</string>
+    <!-- Akun YouTube Music (opsional, 1.1) -->
+    <string name="account_sign_in">Masuk ke YouTube Music</string>
+    <string name="account_sign_in_sub">Opsional · playlist, lagu disukai, dan rekomendasi akun</string>
+    <string name="account_sign_in_close">Tutup</string>
+    <string name="account_warning_title">Sebelum masuk</string>
+    <string name="account_warning_body">Myōon bukan aplikasi resmi dan memakai cara tidak resmi untuk membaca akunmu. Sesi bisa keluar sendiri kapan saja, dan Google bisa membatasi akun yang dipakai lewat aplikasi seperti ini. Sebaiknya pakai akun cadangan, bukan akun utamamu.\n\nKamu masuk di halaman Google sendiri. Myōon tidak membaca atau menyimpan kata sandimu. Pencarian dan pemutaran tetap tanpa akun.</string>
+    <string name="account_warning_continue">Lanjut masuk</string>
+    <string name="account_rejected_title">Google menolak login di sini</string>
+    <string name="account_rejected_body">Google tidak mengizinkan login dari tampilan web di dalam aplikasi ini. Myōon tidak mencoba cara lain. Semua fitur tetap bisa dipakai tanpa akun.</string>
+    <string name="account_failed_title">Gagal masuk</string>
+    <string name="account_failed_body">Akun tidak bisa dibaca setelah login. Tidak ada yang disimpan. Coba lagi nanti.</string>
+    <string name="account_failed_network">Koneksi terputus saat memeriksa akun. Tidak ada yang disimpan. Coba lagi nanti.</string>
+    <string name="account_sign_out">Keluar dari akun</string>
+    <string name="account_sign_out_title">Keluar dari YouTube Music?</string>
+    <string name="account_sign_out_body">Cookie, kunci enkripsi, dan data halaman login dihapus dari HP ini. Koleksi lokal, riwayat, dan playlist di HP tetap ada.</string>
+    <string name="account_signed_in_as">Masuk sebagai %1$s</string>
+    <string name="account_unnamed">akun YouTube Music</string>
+    <string name="account_profile_subtitle">YouTube Music · koleksi lokal tetap di HP ini</string>
+    <string name="account_signed_out">Sudah keluar dari akun</string>
+    <string name="account_expired">Sesi YouTube Music berakhir. Masuk lagi di Profil.</string>
+    <string name="account_like_failed">Suka tersimpan di HP, tapi gagal dikirim ke akun YouTube Music.</string>
+    <string name="account_unlike_failed">Batal suka tersimpan di HP, tapi gagal dikirim ke akun YouTube Music.</string>
+    <string name="account_filter">YouTube Music</string>
+    <string name="account_liked">Lagu disukai (akun)</string>
+    <string name="account_load_failed">Gagal memuat dari akun</string>
+    <string name="account_retry">Coba lagi</string>
+    <string name="account_empty">Belum ada playlist di akun ini.</string>
+    <string name="account_playlist_empty">Playlist ini kosong.</string>
 </resources>

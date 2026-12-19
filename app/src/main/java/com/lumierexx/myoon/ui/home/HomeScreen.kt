@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.lumierexx.myoon.core.discover.FavoriteArtist
+import com.lumierexx.myoon.core.provider.AccountShelf
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.MyoonMenu
 import com.lumierexx.myoon.ui.components.formatDuration
@@ -123,6 +124,7 @@ fun HomeScreen(
     onSearch: () -> Unit,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
+    accountShelves: List<AccountShelf> = emptyList(),
 ) {
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val hasLibrary = !library.isEmpty
@@ -217,6 +219,26 @@ fun HomeScreen(
                         val position = if (cont.track.id.value == currentTrackId) currentPositionMs() else cont.positionMs
                         TrackListSection(stringResource(R.string.home_continue), Modifier.padding(top = Space.xl)) {
                             ContinueRow(cont, position, onClick = { onResume(cont) })
+                        }
+                    }
+                }
+            }
+            // Signed in: the account's own recommendation rows (songs only), shown as they come.
+            if (filter != HomeFilter.Playlists) {
+                accountShelves.forEachIndexed { n, shelf ->
+                    item(key = "account-shelf-$n:${shelf.title}") {
+                        val tracks = shelf.tracks.take(ACCOUNT_SHELF_SIZE)
+                        TrackListSection(shelf.title, Modifier.padding(top = Space.xl)) {
+                            tracks.forEachIndexed { i, t ->
+                                if (i > 0) RowDivider()
+                                TrackRow(
+                                    track = t,
+                                    onClick = { onPlay(shelf.tracks, i) },
+                                    isCurrent = t.id.value == currentTrackId,
+                                    menu = trackMenu(t),
+                                    showDuration = t.durationMs != null,
+                                )
+                            }
                         }
                     }
                 }
@@ -516,3 +538,6 @@ private fun ContinueRow(item: ContinueItem, positionMs: Long, onClick: () -> Uni
 
 private const val QUICK_SIZE = 6
 private const val SHELF_SIZE = 10
+
+/** Songs shown per account recommendation row. */
+private const val ACCOUNT_SHELF_SIZE = 5

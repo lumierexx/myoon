@@ -329,7 +329,7 @@ fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () ->
 
 /** `rounded-2xl bg-surface-secondary border p-xl gap-lg` dialog on an 80 % obsidian scrim. */
 @Composable
-private fun MyoonDialog(
+internal fun MyoonDialog(
     title: String,
     onDismiss: () -> Unit,
     confirm: Pair<String, () -> Unit>,

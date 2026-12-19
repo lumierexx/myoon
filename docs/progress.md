@@ -438,3 +438,19 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Log: lagu error jaringan (2001) pada 21.06.02. Wi-Fi tervalidasi lagi pada 21.06.06, dan audio jalan lagi sendiri pada 21.06.08 tanpa ketukan. Lagu diputar terus sampai 21.12.15, lalu dijeda karena audio becoming noisy (headset dilepas).
   - Putusnya yang terekam di log hanya beberapa detik, bukan 2 menit penuh.
   - Pilihan "Dasar" dan Beranda tidak lagi menampilkan video bukan musik ("blackhole", "Sounds of Planets"), dan riwayat tetap utuh.
+
+## 1.1.0: login YouTube Music opsional (2026-12-19)
+
+- **Profil:** baris "Masuk ke YouTube Music". Sebelum login muncul peringatan: cara tidak resmi, sesi bisa keluar, akun bisa dibatasi, dan saran memakai akun cadangan. Setelah login, profil menampilkan nama akun dan baris "Keluar dari akun".
+- **Login:** WebView membuka halaman Google asli, tanpa JavaScript bridge dan tanpa injeksi, jadi password tidak dibaca. Hanya halaman https Google/YouTube yang dibuka. Kalau Google menolak WebView (`/signin/rejected`), layar berhenti dengan pesan dan tidak mencoba cara lain.
+- **Sesi:**
+  - Cookie diperiksa dulu ke akun, baru disimpan.
+  - Penyimpanan AES-256-GCM dengan kunci Android Keystore (`myoon_session`) di `no_backup/session.bin`.
+  - Dikecualikan dari backup dan device transfer (`data_extraction_rules`) serta dari "Cadangkan data" (cadangan hanya berisi Room).
+  - Cookie tidak pernah masuk log. Cookie hanya dikirim ke `music.youtube.com`: redirect tidak diikuti, cookie jar dimatikan, dan network guard menolak host lain.
+  - Cookie, storage, dan cache WebView dihapus tepat setelah login.
+- **Baca:** Koleksi mendapat chip "YouTube Music" (lagu disukai akun dan playlist akun, bisa diputar). Beranda mendapat maksimal 3 baris rekomendasi akun, khusus lagu. Data akun hanya disimpan di memori. Lewat API web YouTube Music (InnerTube WEB_REMIX + SAPISIDHASH) di `:provider-youtube`.
+- **Tulis:** hanya suka dan batal suka. Kalau gagal, muncul pesan dan tidak diulang otomatis. Sesi kedaluwarsa langsung keluar dengan pesan.
+- **Keluar:** menghapus file sesi, kunci Keystore, serta cookie, storage, dan cache WebView.
+- **Pencarian dan stream** tetap tanpa login.
+- **Tes laptop:** `AccountRepositoryTest` 4 (cookie terenkripsi dan bertahan setelah restart, keluar menghapus semua, login gagal tidak menyimpan apa pun, file rusak atau sesi kedaluwarsa) dan `YouTubeMusicAccountTest` 4 (SAPISIDHASH, cookie hanya ke music.youtube.com, error, parser). Total core 50 + provider 6 + app 43.

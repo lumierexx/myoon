@@ -14,7 +14,7 @@ Pemisahan modul membuat aturan "NewPipe hanya di provider YouTube" ditegakkan ol
 
 - `CatalogProvider`: mencari lagu, mengambil detail lagu, dan mengambil lagu terkait.
 - `StreamResolver`: mengubah `TrackId` menjadi `ResolvedStream` (URL, waktu kedaluwarsa, header). Kegagalan dilaporkan dengan `StreamResolveException` beserta alasannya (`LOGIN_REQUIRED`, `BOT_CHECK`, dan lainnya), lalu ditampilkan apa adanya ke pengguna.
-- `AccountProvider`: sesi login opsional. Aplikasi harus tetap bisa dipakai penuh dalam keadaan `SignedOut`.
+- `AccountProvider`: sesi login opsional. Aplikasi harus tetap bisa dipakai penuh dalam keadaan `SignedOut`. Sejak 1.1, `AccountCatalog` (`:core`) dan `YouTubeMusicAccount` (`:provider-youtube`) membaca playlist, lagu disukai, dan beranda akun. Satu-satunya tulisan adalah suka/batal suka. Sesi disimpan oleh `AccountRepository`/`SessionStore` (`:app`).
 
 ## Playback
 

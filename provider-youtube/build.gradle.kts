@@ -19,6 +19,7 @@ kotlin {
 dependencies {
     api(project(":core"))
     implementation(libs.newpipe.extractor)
+    implementation(libs.nanojson)
     api(libs.okhttp)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

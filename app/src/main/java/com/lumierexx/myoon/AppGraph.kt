@@ -10,6 +10,11 @@ import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
 import com.lumierexx.myoon.data.MusicCheck
+import com.lumierexx.myoon.data.account.AccountRepository
+import com.lumierexx.myoon.data.account.KeystoreCipher
+import com.lumierexx.myoon.data.account.SessionStore
+import com.lumierexx.myoon.data.account.clearWebViewData
+import com.lumierexx.myoon.provider.youtube.YouTubeMusicAccount
 import com.lumierexx.myoon.data.PlaylistImporter
 import com.lumierexx.myoon.data.backup.BackupRepository
 import com.lumierexx.myoon.data.lyrics.LrclibSource
@@ -48,6 +53,13 @@ class AppGraph(private val app: Context) {
     val importer by lazy { PlaylistImporter(database, router) }
     val queueStore by lazy { QueueStore(database) }
     val discover by lazy { DiscoverRepository(database, catalog) }
+    /** Optional YouTube Music sign-in (1.1): encrypted session under no_backup. */
+    val account by lazy {
+        AccountRepository(
+            SessionStore(File(app.noBackupFilesDir, "session.bin"), KeystoreCipher()),
+            YouTubeMusicAccount(http),
+        ) { clearWebViewData(app) }
+    }
     val musicCheck by lazy { MusicCheck(database, catalog, { discover.blocked }) }
     val autoDj by lazy {
         AutoDjController(discover) { base ->

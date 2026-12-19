@@ -58,7 +58,15 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     fun playlistTracks(id: Long): Flow<List<Track>> = repo.playlistTracks(id)
 
     fun setLiked(track: Track, liked: Boolean) {
-        viewModelScope.launch { repo.setLiked(track, liked) }
+        viewModelScope.launch {
+            repo.setLiked(track, liked)
+            // Signed in: the like also goes to the account, once. A failure is shown, not retried.
+            val account = app.appGraph.account
+            if (account.signedIn) {
+                val ok = runCatching { account.setLiked(track, liked) }.onFailure { if (it is CancellationException) throw it }.isSuccess
+                if (!ok) toast(app.getString(if (liked) R.string.account_like_failed else R.string.account_unlike_failed), long = true)
+            }
+        }
     }
 
     fun toggleLiked(track: Track) = setLiked(track, track.id.value !in state.value.likedIds)

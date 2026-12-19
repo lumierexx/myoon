@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.ui.account
+
+import android.app.Application
+import android.widget.Toast
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.lumierexx.myoon.R
+import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.provider.AccountException
+import com.lumierexx.myoon.core.provider.AccountPlaylist
+import com.lumierexx.myoon.core.provider.AccountProblem
+import com.lumierexx.myoon.core.provider.AccountShelf
+import com.lumierexx.myoon.core.provider.AccountState
+import com.lumierexx.myoon.core.discover.AutoPickFilter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Loading state of one account read. */
+sealed interface Load<out T> {
+    data object Loading : Load<Nothing>
+    data class Ready<T>(val value: T) : Load<T>
+    data class Failed(val problem: AccountProblem) : Load<Nothing>
+}
+
+data class AccountUi(
+    val state: AccountState = AccountState.SignedOut,
+    val playlists: Load<List<AccountPlaylist>>? = null,
+    /** The open account playlist and its songs. */
+    val open: Pair<AccountPlaylist, Load<List<Track>>>? = null,
+    val shelves: List<AccountShelf> = emptyList(),
+    val signingIn: Boolean = false,
+) {
+    val signedIn: Boolean get() = state is AccountState.SignedIn
+    val name: String? get() = (state as? AccountState.SignedIn)?.displayName
+}
+
+/** Sign-in, sign-out and the account's lists for Profil, Koleksi and Beranda. Nothing is cached on disk. */
+class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
+    private val account = app.appGraph.account
+    private val _ui = MutableStateFlow(AccountUi())
+    val ui: StateFlow<AccountUi> = _ui.asStateFlow()
+    private var openJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            account.load()
+            account.state.collect { s ->
+                _ui.update { it.copy(state = s) }
+                if (s is AccountState.SignedIn) refresh() else _ui.update { AccountUi(state = s) }
+            }
+        }
+    }
+
+    /** Reads playlists and home recommendations again. */
+    fun refresh() {
+        if (!account.signedIn) return
+        _ui.update { it.copy(playlists = Load.Loading) }
+        viewModelScope.launch {
+            val playlists = attempt { account.playlists() }
+            _ui.update { it.copy(playlists = playlists) }
+            val home = attempt { account.home() }
+            if (home is Load.Ready) {
+                // Recommendations follow the same music-only rule as Auto-DJ: no Shorts, live or plain videos.
+                val shelves = home.value.map { s -> s.copy(tracks = s.tracks.filter(AutoPickFilter::musicKind)) }.filter { it.tracks.size >= 3 }
+                _ui.update { it.copy(shelves = shelves) }
+            }
+        }
+    }
+
+    fun openPlaylist(playlist: AccountPlaylist?) {
+        openJob?.cancel()
+        if (playlist == null) {
+            _ui.update { it.copy(open = null) }
+            return
+        }
+        _ui.update { it.copy(open = playlist to Load.Loading) }
+        openJob = viewModelScope.launch {
+            val tracks = attempt { account.playlistTracks(playlist.id) }
+            _ui.update { if (it.open?.first?.id == playlist.id) it.copy(open = playlist to tracks) else it }
+        }
+    }
+
+    /** Called by the sign-in screen with the cookies its page left; [onDone] gets null on success. */
+    fun completeLogin(cookies: String, onDone: (AccountProblem?) -> Unit) {
+        _ui.update { it.copy(signingIn = true) }
+        viewModelScope.launch {
+            val problem = account.completeLogin(cookies)
+            _ui.update { it.copy(signingIn = false) }
+            onDone(problem)
+        }
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            account.signOut()
+            toast(R.string.account_signed_out)
+        }
+    }
+
+    private suspend fun <T> attempt(block: suspend () -> T): Load<T> = try {
+        Load.Ready(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: AccountException) {
+        if (e.problem == AccountProblem.Expired) toast(R.string.account_expired)
+        Load.Failed(e.problem)
+    } catch (e: Exception) {
+        Load.Failed(AccountProblem.Unknown)
+    }
+
+    private fun toast(text: Int) = Toast.makeText(app, text, Toast.LENGTH_LONG).show()
+}

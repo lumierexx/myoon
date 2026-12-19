@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.account.AccountUi
 import com.lumierexx.myoon.ui.components.BackgroundWaves
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.RowDivider
@@ -73,8 +74,13 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     onBackup: (Uri) -> Unit = {},
     onRestore: (Uri) -> Unit = {},
+    account: AccountUi = AccountUi(),
+    onSignIn: () -> Unit = {},
+    onSignOut: () -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var warnSignIn by rememberSaveable { mutableStateOf(false) }
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     // Android's own file picker: the person chooses where the backup goes and which file to restore.
     val createFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let(onBackup)
@@ -108,8 +114,9 @@ fun ProfileScreen(
                 Spacer(Modifier.width(48.dp))
             }
             Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.xl)) {
-                Identity()
+                Identity(account.name.takeIf { account.signedIn })
                 Stats(state, onOpenCollection)
+                AccountCard(account, onSignIn = { warnSignIn = true }, onSignOut = { confirmSignOut = true })
                 Settings(
                     state = state,
                     lightMode = lightMode,
@@ -123,6 +130,24 @@ fun ProfileScreen(
             }
         }
     }
+    if (warnSignIn) {
+        // Risk first (design rule): unofficial, the session can end, the account can be limited.
+        MyoonDialog(stringResource(R.string.account_warning_title), { warnSignIn = false }, confirm = stringResource(R.string.account_warning_continue) to {
+            warnSignIn = false
+            onSignIn()
+        }) {
+            Text(stringResource(R.string.account_warning_body), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
+        }
+    }
+    if (confirmSignOut) {
+        ConfirmDialog(
+            title = stringResource(R.string.account_sign_out_title),
+            body = stringResource(R.string.account_sign_out_body),
+            confirm = stringResource(R.string.account_sign_out),
+            onConfirm = onSignOut,
+            onDismiss = { confirmSignOut = false },
+        )
+    }
     if (confirmClear) {
         ConfirmDialog(
             title = stringResource(R.string.history_clear_title),
@@ -134,9 +159,9 @@ fun ProfileScreen(
     }
 }
 
-/** 84 dp circle: the person icon instead of a photo; no name without an account. */
+/** 84 dp circle: the person icon instead of a photo; the account name only when signed in. */
 @Composable
-private fun Identity() {
+private fun Identity(accountName: String?) {
     Column(
         Modifier.fillMaxWidth().padding(top = Space.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -147,8 +172,32 @@ private fun Identity() {
             contentAlignment = Alignment.Center,
         ) { Icon(Symbols.Person, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(36.dp)) }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(stringResource(R.string.profile_name), style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, textAlign = TextAlign.Center)
-            Text(stringResource(R.string.profile_subtitle), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center)
+            Text(accountName ?: stringResource(R.string.profile_name), style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, textAlign = TextAlign.Center)
+            Text(stringResource(if (accountName != null) R.string.account_profile_subtitle else R.string.profile_subtitle), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** Optional YouTube Music sign-in: one row, "Masuk" or "Keluar". */
+@Composable
+private fun AccountCard(account: AccountUi, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+    val shape = RoundedCornerShape(Radius.x2l)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MyoonColors.SurfaceSecondary, shape)
+            .border(1.dp, MyoonColors.Outline, shape),
+    ) {
+        if (account.signedIn) {
+            SettingRow(
+                Symbols.Logout,
+                stringResource(R.string.account_sign_out),
+                stringResource(R.string.account_signed_in_as, account.name ?: stringResource(R.string.account_unnamed)),
+                onSignOut,
+            )
+        } else {
+            SettingRow(Symbols.Login, stringResource(R.string.account_sign_in), stringResource(R.string.account_sign_in_sub), onSignIn)
         }
     }
 }
