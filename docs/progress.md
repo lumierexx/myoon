@@ -468,3 +468,9 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Tekan:** satu modifier `pressScale` (`ui/components/Press.kt`). Tombol, chip, dan kartu kecil mengecil ke 0,92, baris dan kartu lebar ke 0,97, lalu kembali dengan pegas. Hanya layer yang berubah. Ikon putar/jeda dan suka berganti dengan fade dan skala.
 - **Buka Lirik:** layar Lirik membesar dari kartu "Pratinjau lirik" (340 ms; menutup 300 ms). Klip dan sudut kartu berubah di layer, dan header (sampul kecil, judul) bergerak dari atas kartu ke tempatnya. Daftar lirik disembunyikan sampai posisi pertamanya siap, jadi tidak ada lompatan.
 - **Baris lirik:** daftar meluncur ke baris baru (520 ms). Baris aktif menyala dan membesar 3 % dalam 380 ms, baris sebelumnya meredup. Saat pengguna menggulir, daftar berhenti mengikuti lalu lanjut 3 detik setelah berhenti. Perpindahan baris hanya me-recompose dua baris yang terlibat.
+
+### Eksperimen liquid glass (branch `liquid-glass`, 2026-12-20)
+
+- Backdrop 2.0.2 (Apache-2.0) dipakai untuk dock dan mini player, Android 13+ di luar Mode Ringan. Bisa dimatikan lewat `LiquidGlass.ENABLED`.
+- Scroll Beranda di release, 12 geser dalam 30 detik. Build main: jank 0,32 %, p90 19 ms, p99 24 ms, GPU p90 8 ms. Build liquid: jank 0,51 %, p90 21 ms, p99 26 ms, GPU p90 10 ms. Kenaikannya kecil, dan pengukuran liquid diambil tepat setelah aplikasi dibuka (gambar masih dimuat).
+- Pemutar 30 detik di main, lagu berjalan: 1806 frame, jank 0,06 %.
