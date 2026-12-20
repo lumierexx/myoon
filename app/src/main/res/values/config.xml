@@ -3,5 +3,5 @@
 <resources>
     <!-- Public source repository (GPLv3 Corresponding Source). Leave empty until the
          repository is pushed; the "Kode sumber" row in Tentang stays hidden while empty. -->
-    <string name="source_url" translatable="false"></string>
+    <string name="source_url" translatable="false">https://github.com/lumierexx/myoon</string>
 </resources>
