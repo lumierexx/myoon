@@ -35,7 +35,7 @@ fun Track.toMediaItem(): MediaItem =
                 .setArtist(artist)
                 .setAlbumTitle(album)
                 .setDurationMs(durationMs)
-                .setArtworkUri(artworkUrl?.let(Uri::parse))
+                .setArtworkUri((artworkUrl ?: fallbackCover(id))?.let(Uri::parse))
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -55,3 +55,7 @@ fun MediaItem.toTrack(): Track {
         artworkUrl = meta.artworkUri?.toString(),
     )
 }
+
+/** A catalog song without a cover URL still has the video's own thumbnail. */
+private fun fallbackCover(id: TrackId): String? =
+    if (id.isLocal || id.value.startsWith("uji-")) null else "https://i.ytimg.com/vi/${id.value}/hqdefault.jpg"

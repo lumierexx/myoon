@@ -496,13 +496,16 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
             ) {
-                ArtistScreen(
-                    ui = artistUi,
-                    currentTrackId = current?.mediaId,
-                    onPlay = { tracks, i -> vm.playTracks(tracks, i) },
-                    onRetry = artistVm::retry,
-                    onClose = { artistOpen = false },
-                )
+                // Overlays are not part of the recorded page: plain glass, not a lens of what lies under them.
+                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
+                    ArtistScreen(
+                        ui = artistUi,
+                        currentTrackId = current?.mediaId,
+                        onPlay = { tracks, i -> vm.playTracks(tracks, i) },
+                        onRetry = artistVm::retry,
+                        onClose = { artistOpen = false },
+                    )
+                }
             }
 
             AnimatedVisibility(
@@ -510,14 +513,17 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
             ) {
-                account.recap?.let { recap ->
-                    RecapScreen(
-                        playlist = recap,
-                        load = account.recapTracks,
-                        currentTrackId = current?.mediaId,
-                        onPlay = { tracks, i -> collectionActions.play(tracks, i, collection = true) },
-                        onClose = { recapOpen = false },
-                    )
+                // Overlays are not part of the recorded page: plain glass, not a lens of what lies under them.
+                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
+                    account.recap?.let { recap ->
+                        RecapScreen(
+                            playlist = recap,
+                            load = account.recapTracks,
+                            currentTrackId = current?.mediaId,
+                            onPlay = { tracks, i -> collectionActions.play(tracks, i, collection = true) },
+                            onClose = { recapOpen = false },
+                        )
+                    }
                 }
             }
 
@@ -592,14 +598,17 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
             ) {
-                EqualizerScreen(
-                    settings = eq,
-                    onEnabled = prefs::setEqEnabled,
-                    onPreset = prefs::setEqPreset,
-                    onCustom = prefs::setEqCustom,
-                    onBass = prefs::setEqBass,
-                    onClose = { eqOpen = false },
-                )
+                // Overlays are not part of the recorded page: plain glass, not a lens of what lies under them.
+                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
+                    EqualizerScreen(
+                        settings = eq,
+                        onEnabled = prefs::setEqEnabled,
+                        onPreset = prefs::setEqPreset,
+                        onCustom = prefs::setEqCustom,
+                        onBass = prefs::setEqBass,
+                        onClose = { eqOpen = false },
+                    )
+                }
             }
 
             addTarget?.let { track ->

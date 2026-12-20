@@ -247,11 +247,7 @@ class YouTubeMusicProvider(
     private fun loudnessOf(extractor: StreamExtractor): Float? = runCatching {
         val field = extractor.javaClass.getDeclaredField("playerResponse").apply { isAccessible = true }
         val response = field.get(extractor) as? JsonObject ?: return null
-        val config = response.getObject("playerConfig").getObject("audioConfig")
-        when {
-            config.has("loudnessDb") -> config.getDouble("loudnessDb").toFloat()
-            else -> null
-        }
+        loudnessFrom(response.getObject("playerConfig").getObject("audioConfig"))
     }.getOrNull()
 
     /** Kind from what the item carries: Shorts and live flags, then "- Topic" channels for songs. */
@@ -335,6 +331,21 @@ class YouTubeMusicProvider(
                         .thenByDescending { it.averageBitrate },
                 )
                 .firstOrNull()
+
+        /**
+         * Loudness against the reference in dB (positive = louder). Older responses carry
+         * `loudnessDb`; current ones the song's absolute loudness and the target, in LKFS.
+         */
+        internal fun loudnessFrom(config: JsonObject): Float? {
+            if (config.has("loudnessDb")) return config.getDouble("loudnessDb").toFloat()
+            val absolute = when {
+                config.has("trackAbsoluteLoudnessLkfs") -> config.getDouble("trackAbsoluteLoudnessLkfs")
+                config.has("perceptualLoudnessDb") -> config.getDouble("perceptualLoudnessDb")
+                else -> return null
+            }
+            val target = if (config.has("loudnessTargetLkfs")) config.getDouble("loudnessTargetLkfs") else -14.0
+            return (absolute - target).toFloat()
+        }
 
         internal fun bestImage(images: List<Image>): String? =
             images.maxByOrNull { it.height.coerceAtLeast(0) * 10_000 + it.width.coerceAtLeast(0) }?.url

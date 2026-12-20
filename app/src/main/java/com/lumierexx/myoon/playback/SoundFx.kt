@@ -136,7 +136,7 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
         a.player.volume = a.level * s.volume
         setBoost(a, s.boostMb)
         val id = a.player.currentMediaItem?.mediaId
-        val line = "normalize ${if (normalize()) "on" else "off"}: loudness=${LoudnessTable[id]} volume=${"%.2f".format(s.volume)} boost=${s.boostMb} mB" +
+        val line = "normalize ${if (normalize()) "on" else "off"}: loudness=${LoudnessTable[id]?.let { "%.1f".format(it) }} volume=${"%.2f".format(s.volume)} boost=${s.boostMb} mB" +
             " eq=${if (eq().enabled) eq().preset.key + a.levels else "off"}"
         if (line != a.lastLog) {
             a.lastLog = line
