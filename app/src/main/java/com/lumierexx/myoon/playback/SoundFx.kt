@@ -55,6 +55,15 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
         var lastLog: String? = null
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = apply(this)
+
+        // The effect engine can refuse a session that has no audio yet (error -3, seen on
+        // the crossfade's ending player): try again once the player really plays.
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying && effectsFailed) {
+                releaseEffects(this)
+                apply(this)
+            }
+        }
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             releaseEffects(this)
             apply(this)
@@ -123,8 +132,8 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
             if (b.strengthSupported) b.setStrength(settings.bass.coerceIn(0, 1000).toShort())
             b.enabled = settings.bass > 0
         } catch (e: Exception) {
-            // No effects on this device or session: playback goes on without them.
-            Log.w(TAG, "equalizer unavailable", e)
+            // No effects on this device or session (yet): playback goes on without them.
+            Log.w(TAG, "equalizer unavailable: ${e.message}")
             a.effectsFailed = true
             a.levels = emptyList()
         }
