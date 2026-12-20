@@ -39,6 +39,8 @@ data class AccountUi(
     val shelves: List<AccountShelf> = emptyList(),
     /** The account's YouTube Music Recap playlist, when its home or library has one. */
     val recap: AccountPlaylist? = null,
+    /** Songs of [recap], once its page asked for them. */
+    val recapTracks: Load<List<Track>>? = null,
     val signingIn: Boolean = false,
 ) {
     val signedIn: Boolean get() = state is AccountState.SignedIn
@@ -81,6 +83,22 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
             val recap = Recap.find(homeLists, library)
             Log.i(TAG, "recap: home=${homeLists.any(Recap::isRecap)} library=${library.any(Recap::isRecap)} (home lists ${homeLists.size}, library ${library.size})")
             _ui.update { it.copy(recap = recap) }
+        }
+    }
+
+    /** Reads the Recap playlist's songs (read only); logs the outcome without names. */
+    fun loadRecap() {
+        val recap = _ui.value.recap ?: return
+        if (_ui.value.recapTracks is Load.Ready) return
+        _ui.update { it.copy(recapTracks = Load.Loading) }
+        viewModelScope.launch {
+            val tracks = attempt { account.playlistTracks(recap.id) }
+            Log.i(TAG, "recap songs: " + when (tracks) {
+                is Load.Ready -> "${tracks.value.size}"
+                is Load.Failed -> "failed (${tracks.problem})"
+                Load.Loading -> "loading"
+            })
+            _ui.update { it.copy(recapTracks = tracks) }
         }
     }
 

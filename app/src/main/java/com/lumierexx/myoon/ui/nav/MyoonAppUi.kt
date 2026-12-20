@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.ui.about.AboutScreen
+import com.lumierexx.myoon.ui.account.RecapScreen
 import com.lumierexx.myoon.ui.components.DockTab
 import com.lumierexx.myoon.ui.components.FloatingDock
 import com.lumierexx.myoon.ui.components.GlassEnvironment
@@ -121,6 +122,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    var recapOpen by rememberSaveable { mutableStateOf(false) }
     var signInOpen by rememberSaveable { mutableStateOf(false) }
     // One menu colour for the shell and Profil, so switching menus or opening Profil blends it.
     val menuTint = animateMenuTint(tab, profileOpen)
@@ -153,13 +155,14 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     LaunchedEffect(current?.mediaId, lyricsWanted) { if (lyricsWanted) lyricsVm.follow(current?.toTrack()) }
     LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
 
-    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen
+    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapOpen
     // Another screen or list always starts with the full dock.
     LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen) { dockScroll.expand() }
     BackHandler(enabled = signInOpen) { signInOpen = false }
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
+    BackHandler(enabled = recapOpen && !playerOpen) { recapOpen = false }
     BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
     BackHandler(enabled = !overlay && tab == DockTab.Collection && openPlaylistId != null) { openPlaylistId = null }
     BackHandler(enabled = !overlay && tab != DockTab.Home && !(tab == DockTab.Collection && openPlaylistId != null)) { tab = DockTab.Home }
@@ -310,8 +313,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             accountShelves = account.shelves,
                             recap = account.recap.takeIf { account.signedIn },
                             onOpenRecap = {
-                                accountVm.openPlaylist(account.recap)
-                                openCollection(CollectionFilter.Account)
+                                recapOpen = true
+                                accountVm.loadRecap()
                             },
                         )
                         DockTab.Search -> SearchScreen(
@@ -442,6 +445,22 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         openCollection(CollectionFilter.Account)
                     },
                 )
+            }
+
+            AnimatedVisibility(
+                visible = recapOpen && account.recap != null,
+                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+            ) {
+                account.recap?.let { recap ->
+                    RecapScreen(
+                        playlist = recap,
+                        load = account.recapTracks,
+                        currentTrackId = current?.mediaId,
+                        onPlay = { tracks, i -> collectionActions.play(tracks, i, collection = true) },
+                        onClose = { recapOpen = false },
+                    )
+                }
             }
 
             AnimatedVisibility(
