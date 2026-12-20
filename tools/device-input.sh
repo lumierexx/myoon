@@ -9,10 +9,14 @@
 #   tools/device-input.sh tap X Y
 #   tools/device-input.sh swipe X1 Y1 X2 Y2 [MS]
 #   tools/device-input.sh motion DOWN|MOVE|UP|CANCEL X Y
-#   tools/device-input.sh key KEYCODE            (BACK, HOME, ...)
+#   tools/device-input.sh key KEYCODE            (HOME, ...; never BACK, see below)
 #   tools/device-input.sh text STRING
 #   tools/device-input.sh tapText REGEX          (first node whose text/description matches)
 #   tools/device-input.sh check                  (only the foreground check)
+#
+# Back is never sent: on Myōon's top screen it leaves the app. To close a screen, tap
+# its close button in the app. `key BACK` (or KEYCODE_BACK, 4) sends nothing and
+# exits with 4, so a calling script stops there.
 #
 # The device is chosen with ANDROID_SERIAL; its address lives in git-ignored notes.
 set -euo pipefail
@@ -42,7 +46,14 @@ case "$cmd" in
         # Only a gesture's start is guarded; its later events belong to the same gesture.
         [[ "$1" == DOWN ]] && guard
         "$ADB" shell input motionevent "$1" "$2" "$3" ;;
-    key) guard; "$ADB" shell input keyevent "$1" ;;
+    key)
+        code=$(tr '[:lower:]' '[:upper:]' <<<"${1:-}")
+        code=${code#KEYCODE_}
+        if [[ "$code" == BACK || "$code" == 4 ]]; then
+            echo "STOP: Back is never sent; tap the screen's close button instead. No input sent." >&2
+            exit 4
+        fi
+        guard; "$ADB" shell input keyevent "$1" ;;
     text) guard; "$ADB" shell input text "$1" ;;
     tapText)
         guard
