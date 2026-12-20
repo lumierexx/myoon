@@ -279,12 +279,23 @@ fun CollectionScreen(
                             }
                         }
                         playlists.forEach { add(Card.OfPlaylist(it)) }
+                        // Signed in: the account's playlists too (liked songs stay under their own chip).
+                        if (account.signedIn) {
+                            (account.playlists as? Load.Ready)?.value.orEmpty()
+                                .filter { it.id != AccountCatalog.LIKED && (q.isEmpty() || it.name.contains(q, true)) }
+                                .let { if (sort == SortOrder.Name) it.sortedBy { p -> p.name.lowercase(Locale.ROOT) } else it }
+                                .forEach { add(Card.OfAccount(it)) }
+                        }
                     }
                     val onCard: (Card) -> Unit = { card ->
                         when (card) {
                             is Card.Liked -> onFilter(CollectionFilter.Liked)
                             is Card.History -> onFilter(CollectionFilter.History)
                             is Card.OfPlaylist -> onOpenPlaylist(card.playlist.id)
+                            is Card.OfAccount -> {
+                                onFilter(CollectionFilter.Account)
+                                onOpenAccountPlaylist(card.playlist)
+                            }
                         }
                     }
                     when {
@@ -297,7 +308,7 @@ fun CollectionScreen(
                                 action = stringResource(R.string.playlist_new) to { creating = true },
                             )
                         }
-                        shownFilter == CollectionFilter.Playlists && state.playlists.isEmpty() -> item(key = "empty") {
+                        shownFilter == CollectionFilter.Playlists && cards.isEmpty() && q.isEmpty() -> item(key = "empty") {
                             StatePanel(
                                 Symbols.PlaylistAdd,
                                 stringResource(R.string.playlists_empty_title),
@@ -375,6 +386,11 @@ private sealed interface Card {
 
     data class OfPlaylist(val playlist: Playlist) : Card {
         override val key get() = "p${playlist.id}"
+    }
+
+    /** A playlist of the signed-in YouTube Music account (read only), listed after Myōon's own. */
+    data class OfAccount(val playlist: AccountPlaylist) : Card {
+        override val key get() = "a${playlist.id}"
     }
 }
 
@@ -477,6 +493,7 @@ private fun GridCard(card: Card, modifier: Modifier, onClick: () -> Unit) {
             ) { Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(40.dp)) }
             is Card.History -> Artwork(card.artworkUrl, art, shape)
             is Card.OfPlaylist -> PlaylistCover(card.playlist.artworks, art, shape)
+            is Card.OfAccount -> Artwork(card.playlist.artworkUrl, art, shape)
         }
         OneLine(cardTitle(card), MyoonType.SongTitle, MyoonColors.TextPrimary)
         OneLine(cardSubtitle(card, grid = true), MyoonType.ArtistName, MyoonColors.TextSecondary)
@@ -503,6 +520,7 @@ private fun ListCard(card: Card, onClick: () -> Unit) {
             }
             is Card.History -> Artwork(card.artworkUrl, art, shape)
             is Card.OfPlaylist -> PlaylistCover(card.playlist.artworks, art, shape)
+            is Card.OfAccount -> Artwork(card.playlist.artworkUrl, art, shape)
         }
         Column(Modifier.weight(1f)) {
             OneLine(cardTitle(card), MyoonType.SongTitle, MyoonColors.TextPrimary)
@@ -517,6 +535,7 @@ private fun cardTitle(card: Card): String = when (card) {
     is Card.Liked -> stringResource(R.string.liked_songs)
     is Card.History -> stringResource(R.string.play_history)
     is Card.OfPlaylist -> card.playlist.name
+    is Card.OfAccount -> card.playlist.name
 }
 
 @Composable
@@ -524,6 +543,7 @@ private fun cardSubtitle(card: Card, grid: Boolean): String = when (card) {
     is Card.Liked -> if (grid) songCount(card.count) else stringResource(R.string.kind_playlist, songCount(card.count))
     is Card.History -> lastPlayedText(card.lastPlayedAt)
     is Card.OfPlaylist -> stringResource(R.string.kind_playlist, songCount(card.playlist.trackCount))
+    is Card.OfAccount -> card.playlist.subtitle ?: stringResource(R.string.account_filter)
 }
 
 @Composable
