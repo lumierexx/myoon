@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -244,7 +243,6 @@ fun NavPill(
             Box(
                 Modifier
                     .matchParentSize()
-                    .wrapContentSize(Alignment.TopStart, unbounded = true)
                     .layout { measurable, constraints ->
                         val outerH = constraints.maxHeight
                         val l = lift.value
@@ -252,7 +250,8 @@ fun NavPill(
                         val w = (cellPx * (1f + 0.10f * l)).coerceAtLeast(1f)
                         val hh = (h + (outerH - 2 * rimPx - h) * l).coerceAtLeast(1f)
                         val placeable = measurable.measure(Constraints.fixed(w.roundToInt(), hh.roundToInt()))
-                        layout(placeable.width, placeable.height) {
+                        // Takes the pill's full (bounded) size; the lens is placed inside it.
+                        layout(constraints.maxWidth, outerH) {
                             placeable.place((inset + x.value + (cellPx - w) / 2).roundToInt(), ((outerH - hh) / 2).roundToInt())
                         }
                     }
