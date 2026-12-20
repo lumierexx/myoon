@@ -119,6 +119,7 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.haze)
     implementation(libs.haze.blur)
+    implementation(libs.backdrop)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     // Already on the classpath through Coil; declared for LRCLIB calls.

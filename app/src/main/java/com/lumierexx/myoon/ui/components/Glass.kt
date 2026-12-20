@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.ui.theme.MyoonColors
+import com.kyant.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -29,8 +30,9 @@ import kotlin.math.sin
 /**
  * Where glass panels blur from, and whether "Mode ringan" turned blur off.
  * Null state (previews, tests): glass falls back to the solid surface.
+ * [liquid]: the page the dock refracts, when [LiquidGlass] is available; else null.
  */
-data class GlassEnvironment(val hazeState: HazeState?, val lightMode: Boolean)
+data class GlassEnvironment(val hazeState: HazeState?, val lightMode: Boolean, val liquid: Backdrop? = null)
 
 val LocalGlass = compositionLocalOf { GlassEnvironment(hazeState = null, lightMode = false) }
 
@@ -107,6 +109,11 @@ fun Modifier.silverGlass(
     look: GlassLook = SilverLook,
 ): Modifier {
     val env = LocalGlass.current
+    // Dock and mini player: liquid glass where available (Android 13+, not Mode ringan).
+    val liquid = env.liquid
+    if (look == DockLook && liquid != null && LiquidGlass.available(env.lightMode)) {
+        return liquidGlass(liquid, shape, sheen, sheenDegrees)
+    }
     val blur = env.hazeState != null && !env.lightMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val style = HazeBlurStyle {
         blurEnabled(true)

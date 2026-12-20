@@ -55,6 +55,10 @@ import com.lumierexx.myoon.ui.components.DockTab
 import com.lumierexx.myoon.ui.components.FloatingDock
 import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
+import com.lumierexx.myoon.ui.components.LiquidGlass
+import com.lumierexx.myoon.ui.components.rememberPageBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.lumierexx.myoon.ui.components.LocalBackdropVisible
 import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
@@ -234,12 +238,23 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         }
     }
 
+    // Liquid glass (dock and mini player): the tabs and Profil, recorded for the dock to refract.
+    val liquidOn = LiquidGlass.available(lightMode)
+    val tabsBackdrop = rememberPageBackdrop()
+    val profileBackdrop = rememberPageBackdrop()
+    val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop)
     CompositionLocalProvider(
-        LocalGlass provides GlassEnvironment(haze, lightMode),
+        LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null),
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
     ) {
         Box(Modifier.fillMaxSize().background(MyoonColors.Surface)) {
-            Box(Modifier.fillMaxSize().hazeSource(haze).nestedScroll(dockScroll.connection)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (liquidOn) Modifier.layerBackdrop(tabsBackdrop) else Modifier)
+                    .hazeSource(haze)
+                    .nestedScroll(dockScroll.connection),
+            ) {
                 // Each menu has its own colour at the top; switching menus blends it over.
                 TopTint({ menuTint.value })
                 // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
@@ -349,7 +364,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onSignOut = accountVm::signOut,
                     bottomPadding = bottomPadding,
                     // Profil keeps the dock above it (design), so it is also a blur source.
-                    modifier = Modifier.hazeSource(haze, zIndex = 1f),
+                    modifier = Modifier
+                        .then(if (liquidOn) Modifier.layerBackdrop(profileBackdrop) else Modifier)
+                        .hazeSource(haze, zIndex = 1f),
                 )
             }
 
