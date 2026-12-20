@@ -238,6 +238,9 @@ interface MusicCheckDao {
     @Query("SELECT trackId FROM music_check WHERE music = 0")
     fun notMusic(): Flow<List<String>>
 
+    @Query("DELETE FROM music_check WHERE music = 0")
+    suspend fun clearNotMusic()
+
     @Query("SELECT trackId FROM music_check WHERE trackId IN (:ids)")
     suspend fun checked(ids: List<String>): List<String>
 

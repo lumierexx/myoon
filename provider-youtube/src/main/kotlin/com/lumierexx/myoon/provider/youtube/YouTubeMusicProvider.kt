@@ -176,10 +176,12 @@ class YouTubeMusicProvider(
     private fun noteCategory(id: TrackId, extractor: StreamExtractor): Boolean? {
         val category = runCatching { extractor.category }.getOrNull().orEmpty()
         val topic = runCatching { extractor.uploaderName }.getOrNull().orEmpty().endsWith(TOPIC_SUFFIX)
+        // DJ remixes and covers are often filed under Entertainment or People & Blogs: only
+        // categories that are clearly something else count as "not music".
         val music = when {
             topic || category.equals(MUSIC_CATEGORY, ignoreCase = true) -> true
-            category.isBlank() -> return null
-            else -> false
+            NON_MUSIC_CATEGORIES.any { it.equals(category, ignoreCase = true) } -> false
+            else -> return null
         }
         synchronized(musicVerdicts) { musicVerdicts[id] = music }
         return music
@@ -303,6 +305,10 @@ class YouTubeMusicProvider(
         /** YouTube Music radio of one song. */
         private const val MUSIC_RADIO = "RDAMVM"
         private const val MUSIC_CATEGORY = "Music"
+        private val NON_MUSIC_CATEGORIES = listOf(
+            "Gaming", "News & Politics", "Education", "Howto & Style", "Science & Technology", "Sports",
+            "Autos & Vehicles", "Pets & Animals", "Travel & Events", "Nonprofits & Activism",
+        )
         private val LIVE_TYPES = setOf(StreamType.LIVE_STREAM, StreamType.AUDIO_LIVE_STREAM, StreamType.POST_LIVE_STREAM, StreamType.POST_LIVE_AUDIO_STREAM)
 
         /** "Sal Priadi - Gala bunga matahari" by Sal Priadi → "Gala bunga matahari". */

@@ -8,6 +8,7 @@ import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.data.db.MusicCheckEntity
 import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.db.SettingEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -24,7 +25,7 @@ import kotlinx.coroutines.sync.withLock
  * the song stays in.
  */
 class MusicCheck(
-    db: MyoonDatabase,
+    private val db: MyoonDatabase,
     private val catalog: CatalogProvider,
     private val blocked: () -> Boolean = { false },
     private val now: () -> Long = System::currentTimeMillis,
@@ -35,8 +36,20 @@ class MusicCheck(
     /** Songs known not to be music. */
     val notMusic: Flow<Set<TrackId>> = dao.notMusic().map { ids -> ids.mapTo(HashSet(), ::TrackId) }
 
+    /**
+     * Until 2026-12-20 every category other than Music counted as "not music", which hid
+     * DJ remixes and covers the listener played. Those verdicts are dropped once.
+     */
+    private suspend fun dropOldVerdicts() {
+        val prefs = db.prefs()
+        if (prefs.settingNow(KEY_RULES) == RULES_VERSION) return
+        dao.clearNotMusic()
+        prefs.putSetting(SettingEntity(KEY_RULES, RULES_VERSION))
+    }
+
     /** Looks up the songs of [tracks] not checked yet (at most [MAX_CHECKS] per call). */
     suspend fun check(tracks: List<Track>) = lookups.withLock {
+        dropOldVerdicts()
         val ids = tracks.map { it.id }.distinct()
         if (ids.isEmpty() || blocked()) return@withLock
         val checked = dao.checked(ids.map { it.value }).toHashSet()
@@ -51,6 +64,8 @@ class MusicCheck(
     private companion object {
         const val TAG = "MyoonMusicCheck"
         const val MAX_CHECKS = 6
+        const val KEY_RULES = "music_check_rules"
+        const val RULES_VERSION = "2"
     }
 }
 
