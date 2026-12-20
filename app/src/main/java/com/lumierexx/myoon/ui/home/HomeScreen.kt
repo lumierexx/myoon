@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.components.glassControl
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.ui.components.AccountButton
@@ -315,9 +316,8 @@ private fun QuickTileView(tile: QuickTile, modifier: Modifier, onClick: () -> Un
         modifier
             .pressScale(press)
             .heightIn(min = 52.dp)
+            .glassControl(shape)
             .clip(shape)
-            .background(MyoonColors.SurfaceSecondary)
-            .border(1.dp, MyoonColors.Outline, shape)
             .clickable(press, LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(end = Space.sm),
         verticalAlignment = Alignment.CenterVertically,

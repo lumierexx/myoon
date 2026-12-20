@@ -24,9 +24,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,7 +140,6 @@ fun NavPill(
     fun slotOf(i: Int) = i * cellPx
     fun indexAt(px: Float) = ((px - inset) / cellPx).toInt().coerceIn(0, tabs.lastIndex)
     val settle = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
-    val followSpring = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessHigh)
 
     // Finger position the lifted lens follows (px, like x).
     var dragTarget by remember { mutableFloatStateOf(0f) }
@@ -327,7 +326,12 @@ fun NavPill(
                                     if (shown.value == 0f) x.snapTo(dragTarget)
                                     launch { shown.animateTo(1f, tween(120)) }
                                     launch { lift.animateTo(1f, settle) }
-                                    snapshotFlow { dragTarget }.collectLatest { x.animateTo(it, followSpring) }
+                                    // Follows the finger every frame, eased so the first jump to it glides.
+                                    while (isActive) {
+                                        withFrameNanos { }
+                                        val d = dragTarget - x.value
+                                        x.snapTo(if (kotlin.math.abs(d) < 0.5f) dragTarget else x.value + d * 0.45f)
+                                    }
                                 }
                                 var commit = false
                                 try {

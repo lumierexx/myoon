@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -33,8 +32,8 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
  *
  * Only on Android 13+ (RuntimeShader) and outside Mode ringan; anywhere else glass stays
  * the frosted glass of [silverGlass]. Each area provides its own backdrop through
- * [LocalGlass]: the dock refracts the page, Pemutar's buttons the cover, cards inside a
- * page a flat surface (a page cannot refract a recording of itself).
+ * [LocalGlass]: the dock refracts the page, Pemutar's buttons the cover, cards and controls
+ * inside a page the page background (a page cannot refract a recording of itself).
  */
 object LiquidGlass {
     /** The one switch: false brings back the frosted dock everywhere. */
@@ -56,10 +55,6 @@ fun rememberPageBackdrop(): LayerBackdrop = rememberLayerBackdrop(
 
 /** Default smoke over the refracted page: lighter than the frosted dock, the lens already softens it. */
 private val LiquidTint = Color(12, 12, 14).copy(alpha = 0.46f)
-
-/** The flat backdrop for glass cards inside a page. */
-@Composable
-fun rememberSurfaceBackdrop(): Backdrop = rememberCanvasBackdrop { drawRect(MyoonColors.Surface) }
 
 /** Specular rim of the dock's drag lens: a little brighter than the panels. */
 internal val LensRim = Highlight(
@@ -156,3 +151,33 @@ internal fun Modifier.lensGlass(
         },
     )
 }
+
+/** Rim of in-page controls: like the panels', a touch softer. */
+private val ControlRim = Highlight(
+    width = 0.8.dp,
+    blurRadius = 0.5.dp,
+    alpha = 0.8f,
+    style = HighlightStyle.Default(color = Color.White.copy(alpha = 0.4f), angle = 45f, falloff = 1.6f),
+)
+
+/** Light lens (no blur, cheap) for controls inside a page; [fill] keeps labels readable. */
+internal fun Modifier.controlGlass(backdrop: Backdrop, shape: Shape, fill: Color): Modifier = drawBackdrop(
+    backdrop = backdrop,
+    shape = { shape },
+    effects = {
+        lens(refractionHeight = 8.dp.toPx(), refractionAmount = 14.dp.toPx(), depthEffect = true, chromaticAberration = true)
+    },
+    highlight = { ControlRim },
+    shadow = null,
+    onDrawSurface = {
+        drawRect(fill.copy(alpha = fill.alpha * 0.6f))
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.06f),
+                0.4f to Color.Transparent,
+                startY = 0f,
+                endY = size.height,
+            ),
+        )
+    },
+)

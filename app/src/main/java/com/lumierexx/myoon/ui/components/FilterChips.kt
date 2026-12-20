@@ -49,26 +49,18 @@ import kotlin.math.sign
 @Composable
 fun FilterChip(text: String, active: Boolean, onClick: () -> Unit) {
     val spec = tween<androidx.compose.ui.graphics.Color>(200)
-    val fill = animateColorAsState(if (active) MyoonColors.Primary else MyoonColors.SurfaceSecondary, spec, label = "chipFill")
-    val outline = animateColorAsState(if (active) MyoonColors.Primary.copy(alpha = 0f) else MyoonColors.Outline, spec, label = "chipOutline")
+    // Inactive chips are glass; the active one is covered by the silver fill.
+    val fill = animateColorAsState(if (active) MyoonColors.Primary else MyoonColors.Primary.copy(alpha = 0f), spec, label = "chipFill")
     val label = animateColorAsState(if (active) MyoonColors.OnPrimary else MyoonColors.TextSecondary, spec, label = "chipLabel")
     val press = rememberPressSource()
     Box(
         Modifier
             .pressScale(press)
             .heightIn(min = 48.dp)
+            .glassControl(CircleShape, outline = MyoonColors.Outline)
             .clip(CircleShape)
             .drawBehind {
-                val r = CornerRadius(size.height / 2)
-                drawRoundRect(fill.value, cornerRadius = r)
-                val w = 1.dp.toPx()
-                drawRoundRect(
-                    outline.value,
-                    topLeft = Offset(w / 2, w / 2),
-                    size = size.copy(width = size.width - w, height = size.height - w),
-                    cornerRadius = CornerRadius(size.height / 2 - w / 2),
-                    style = Stroke(w),
-                )
+                drawRoundRect(fill.value, cornerRadius = CornerRadius(size.height / 2))
             }
             .selectable(selected = active, interactionSource = press, indication = LocalIndication.current, role = Role.Tab, onClick = onClick)
             .padding(horizontal = Space.lg),

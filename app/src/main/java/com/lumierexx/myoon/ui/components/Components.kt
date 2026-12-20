@@ -117,9 +117,7 @@ fun AccountButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         onClick = onClick,
         iconSize = 22.dp,
         modifier = modifier,
-        background = Modifier
-            .background(MyoonColors.SurfaceSecondary, CircleShape)
-            .border(1.dp, MyoonColors.Outline, CircleShape),
+        background = Modifier.glassControl(CircleShape),
     )
 }
 

@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.components.glassControl
 import com.lumierexx.myoon.core.provider.AccountCatalog
 import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.ui.account.AccountUi
@@ -176,7 +177,7 @@ fun CollectionScreen(
                         },
                         iconSize = 22.dp,
                         tint = MyoonColors.TextPrimary,
-                        background = CircleOutline,
+                        background = Modifier.glassControl(CircleShape),
                     )
                     IconButton48(
                         Symbols.Add,
@@ -184,7 +185,7 @@ fun CollectionScreen(
                         { creating = true },
                         iconSize = 22.dp,
                         tint = MyoonColors.TextPrimary,
-                        background = CircleOutline,
+                        background = Modifier.glassControl(CircleShape),
                     )
                     AccountButton(actions::openProfile)
                 }
@@ -359,10 +360,6 @@ fun CollectionScreen(
     }
 }
 
-private val CircleOutline = Modifier
-    .background(MyoonColors.SurfaceSecondary, CircleShape)
-    .border(1.dp, MyoonColors.Outline, CircleShape)
-
 private class EmptyText(val title: Int, val body: Int)
 
 private sealed interface Card {
@@ -388,8 +385,7 @@ private fun CollectionSearchField(field: TextFieldState, modifier: Modifier = Mo
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .background(MyoonColors.SurfaceSecondary, CircleShape)
-            .border(1.dp, MyoonColors.Outline, CircleShape)
+            .glassControl(CircleShape)
             .padding(horizontal = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.xs),

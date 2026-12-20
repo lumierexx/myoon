@@ -156,3 +156,24 @@ fun Modifier.silverGlass(
         )
         .border(1.dp, look.rim, shape)
 }
+
+/**
+ * Glass for controls inside a page (round header buttons, search fields, chips, tiles):
+ * the page background refracted through a light lens with a thin rim, under a [fill]
+ * smoke. Without liquid glass (Android < 13, Mode ringan) it is the solid [fill] with
+ * a 1 dp [outline], as before.
+ */
+@Composable
+fun Modifier.glassControl(
+    shape: Shape,
+    fill: Color = MyoonColors.SurfaceSecondary,
+    outline: Color = MyoonColors.Outline,
+): Modifier {
+    val env = LocalGlass.current
+    val liquid = env.liquid
+    return if (liquid != null && LiquidGlass.available(env.lightMode)) {
+        controlGlass(liquid, shape, fill)
+    } else {
+        background(fill, shape).border(1.dp, outline, shape)
+    }
+}

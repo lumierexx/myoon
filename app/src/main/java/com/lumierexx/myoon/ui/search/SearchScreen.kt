@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.components.glassControl
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.ui.components.AccountButton
@@ -156,8 +157,8 @@ private fun SearchField(field: TextFieldState, onSubmit: () -> Unit, onVoice: (S
             .padding(horizontal = Space.page)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .background(MyoonColors.SurfaceSecondary, CircleShape)
-            .border(1.dp, border, CircleShape)
+            .glassControl(CircleShape, outline = border)
+            .then(if (focused) Modifier.border(1.dp, border, CircleShape) else Modifier)
             .padding(horizontal = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.xs),

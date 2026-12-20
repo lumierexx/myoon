@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.components.glassControl
 import com.lumierexx.myoon.core.discover.Mood
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.AutoDjProblem
@@ -304,9 +305,8 @@ private fun MoodChip(text: String, active: Boolean, onToggle: () -> Unit) {
         Modifier
             .pressScale(press)
             .heightIn(min = 48.dp)
+            .then(if (active) Modifier.background(MyoonColors.Primary, CircleShape) else Modifier.glassControl(CircleShape))
             .clip(CircleShape)
-            .background(if (active) MyoonColors.Primary else MyoonColors.SurfaceSecondary, CircleShape)
-            .then(if (active) Modifier else Modifier.border(1.dp, MyoonColors.Outline, CircleShape))
             .toggleable(value = active, interactionSource = press, indication = LocalIndication.current, role = Role.Switch, onValueChange = { onToggle() })
             .padding(horizontal = Space.lg),
         contentAlignment = Alignment.Center,
@@ -323,9 +323,8 @@ private fun SeedChip(track: Track, chosen: Boolean, onClick: () -> Unit) {
         Modifier
             .pressScale(press)
             .heightIn(min = 48.dp)
+            .glassControl(CircleShape, fill = if (chosen) MyoonColors.SurfaceElevated else MyoonColors.SurfaceSecondary)
             .clip(CircleShape)
-            .background(if (chosen) MyoonColors.SurfaceElevated else MyoonColors.SurfaceSecondary, CircleShape)
-            .border(1.dp, MyoonColors.Outline, CircleShape)
             .selectable(selected = chosen, interactionSource = press, indication = LocalIndication.current, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = Space.md, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,

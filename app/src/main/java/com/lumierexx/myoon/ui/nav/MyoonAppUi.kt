@@ -58,7 +58,6 @@ import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.components.LiquidGlass
 import com.lumierexx.myoon.ui.components.MenuHost
 import com.lumierexx.myoon.ui.components.rememberPageBackdrop
-import com.lumierexx.myoon.ui.components.rememberSurfaceBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.lumierexx.myoon.ui.components.LocalBackdropVisible
@@ -245,8 +244,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val tabsBackdrop = rememberPageBackdrop()
     val profileBackdrop = rememberPageBackdrop()
     val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop)
-    // Glass cards inside the tabs and Profil cannot refract the page they are part of.
-    val surfaceBackdrop = rememberSurfaceBackdrop()
+    val tintBackdrop = rememberPageBackdrop()
     val appBackdrop = rememberPageBackdrop()
     CompositionLocalProvider(
         LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null, lens = true),
@@ -263,9 +261,13 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     .nestedScroll(dockScroll.connection),
             ) {
                 // Each menu has its own colour at the top; switching menus blends it over.
-                TopTint({ menuTint.value })
+                // The page background (surface and menu tint), recorded on its own for the glass
+                // controls and cards inside the page to refract: they cannot refract the page itself.
+                Box(Modifier.matchParentSize().then(if (liquidOn) Modifier.layerBackdrop(tintBackdrop) else Modifier)) {
+                    TopTint({ menuTint.value })
+                }
                 val pageGlass = LocalGlass.current
-                CompositionLocalProvider(LocalGlass provides pageGlass.copy(liquid = if (liquidOn) surfaceBackdrop else null, lens = false)) {
+                CompositionLocalProvider(LocalGlass provides pageGlass.copy(liquid = if (liquidOn) tintBackdrop else null, lens = false)) {
                 // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
                 CompositionLocalProvider(LocalBackdropVisible provides !overlay) {
                     // Switching menus: the new screen fades in and slides a little from the side
