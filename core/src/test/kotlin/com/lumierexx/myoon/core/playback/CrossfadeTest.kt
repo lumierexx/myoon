@@ -33,6 +33,9 @@ class CrossfadeTest {
         assertFalse(Crossfade.applies(base.copy(stopAtEnd = true)))
         assertFalse(Crossfade.applies(base.copy(durationMs = 20_000)))
         assertTrue(Crossfade.applies(base.copy(durationMs = Crossfade.MIN_TRACK_MS)))
+        assertEquals(null, Crossfade.whyNot(base))
+        assertEquals("playlist queue", Crossfade.whyNot(base.copy(collectionQueue = true)))
+        assertEquals("repeat one", Crossfade.whyNot(base.copy(repeatOne = true)))
     }
 
     @Test

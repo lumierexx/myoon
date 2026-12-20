@@ -30,6 +30,9 @@ import kotlinx.coroutines.launch
  * player is released and the main volume is back to full.
  *
  * If the ending is not ready in time, that transition simply stays gapless.
+ *
+ * Every song change logs one line under [TAG]: the fade started and finished, the
+ * reason it was cancelled, or why that song ended without one.
  */
 class Crossfader(
     private val context: Context,
@@ -48,6 +51,10 @@ class Crossfader(
     private var fadeJob: Job? = null
     /** True while this class itself moves the main player to the next song. */
     private var switching = false
+    /** The song the running fade moved to: its own late events (prepared, position adjusted) are not the listener's. */
+    private var fadingTo: String? = null
+    /** Why the current song will end without a fade (for the log), or null when one is planned. */
+    private var offReason: String? = null
 
     init {
         main.addListener(this)
@@ -60,7 +67,7 @@ class Crossfader(
         val duration = main.duration
         val item = main.currentMediaItem
         val s = settings()
-        val ok = item != null && duration != C.TIME_UNSET && Crossfade.applies(
+        val why = if (item == null || duration == C.TIME_UNSET) "song not loaded" else Crossfade.whyNot(
             Crossfade.Conditions(
                 enabled = s.enabled,
                 inCollections = s.inCollections,
@@ -71,14 +78,18 @@ class Crossfader(
                 stopAtEnd = s.stopAtEnd,
             ),
         )
-        if (!ok) {
+        offReason = why
+        if (why != null) {
             releaseTail()
             return
         }
         val index = main.currentMediaItemIndex
         val start = Crossfade.startAt(duration)
         if (tailFor != item!!.mediaId) releaseTail()
-        if (main.currentPosition >= start) return
+        if (main.currentPosition >= start) {
+            offReason = "position already inside the last ${Crossfade.DURATION_MS / 1000} s"
+            return
+        }
         val prepareAt = Crossfade.prepareAt(duration)
         if (main.currentPosition >= prepareAt) {
             prepareTail(item, start)
@@ -119,18 +130,30 @@ class Crossfader(
         val t = tail
         val stillThere = main.currentMediaItem?.mediaId == mediaId && main.isPlaying &&
             main.currentPosition in (start - 1_000)..(start + 1_500)
-        if (t == null || tailFor != mediaId || t.playbackState != Player.STATE_READY || !stillThere || !main.hasNextMediaItem()) {
-            Log.i(TAG, "crossfade skipped (ending not ready or song changed)")
+        val skip = when {
+            t == null || tailFor != mediaId -> "ending not loaded"
+            t.playbackState != Player.STATE_READY -> "ending not ready in time (state ${t.playbackState})"
+            main.currentMediaItem?.mediaId != mediaId -> "song changed"
+            !main.isPlaying -> "not playing"
+            !stillThere -> "position moved (${main.currentPosition} ms, fade at $start ms)"
+            !main.hasNextMediaItem() -> "no next song"
+            else -> null
+        }
+        if (skip != null || t == null) {
+            offReason = "cancelled: $skip"
             releaseTail()
             return
         }
-        Log.i(TAG, "crossfade start")
+        Log.i(TAG, "crossfade start (${Crossfade.DURATION_MS} ms)")
+        offReason = null
+        // The new song starts silent; the old one is at full volume and only reaches 0 at the end.
+        main.volume = 0f
         t.volume = 1f
         t.play()
-        main.volume = 0f
         switching = true
         main.seekToNextMediaItem()
         switching = false
+        fadingTo = main.currentMediaItem?.mediaId
         fadeJob = scope.launch {
             val began = System.nanoTime()
             while (true) {
@@ -141,6 +164,7 @@ class Crossfader(
                 if (f >= 1f) break
                 delay(STEP_MS)
             }
+            Log.i(TAG, "crossfade done")
             finishFade()
             reschedule()
         }
@@ -149,6 +173,7 @@ class Crossfader(
     private fun finishFade() {
         fadeJob?.cancel()
         fadeJob = null
+        fadingTo = null
         main.volume = 1f
         releaseTail()
     }
@@ -166,10 +191,12 @@ class Crossfader(
         fadeMessage = null
     }
 
+    private val fading get() = fadeJob?.isActive == true
+
     /** Ends a running fade at once (listener action) and plans the next one. */
-    private fun interrupt() {
-        if (fadeJob?.isActive == true) {
-            Log.i(TAG, "crossfade interrupted")
+    private fun interrupt(reason: String) {
+        if (fading) {
+            Log.i(TAG, "crossfade cancelled: $reason")
             finishFade()
         }
         reschedule()
@@ -179,27 +206,39 @@ class Crossfader(
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         if (switching) return
-        interrupt()
+        // The song the fade moved to, reported again once it is prepared: still the same fade.
+        if (fading && mediaItem?.mediaId == fadingTo) return
+        if (!fading && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+            Log.i(TAG, "crossfade off: ${offReason ?: "not planned"}")
+        }
+        interrupt("song changed")
     }
 
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
         if (switching) return
-        if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) interrupt()
+        // The move to the next song itself, if the player reports it late.
+        if (fading && newPosition.mediaItem?.mediaId == fadingTo && oldPosition.mediaItem?.mediaId != fadingTo) return
+        // Only a seek by the listener ends a fade. SEEK_ADJUSTMENT is the player settling the
+        // position of the song the fade itself moved to, once that song is prepared.
+        when (reason) {
+            Player.DISCONTINUITY_REASON_SEEK -> interrupt("seek")
+            Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT -> if (!fading) reschedule()
+        }
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-        if (!playWhenReady) interrupt()
+        if (!playWhenReady) interrupt("paused")
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
         // Duration becomes known once the song is ready.
-        if (playbackState == Player.STATE_READY && fadeJob?.isActive != true && fadeMessage == null) reschedule()
-        if (playbackState == Player.STATE_IDLE) interrupt()
+        if (playbackState == Player.STATE_READY && !fading && fadeMessage == null) reschedule()
+        if (playbackState == Player.STATE_IDLE) interrupt("player stopped or error")
     }
 
     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
         // Songs added or removed (Auto-DJ refill, queue edits) change "has a next song".
-        if (fadeJob?.isActive != true) reschedule()
+        if (!fading) reschedule()
     }
 
     override fun onRepeatModeChanged(repeatMode: Int) = reschedule()

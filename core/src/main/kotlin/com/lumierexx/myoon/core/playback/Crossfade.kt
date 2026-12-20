@@ -31,11 +31,18 @@ object Crossfade {
         val stopAtEnd: Boolean,
     )
 
-    fun applies(c: Conditions): Boolean =
-        c.enabled &&
-            (!c.collectionQueue || c.inCollections) &&
-            c.hasNext && !c.repeatOne && !c.stopAtEnd &&
-            c.durationMs >= MIN_TRACK_MS
+    fun applies(c: Conditions): Boolean = whyNot(c) == null
+
+    /** Why this song ends without a fade, for the log; null when it fades. */
+    fun whyNot(c: Conditions): String? = when {
+        !c.enabled -> "switched off in Profil"
+        c.collectionQueue && !c.inCollections -> "playlist queue"
+        !c.hasNext -> "no next song"
+        c.repeatOne -> "repeat one"
+        c.stopAtEnd -> "sleep timer at end of song"
+        c.durationMs < MIN_TRACK_MS -> "song shorter than ${MIN_TRACK_MS / 1000} s"
+        else -> null
+    }
 
     /** Song position where the fade starts. */
     fun startAt(durationMs: Long): Long = (durationMs - DURATION_MS).coerceAtLeast(0)
