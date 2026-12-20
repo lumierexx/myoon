@@ -4,10 +4,16 @@ package com.lumierexx.myoon.core.provider
 import com.lumierexx.myoon.core.importing.RemotePlaylist
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
+import com.lumierexx.myoon.core.search.SearchScope
 
 /** Source of track metadata: search, lookup and related tracks. */
 interface CatalogProvider {
+    /** YouTube Music songs for [query]. */
     suspend fun search(query: String): List<Track>
+
+    /** Results for Cari's chips; catalogs without the other scopes only answer [SearchScope.Songs]. */
+    suspend fun search(query: String, scope: SearchScope): List<Track> =
+        if (scope == SearchScope.Songs) search(query) else emptyList()
 
     suspend fun track(id: TrackId): Track?
 

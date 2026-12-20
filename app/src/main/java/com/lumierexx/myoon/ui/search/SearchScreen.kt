@@ -63,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.core.search.SearchScope
+import com.lumierexx.myoon.ui.components.FilterChip
 import com.lumierexx.myoon.ui.components.glassControl
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
@@ -98,6 +100,7 @@ fun SearchScreen(
     onAccount: () -> Unit,
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
+    onScope: (SearchScope) -> Unit = {},
 ) {
     val field = rememberTextFieldState(state.query)
     val focus = LocalFocusManager.current
@@ -124,6 +127,18 @@ fun SearchScreen(
                 SearchField(field, onSubmit = { submit(field.text.toString()) }, onVoice = submit)
                 Spacer(Modifier.height(Space.lg))
             }
+            // Chips once a search ran: Semua (songs and uploads), Lagu, Video.
+            val c0 = state.content
+            if (c0 !is SearchContent.History && c0 !is SearchContent.Suggestions) {
+                item(key = "scopes") {
+                    Row(
+                        Modifier.padding(horizontal = Space.page).padding(bottom = Space.md),
+                        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    ) {
+                        SearchScopes.forEach { (sc, label) -> FilterChip(stringResource(label), sc == state.scope) { onScope(sc) } }
+                    }
+                }
+            }
             when (val c = state.content) {
                 is SearchContent.History -> history(c.items, submit, onRemoveHistory, onClearHistory)
                 is SearchContent.Suggestions -> suggestions(c.items, submit)
@@ -142,6 +157,12 @@ fun SearchScreen(
         }
     }
 }
+
+private val SearchScopes = listOf(
+    SearchScope.All to R.string.search_scope_all,
+    SearchScope.Songs to R.string.search_scope_songs,
+    SearchScope.Videos to R.string.search_scope_videos,
+)
 
 private fun Modifier.liveRegionPolite() = semantics { liveRegion = LiveRegionMode.Polite }
 
@@ -280,9 +301,6 @@ private fun LazyListScope.results(
     currentTrackId: String?,
     onPlay: (List<Track>, Int) -> Unit,
 ) {
-    item(key = "songsHeader") {
-        SectionHeading(stringResource(R.string.search_songs_title), Modifier.padding(horizontal = Space.page).padding(bottom = Space.xs))
-    }
     itemsIndexed(tracks, key = { _, t -> "r:${t.id.value}" }) { i, t ->
         Column(Modifier.padding(horizontal = Space.page)) {
             if (i > 0) RowDivider()

@@ -45,7 +45,9 @@
     <string name="search_history_clear_all">Hapus semua</string>
     <string name="search_history_remove">Hapus riwayat %1$s</string>
     <string name="search_suggestions_title">Saran Pencarian</string>
-    <string name="search_songs_title">Lagu</string>
+    <string name="search_scope_all">Semua</string>
+    <string name="search_scope_songs">Lagu</string>
+    <string name="search_scope_videos">Video</string>
     <string name="search_loading">Memuat hasil pencarian</string>
     <string name="search_empty_title">Tidak ada hasil</string>
     <string name="search_empty_body">Periksa ejaan atau coba kata kunci lain.</string>

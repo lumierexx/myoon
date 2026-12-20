@@ -6,6 +6,7 @@ import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
+import com.lumierexx.myoon.core.search.SearchScope
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
 
 /**
@@ -21,6 +22,8 @@ class RoutingProvider(
     private fun isTest(id: TrackId) = testAudio != null && id.value.startsWith(TestAudioProvider.ID_PREFIX)
 
     override suspend fun search(query: String): List<Track> = catalog.search(query)
+
+    override suspend fun search(query: String, scope: SearchScope): List<Track> = catalog.search(query, scope)
 
     override suspend fun suggestions(query: String): List<String> = catalog.suggestions(query)
 

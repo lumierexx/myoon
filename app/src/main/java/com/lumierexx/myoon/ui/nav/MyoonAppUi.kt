@@ -317,6 +317,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onRetry = search::retry,
                             onRemoveHistory = search::removeHistory,
                             onClearHistory = search::clearHistory,
+                            onScope = search::setScope,
                             onPlay = vm::playTracks,
                             onAccount = { profileOpen = true },
                             bottomPadding = bottomPadding,

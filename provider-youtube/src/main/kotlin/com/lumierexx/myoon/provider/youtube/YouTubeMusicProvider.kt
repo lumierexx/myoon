@@ -11,7 +11,12 @@ import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolveException
 import com.lumierexx.myoon.core.provider.StreamResolver
 import java.util.concurrent.TimeUnit
+import com.lumierexx.myoon.core.search.SearchMerge
+import com.lumierexx.myoon.core.search.SearchScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -33,7 +38,8 @@ import org.schabi.newpipe.extractor.stream.StreamType
  * YouTube Music catalog via NewPipe Extractor, run on the device without
  * login. Track IDs are YouTube video IDs.
  *
- * Searches use the YouTube Music "songs" filter, not regular video search.
+ * Cari searches YouTube Music songs or videos, or ("Semua") songs together with regular
+ * YouTube results; see [search].
  */
 class YouTubeMusicProvider(
     client: OkHttpClient = defaultClient(),
@@ -60,21 +66,42 @@ class YouTubeMusicProvider(
         NewPipe.init(OkHttpDownloader(client), LOCALIZATION, COUNTRY)
     }
 
-    override suspend fun search(query: String): List<Track> = withContext(io) {
+    override suspend fun search(query: String): List<Track> = search(query, SearchScope.Songs)
+
+    /**
+     * Songs: the YouTube Music "songs" filter. Videos: its "videos" filter (music videos).
+     * All: songs and regular YouTube video results side by side, merged by [SearchMerge]
+     * (remixes, slowed versions, DJ edits and covers often exist only as uploads).
+     */
+    override suspend fun search(query: String, scope: SearchScope): List<Track> = withContext(io) {
         try {
-            val extractor = service.getSearchExtractor(
-                query,
-                listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
-                "",
-            )
-            extractor.fetchPage()
-            extractor.initialPage.items
-                .filterIsInstance<StreamInfoItem>()
-                .mapNotNull { toTrack(it, TrackKind.Song) }
-                .also(::remember)
+            when (scope) {
+                SearchScope.Songs -> fetch(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) { TrackKind.Song }
+                SearchScope.Videos -> fetch(query, YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS) { TrackKind.MusicVideo }
+                SearchScope.All -> coroutineScope {
+                    val songs = async { runCatching { fetch(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) { TrackKind.Song } } }
+                    val uploads = async { runCatching { fetch(query, YoutubeSearchQueryHandlerFactory.VIDEOS, ::kindOf) } }
+                    val s = songs.await()
+                    val u = uploads.await()
+                    // One source failing still shows the other; both failing reports the songs' reason.
+                    if (s.isFailure && u.isFailure) throw s.exceptionOrNull()!!
+                    SearchMerge.merge(s.getOrDefault(emptyList()), u.getOrDefault(emptyList()), query)
+                }
+            }.also(::remember)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw CatalogException(failureReason(e), "Search failed: ${e.message}", e)
         }
+    }
+
+    /** First page of one search filter, as tracks of the kind [kind] gives each item. */
+    internal fun fetch(query: String, filter: String, kind: (StreamInfoItem) -> TrackKind): List<Track> {
+        val extractor = service.getSearchExtractor(query, listOf(filter), "")
+        extractor.fetchPage()
+        return extractor.initialPage.items
+            .filterIsInstance<StreamInfoItem>()
+            .mapNotNull { toTrack(it, kind(it)) }
     }
 
     override suspend fun suggestions(query: String): List<String> = withContext(io) {
@@ -214,7 +241,7 @@ class YouTubeMusicProvider(
         item.isShortFormContent || "/shorts/" in item.url -> TrackKind.Short
         item.streamType in LIVE_TYPES -> TrackKind.Live
         item.uploaderName.orEmpty().endsWith(TOPIC_SUFFIX) -> TrackKind.Song
-        // Everything else in a YouTube Music radio is a music video.
+        // Everything else (radio items, uploads in "Semua") counts as a music video.
         else -> TrackKind.MusicVideo
     }
 
