@@ -461,3 +461,10 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Profil:** "Transisi halus antarlagu" (default aktif, untuk Auto-DJ dan antrean) dan "Juga di playlist" (default mati, berlaku untuk playlist, Lagu Disukai, dan playlist akun). Asal antrean disimpan supaya antrean yang dipulihkan tetap mengikuti aturan yang sama.
 - **Beranda "Dengarkan Lagi":** lagu musik yang diputar minimal 2 kali, di luar 10 putaran terbaru (yang sudah tampil di "Baru Diputar"). Urutannya dari yang paling sering diputar, lalu yang paling lama tidak diputar. Rak baru muncul kalau ada minimal 4 lagu.
 - **Tes laptop:** core 56, provider 6, app 48, semua lulus. Pengecekan di HP belum dilakukan karena ADB tidak tersambung.
+- **HP:** fade awalnya batal ~50 ms setelah mulai, karena pemutar melaporkan `SEEK_ADJUSTMENT` saat lagu berikutnya siap. Sekarang hanya seek oleh pengguna, jeda, ganti lagu, atau berhenti yang membatalkan. Log `MyoonCrossfade` mencatat satu baris per perpindahan lagu (start, done, cancelled, atau off beserta alasannya). Pengguna sudah mendengar crossfade di HP.
+
+### 1.1.0: perapian animasi (2026-12-20)
+
+- **Tekan:** satu modifier `pressScale` (`ui/components/Press.kt`). Tombol, chip, dan kartu kecil mengecil ke 0,92, baris dan kartu lebar ke 0,97, lalu kembali dengan pegas. Hanya layer yang berubah. Ikon putar/jeda dan suka berganti dengan fade dan skala.
+- **Buka Lirik:** layar Lirik membesar dari kartu "Pratinjau lirik" (340 ms; menutup 300 ms). Klip dan sudut kartu berubah di layer, dan header (sampul kecil, judul) bergerak dari atas kartu ke tempatnya. Daftar lirik disembunyikan sampai posisi pertamanya siap, jadi tidak ada lompatan.
+- **Baris lirik:** daftar meluncur ke baris baru (520 ms). Baris aktif menyala dan membesar 3 % dalam 380 ms, baris sebelumnya meredup. Saat pengguna menggulir, daftar berhenti mengikuti lalu lanjut 3 detik setelah berhenti. Perpindahan baris hanya me-recompose dua baris yang terlibat.

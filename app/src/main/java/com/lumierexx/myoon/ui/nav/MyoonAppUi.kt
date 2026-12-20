@@ -6,6 +6,16 @@ import com.lumierexx.myoon.ui.components.TopTint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.lumierexx.myoon.ui.lyrics.expandFromCard
+import com.lumierexx.myoon.ui.theme.Radius
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -110,6 +120,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val accountVm: AccountViewModel = viewModel()
     val account by accountVm.ui.collectAsStateWithLifecycle()
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    // Where the "Pratinjau lirik" card sits (window), for Lirik to open out of it. Read only in draw.
+    val lyricsCardBounds = remember { mutableStateOf<Rect?>(null) }
     val lyricsVm: LyricsViewModel = viewModel()
     val lyricsState by lyricsVm.state.collectAsStateWithLifecycle()
     var collectionFilter by rememberSaveable { mutableStateOf(CollectionFilter.All) }
@@ -418,7 +430,15 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         // Pemutar covers the tabs: blurring them would show their ghost through
                         // the card, so the card uses the solid glass surface here.
                         CompositionLocalProvider(LocalGlass provides GlassEnvironment(null, lightMode)) {
-                            LyricsPreviewCard(shown, position, onOpen = { lyricsOpen = true }, onRetry = lyricsVm::retry, modifier = Modifier.padding(top = Space.xs))
+                            LyricsPreviewCard(
+                                shown,
+                                position,
+                                onOpen = { lyricsOpen = true },
+                                onRetry = lyricsVm::retry,
+                                modifier = Modifier
+                                    .padding(top = Space.xs)
+                                    .onGloballyPositioned { lyricsCardBounds.value = it.boundsInWindow() },
+                            )
                         }
                     },
                 )
@@ -426,11 +446,18 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
 
             AnimatedVisibility(
                 visible = lyricsOpen && current != null,
-                enter = slideInVertically(tween(250)) { it },
-                exit = slideOutVertically(tween(220)) { it },
+                // The motion is the card growing into the screen (expandFromCard), driven by
+                // this one value; AnimatedVisibility keeps Lirik until it has shrunk back.
+                enter = EnterTransition.None,
+                exit = ExitTransition.None,
             ) {
+                val open = transition.animateFloat(
+                    transitionSpec = { tween(if (targetState == EnterExitState.Visible) 340 else 300, easing = FastOutSlowInEasing) },
+                    label = "lyricsOpen",
+                ) { if (it == EnterExitState.Visible) 1f else 0f }
                 current?.let { entry ->
                     LyricsScreen(
+                        modifier = Modifier.expandFromCard({ open.value }, { lyricsCardBounds.value }, Radius.x2l),
                         current = entry,
                         lyrics = lyricsState,
                         position = position,

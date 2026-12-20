@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.PressScale
+
 import com.lumierexx.myoon.ui.components.rememberFilterSwap
 import com.lumierexx.myoon.ui.components.filterSwap
 import com.lumierexx.myoon.ui.components.FilterChip
@@ -214,7 +217,7 @@ fun CollectionScreen(
                         Modifier
                             .heightIn(min = 48.dp)
                             .clip(CircleShape)
-                            .clickable(role = Role.Button) {
+                            .pressClickable(role = Role.Button) {
                                 onOpenPlaylist(null)
                                 sort = if (sort == SortOrder.Recent) SortOrder.Name else SortOrder.Recent
                             }
@@ -467,7 +470,7 @@ private fun GridCard(card: Card, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
             .clip(RoundedCornerShape(Radius.sm))
-            .clickable(role = Role.Button, onClick = onClick),
+            .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         val art = Modifier.fillMaxWidth().aspectRatio(1f)
@@ -492,7 +495,7 @@ private fun ListCard(card: Card, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = onClick)
             .padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -555,7 +558,7 @@ private fun LazyListScope.playlistDetail(
                 Modifier
                     .heightIn(min = 48.dp)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onBack),
+                    .pressClickable(role = Role.Button, onClick = onBack),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.xs),
             ) {
@@ -668,7 +671,7 @@ private fun LazyListScope.accountSection(
         item(key = "acc-detail-header") {
             Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                 Row(
-                    Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button) { onOpen(null) },
+                    Modifier.heightIn(min = 48.dp).clip(CircleShape).pressClickable(role = Role.Button) { onOpen(null) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.xs),
                 ) {
@@ -728,7 +731,7 @@ private fun LazyListScope.accountSection(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 68.dp)
-                            .clickable(role = Role.Button) { onOpen(p) }
+                            .pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { onOpen(p) }
                             .padding(vertical = Space.sm),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.md),

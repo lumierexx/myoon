@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.autodj
 
+import androidx.compose.foundation.LocalIndication
+import com.lumierexx.myoon.ui.components.pressScale
+import com.lumierexx.myoon.ui.components.rememberPressSource
+
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.PressScale
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -292,13 +299,15 @@ private fun ProblemRow(problem: AutoDjProblem, onDismiss: () -> Unit, modifier: 
 /** `mood-chip`: 48 dp pill; pressed = silver. */
 @Composable
 private fun MoodChip(text: String, active: Boolean, onToggle: () -> Unit) {
+    val press = rememberPressSource()
     Box(
         Modifier
+            .pressScale(press)
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(if (active) MyoonColors.Primary else MyoonColors.SurfaceSecondary, CircleShape)
             .then(if (active) Modifier else Modifier.border(1.dp, MyoonColors.Outline, CircleShape))
-            .toggleable(value = active, role = Role.Switch, onValueChange = { onToggle() })
+            .toggleable(value = active, interactionSource = press, indication = LocalIndication.current, role = Role.Switch, onValueChange = { onToggle() })
             .padding(horizontal = Space.lg),
         contentAlignment = Alignment.Center,
     ) {
@@ -309,13 +318,15 @@ private fun MoodChip(text: String, active: Boolean, onToggle: () -> Unit) {
 /** Base-song chip: 32 dp round cover and title; the chosen one is elevated. */
 @Composable
 private fun SeedChip(track: Track, chosen: Boolean, onClick: () -> Unit) {
+    val press = rememberPressSource()
     Row(
         Modifier
+            .pressScale(press)
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(if (chosen) MyoonColors.SurfaceElevated else MyoonColors.SurfaceSecondary, CircleShape)
             .border(1.dp, MyoonColors.Outline, CircleShape)
-            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = chosen, interactionSource = press, indication = LocalIndication.current, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = Space.md, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
@@ -334,7 +345,7 @@ private fun QueueRow(track: Track, isCurrent: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(Radius.sm)).clickable(onClick = onClick),
+            Modifier.weight(1f).clip(RoundedCornerShape(Radius.sm)).pressClickable(pressedScale = PressScale.Wide, onClick = onClick),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {

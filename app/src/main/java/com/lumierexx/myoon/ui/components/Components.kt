@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,17 +78,33 @@ fun IconButton48(
     tint: Color = MyoonColors.TextSecondary,
     size: Dp = 48.dp,
     background: Modifier = Modifier,
+    /** Cross-fade and scale between icons when [icon] changes (play/pause and other toggles). */
+    animateIcon: Boolean = false,
 ) {
+    val press = rememberPressSource()
     Box(
         modifier
             .size(size)
+            .pressScale(press)
             .then(background)
             .clip(CircleShape)
-            .clickable(onClick = onClick, role = Role.Button, onClickLabel = null)
+            .clickable(press, LocalIndication.current, onClick = onClick, role = Role.Button, onClickLabel = null)
             .then(if (contentDescription != null) Modifier.semanticsLabel(contentDescription) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
+        if (animateIcon) {
+            AnimatedContent(
+                targetState = icon,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.6f)) togetherWith
+                        (fadeOut(tween(140)) + scaleOut(tween(180), targetScale = 0.6f)) using SizeTransform(clip = false)
+                },
+                contentAlignment = Alignment.Center,
+                label = "icon",
+            ) { Icon(it, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize)) }
+        } else {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
+        }
     }
 }
 
@@ -193,7 +217,7 @@ fun TrackRow(
             Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(Radius.sm))
-                .clickable(onClick = onClick),
+                .pressClickable(pressedScale = PressScale.Wide, onClick = onClick),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
@@ -267,13 +291,15 @@ fun PillButton(
         PillStyle.Elevated -> Triple(MyoonColors.SurfaceElevated, MyoonColors.TextPrimary, MyoonColors.Outline)
         PillStyle.Secondary -> Triple(MyoonColors.SurfaceSecondary, MyoonColors.TextSecondary, MyoonColors.Outline)
     }
+    val press = rememberPressSource()
     Row(
         modifier
             .defaultMinSize(minHeight = minHeight)
+            .pressScale(press)
             .clip(CircleShape)
             .background(bg)
             .then(if (border != null) Modifier.border(1.dp, border, CircleShape) else Modifier)
-            .clickable(onClick = onClick, role = Role.Button)
+            .clickable(press, LocalIndication.current, onClick = onClick, role = Role.Button)
             .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterHorizontally),

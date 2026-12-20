@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import androidx.compose.foundation.LocalIndication
+import com.lumierexx.myoon.ui.components.pressScale
+import com.lumierexx.myoon.ui.components.rememberPressSource
+
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.PressScale
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -173,7 +180,7 @@ fun SheetRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Strin
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = onClick)
             .padding(vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -359,12 +366,14 @@ internal fun MyoonDialog(
 
 @Composable
 private fun DialogButton(text: String, onClick: () -> Unit, primary: Boolean, enabled: Boolean = true) {
+    val press = rememberPressSource()
     Box(
         Modifier
+            .pressScale(press)
             .heightIn(min = 48.dp)
             .background(if (primary) MyoonColors.Primary.copy(alpha = if (enabled) 1f else 0.4f) else androidx.compose.ui.graphics.Color.Transparent, CircleShape)
             .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(press, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (primary) Space.xl else Space.lg),
         contentAlignment = Alignment.Center,
     ) {

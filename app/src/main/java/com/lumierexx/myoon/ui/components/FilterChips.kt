@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.foundation.LocalIndication
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -50,8 +52,10 @@ fun FilterChip(text: String, active: Boolean, onClick: () -> Unit) {
     val fill = animateColorAsState(if (active) MyoonColors.Primary else MyoonColors.SurfaceSecondary, spec, label = "chipFill")
     val outline = animateColorAsState(if (active) MyoonColors.Primary.copy(alpha = 0f) else MyoonColors.Outline, spec, label = "chipOutline")
     val label = animateColorAsState(if (active) MyoonColors.OnPrimary else MyoonColors.TextSecondary, spec, label = "chipLabel")
+    val press = rememberPressSource()
     Box(
         Modifier
+            .pressScale(press)
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .drawBehind {
@@ -66,7 +70,7 @@ fun FilterChip(text: String, active: Boolean, onClick: () -> Unit) {
                     style = Stroke(w),
                 )
             }
-            .selectable(selected = active, role = Role.Tab, onClick = onClick)
+            .selectable(selected = active, interactionSource = press, indication = LocalIndication.current, role = Role.Tab, onClick = onClick)
             .padding(horizontal = Space.lg),
         contentAlignment = Alignment.Center,
     ) {

@@ -10,7 +10,19 @@ import com.lumierexx.myoon.ui.components.WavySeekBar
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.graphics.TransformOrigin
+import com.lumierexx.myoon.ui.components.PressScale
+import com.lumierexx.myoon.ui.components.pressClickable
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -180,6 +192,7 @@ fun LyricsScreen(
                         tint = MyoonColors.OnPrimary,
                         size = 56.dp,
                         background = Modifier.background(MyoonColors.Primary, CircleShape),
+                        animateIcon = true,
                     )
                     IconButton48(Symbols.SkipNextFilled, stringResource(R.string.action_next), actions::next, iconSize = 28.dp, tint = MyoonColors.TextPrimary)
                 }
@@ -223,50 +236,94 @@ private fun PlainLyrics(text: String) {
 }
 
 /**
- * Lines in lyric-active size, the sung one at full opacity and the rest at 40 %,
- * kept near the upper third; tapping a line seeks there.
+ * Lines in lyric-active size, kept near the upper third; tapping a line seeks there.
+ *
+ * The list glides to each new line. The sung line brightens (40 % to full) and grows a
+ * little over [LINE_MS] while the one before fades back, all in the draw phase: a line
+ * change recomposes only the two lines involved. While the listener scrolls, the list
+ * stops following and picks up again [RESUME_MS] after it comes to rest.
  */
 @Composable
 private fun SyncedLines(lines: List<LyricLine>, position: State<Long>, onSeek: (Long) -> Unit) {
     val shown = remember(lines) { lines.filter { it.text.isNotBlank() } }
     val active by remember(shown) { derivedStateOf { LrcParser.activeIndex(shown, position.value) } }
     val listState = rememberLazyListState()
-    // Keep the sung line in the upper third. The first move (and big jumps after a seek)
-    // snap; a step to the next line glides. Before the first line, the list sits at the top.
+    var userHold by remember { mutableStateOf(false) }
+    // Hidden until the first placement, so the list never shows at the top and then jumps.
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        var resume: Job? = null
+        listState.interactionSource.interactions.collect { i ->
+            when (i) {
+                is DragInteraction.Start -> {
+                    resume?.cancel()
+                    userHold = true
+                }
+                is DragInteraction.Stop, is DragInteraction.Cancel -> {
+                    resume?.cancel()
+                    resume = launch {
+                        snapshotFlow { listState.isScrollInProgress }.first { !it }
+                        delay(RESUME_MS)
+                        userHold = false
+                    }
+                }
+            }
+        }
+    }
     LaunchedEffect(shown) {
         snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
-        var last = Int.MIN_VALUE
-        snapshotFlow { active }.collect { i ->
-            val target = i.coerceAtLeast(0)
-            val offset = -listState.layoutInfo.viewportSize.height / 3
-            if (last == Int.MIN_VALUE || kotlin.math.abs(target - last) > 3) {
-                listState.scrollToItem(target, offset)
-            } else {
-                listState.animateScrollToItem(target, offset)
-            }
-            last = target
+        listState.bringToThird(active.coerceAtLeast(0), animate = false)
+        placed = true
+        snapshotFlow { active.coerceAtLeast(0) to userHold }.collectLatest { (target, hold) ->
+            if (!hold) listState.bringToThird(target, animate = true)
         }
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+        modifier = Modifier.fillMaxWidth().fillMaxHeight().graphicsLayer { alpha = if (placed) 1f else 0f },
         contentPadding = PaddingValues(vertical = Space.xl),
         verticalArrangement = Arrangement.spacedBy(Space.xl),
     ) {
         itemsIndexed(shown, key = { i, l -> "$i:${l.timeMs}" }) { i, line ->
-            val alpha by animateFloatAsState(if (i == active) 1f else 0.4f, tween(220), label = "lyricAlpha")
-            Text(
+            val isActive by remember(i) { derivedStateOf { active == i } }
+            val lit = animateFloatAsState(if (isActive) 1f else 0f, tween(LINE_MS), label = "lyricLit")
+            BasicText(
                 line.text,
                 style = MyoonType.LyricActive,
-                color = MyoonColors.TextPrimary,
+                color = { MyoonColors.TextPrimary.copy(alpha = 0.4f + 0.6f * lit.value) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer { this.alpha = alpha }
-                    .clickable(role = Role.Button) { onSeek(line.timeMs) },
+                    .pressClickable(role = Role.Button, pressedScale = PressScale.Wide) {
+                        userHold = false
+                        onSeek(line.timeMs)
+                    }
+                    .graphicsLayer {
+                        val grow = 1f + (ACTIVE_SCALE - 1f) * lit.value
+                        scaleX = grow
+                        scaleY = grow
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
             )
         }
     }
 }
+
+/** Puts line [index] a third of the way down: gliding when asked and possible, else at once. */
+private suspend fun LazyListState.bringToThird(index: Int, animate: Boolean) {
+    val third = layoutInfo.viewportSize.height / 3
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) {
+        if (animate) animateScrollToItem(index) else scrollToItem(index)
+    }
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val delta = (item.offset - third).toFloat()
+    if (delta == 0f) return
+    if (animate) animateScrollBy(delta, tween(GLIDE_MS, easing = FastOutSlowInEasing)) else scrollBy(delta)
+}
+
+private const val LINE_MS = 380
+private const val GLIDE_MS = 520
+private const val RESUME_MS = 3_000L
+private const val ACTIVE_SCALE = 1.03f
 
 /**
  * "Pratinjau lirik" card in Pemutar, always shown: four lines around the sung one

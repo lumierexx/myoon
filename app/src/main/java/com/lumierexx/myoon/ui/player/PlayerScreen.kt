@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.PressScale
+
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -315,6 +318,7 @@ private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerAct
                     actions::toggleLiked,
                     iconSize = 24.dp,
                     tint = if (liked) MyoonColors.Primary else MyoonColors.TextSecondary,
+                    animateIcon = true,
                 )
             }
         }
@@ -365,6 +369,7 @@ private fun PrimaryControls(state: PlayerUiState, actions: PlayerActions, onTime
             tint = MyoonColors.OnPrimary,
             size = 64.dp,
             background = Modifier.background(MyoonColors.Primary, CircleShape),
+            animateIcon = true,
         )
         IconButton48(Symbols.SkipNextFilled, stringResource(R.string.action_next), actions::next, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
         val timer = state.sleepTimer
@@ -428,7 +433,7 @@ private fun QueueList(state: PlayerUiState, actions: PlayerActions) {
                 Row(
                     Modifier
                         .weight(1f)
-                        .clickable(role = Role.Button) { actions.playQueueItem(i) }
+                        .pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { actions.playQueueItem(i) }
                         .semantics { if (isCurrent) stateDescription = "Sedang diputar" },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -467,7 +472,7 @@ private fun TimerList(active: SleepTimer?, onPick: (SleepTimerOption) -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .clickable(role = Role.Button) { onPick(option) },
+                    .pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { onPick(option) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(

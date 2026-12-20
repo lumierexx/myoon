@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import androidx.compose.foundation.LocalIndication
+import com.lumierexx.myoon.ui.components.pressScale
+import com.lumierexx.myoon.ui.components.rememberPressSource
+
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.pressToggleable
+import com.lumierexx.myoon.ui.components.PressScale
+
 import com.lumierexx.myoon.ui.components.TopTint
 import com.lumierexx.myoon.ui.components.MenuTint
 import android.net.Uri
@@ -225,13 +233,15 @@ private fun Stats(state: LibraryUiState, onOpen: (CollectionFilter) -> Unit) {
             Triple(state.historyCount, R.string.profile_stat_history, CollectionFilter.History),
         ).forEach { (n, text, filter) ->
             val shape = RoundedCornerShape(Radius.x2l)
+            val press = rememberPressSource()
             Column(
                 Modifier
                     .weight(1f)
+                    .pressScale(press)
                     .clip(shape)
                     .background(MyoonColors.SurfaceSecondary, shape)
                     .border(1.dp, MyoonColors.Outline, shape)
-                    .clickable(role = Role.Button) { onOpen(filter) }
+                    .clickable(press, LocalIndication.current, role = Role.Button) { onOpen(filter) }
                     .padding(Space.md),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Space.xs),
@@ -329,7 +339,7 @@ private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, on: Bo
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .pressToggleable(pressedScale = PressScale.Wide, value = on, role = Role.Switch, onValueChange = onChange)
             .then(if (a11y != null) Modifier.semantics { contentDescription = a11y } else Modifier)
             .padding(horizontal = Space.lg, vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -362,7 +372,7 @@ private fun SettingRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .pressClickable(pressedScale = PressScale.Wide, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = Space.lg, vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),

@@ -144,7 +144,7 @@ fun FloatingDock(
                     Modifier
                         .layoutId(NAV_TAP)
                         .clip(CircleShape)
-                        .clickable(role = Role.Button, onClickLabel = expandLabel, onClick = onExpand)
+                        .pressClickable(role = Role.Button, onClickLabel = expandLabel, onClick = onExpand)
                         .semantics { contentDescription = expandLabel },
                 )
             }
@@ -211,7 +211,7 @@ fun MiniPlayer(
             Modifier
                 .weight(1f)
                 .clip(CircleShape)
-                .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen),
+                .pressClickable(pressedScale = PressScale.Wide, onClickLabel = openLabel, role = Role.Button, onClick = onOpen),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
@@ -257,6 +257,7 @@ fun MiniPlayer(
                 onClick = onTogglePlay,
                 iconSize = 24.dp,
                 tint = MyoonColors.TextPrimary,
+                animateIcon = true,
             )
             IconButton48(
                 icon = Symbols.SkipNext,

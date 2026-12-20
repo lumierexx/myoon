@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.home
 
+import androidx.compose.foundation.LocalIndication
+import com.lumierexx.myoon.ui.components.pressScale
+import com.lumierexx.myoon.ui.components.rememberPressSource
+
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.PressScale
+
 import com.lumierexx.myoon.ui.components.rememberFilterSwap
 import com.lumierexx.myoon.ui.components.filterSwap
 import com.lumierexx.myoon.ui.components.FilterChip
@@ -303,13 +310,15 @@ private fun QuickGrid(tiles: List<QuickTile>, modifier: Modifier, onClick: (Quic
 @Composable
 private fun QuickTileView(tile: QuickTile, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.lg)
+    val press = rememberPressSource()
     Row(
         modifier
+            .pressScale(press)
             .heightIn(min = 52.dp)
             .clip(shape)
             .background(MyoonColors.SurfaceSecondary)
             .border(1.dp, MyoonColors.Outline, shape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(press, LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(end = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
@@ -350,7 +359,7 @@ private fun RecentShelf(title: String, tracks: List<Track>, modifier: Modifier, 
                     Modifier
                         .width(132.dp)
                         .clip(RoundedCornerShape(Radius.sm))
-                        .clickable(role = Role.Button) { onPlay(i) },
+                        .pressClickable(role = Role.Button) { onPlay(i) },
                     verticalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     Artwork(t.artworkUrl, Modifier.size(132.dp), RoundedCornerShape(Radius.xl))
@@ -379,12 +388,14 @@ private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, m
         val shape = RoundedCornerShape(Radius.x2l)
         val playLabel = stringResource(R.string.action_play_track, track.title)
         Row(Modifier.fillMaxWidth().silverGlass(shape).height(IntrinsicSize.Min)) {
+            val press = rememberPressSource()
             Box(
                 Modifier
                     .weight(1f)
                     .aspectRatio(1f)
+                    .pressScale(press)
                     .background(MyoonColors.SurfaceElevated)
-                    .clickable(role = Role.Button, onClick = onPlay)
+                    .clickable(press, LocalIndication.current, role = Role.Button, onClick = onPlay)
                     .semantics { contentDescription = playLabel },
             ) { Artwork(track.artworkUrl, Modifier.fillMaxSize(), RoundedCornerShape(0.dp)) }
             Column(
@@ -399,7 +410,7 @@ private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, m
                         color = MyoonColors.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable(onClick = onPlay),
+                        modifier = Modifier.pressClickable(onClick = onPlay),
                     )
                     OneLine(track.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
                 }
@@ -424,7 +435,7 @@ private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, m
                         Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .clickable(role = Role.Button, onClick = onPlay)
+                            .pressClickable(role = Role.Button, onClick = onPlay)
                             .semantics { contentDescription = playLabel },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -455,7 +466,7 @@ private fun TrackListSection(
                     Modifier
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(Radius.sm))
-                        .clickable(role = Role.Button, onClick = link.second)
+                        .pressClickable(role = Role.Button, onClick = link.second)
                         .padding(horizontal = Space.xs),
                     contentAlignment = Alignment.Center,
                 ) { Text(link.first, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary) }
@@ -479,7 +490,7 @@ private fun ArtistShelf(artists: List<FavoriteArtist>, modifier: Modifier, onArt
                     Modifier
                         .width(96.dp)
                         .clip(RoundedCornerShape(Radius.sm))
-                        .clickable(role = Role.Button) { onArtist(a.name) },
+                        .pressClickable(role = Role.Button) { onArtist(a.name) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
@@ -510,7 +521,7 @@ private fun ContinueRow(item: ContinueItem, positionMs: Long, onClick: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(Radius.sm)).clickable(onClick = onClick),
+            Modifier.weight(1f).clip(RoundedCornerShape(Radius.sm)).pressClickable(pressedScale = PressScale.Wide, onClick = onClick),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {

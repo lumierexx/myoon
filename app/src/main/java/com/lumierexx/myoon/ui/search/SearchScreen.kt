@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.search
 
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.PressScale
+
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -221,7 +224,7 @@ private fun LazyListScope.history(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionHeading(stringResource(R.string.search_history_title), Modifier.weight(1f))
-            Box(Modifier.heightIn(min = 48.dp).clickable(onClick = onClearAll), contentAlignment = Alignment.Center) {
+            Box(Modifier.heightIn(min = 48.dp).pressClickable(onClick = onClearAll), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.search_history_clear_all), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
             }
         }
@@ -234,7 +237,7 @@ private fun LazyListScope.history(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    Modifier.weight(1f).heightIn(min = 48.dp).clickable { onPick(q) },
+                    Modifier.weight(1f).heightIn(min = 48.dp).pressClickable(pressedScale = PressScale.Wide) { onPick(q) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
@@ -259,7 +262,7 @@ private fun LazyListScope.suggestions(items: List<String>, onPick: (String) -> U
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clickable { onPick(q) }
+                    .pressClickable(pressedScale = PressScale.Wide) { onPick(q) }
                     .padding(vertical = Space.md),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.md),

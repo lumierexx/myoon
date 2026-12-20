@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.about
 
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.pressToggleable
+import com.lumierexx.myoon.ui.components.PressScale
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
@@ -152,7 +156,7 @@ fun AboutScreen(lightMode: Boolean, onLightModeChange: (Boolean) -> Unit, onBack
                     val sourceUrl = stringResource(R.string.source_url)
                     if (sourceUrl.isNotBlank()) {
                         val uri = LocalUriHandler.current
-                        Box(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.about_source_open)) { uri.openUri(sourceUrl) }) {
+                        Box(Modifier.pressClickable(role = Role.Button, onClickLabel = stringResource(R.string.about_source_open)) { uri.openUri(sourceUrl) }) {
                             InfoRow(stringResource(R.string.about_source), sourceUrl.removePrefix("https://"))
                         }
                         RowDivider()
@@ -225,7 +229,7 @@ private fun LightModeRow(on: Boolean, onChange: (Boolean) -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .pressToggleable(pressedScale = PressScale.Wide, value = on, role = Role.Switch, onValueChange = onChange)
             .semantics { contentDescription = a11y }
             .padding(vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically,
