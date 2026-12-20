@@ -32,6 +32,7 @@ import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import com.grack.nanojson.JsonObject
 import org.schabi.newpipe.extractor.stream.StreamType
 
 /**
@@ -217,10 +218,12 @@ class YouTubeMusicProvider(
     }
 
     override suspend fun resolve(id: TrackId): ResolvedStream = withContext(io) {
+        var loudness: Float? = null
         val audio = try {
             val extractor = service.getStreamExtractor(watchUrl(id))
             extractor.fetchPage()
             noteCategory(id, extractor)
+            loudness = loudnessOf(extractor)
             extractor.audioStreams
         } catch (e: Exception) {
             throw StreamResolveException(failureReason(e), "Cannot resolve $id: ${e.message}", e)
@@ -233,8 +236,23 @@ class YouTubeMusicProvider(
             expiresAtMs = expiryOf(best.content),
             mimeType = best.format?.mimeType,
             headers = streamHeaders(best.content),
+            loudnessDb = loudness,
         )
     }
+
+    /**
+     * `playerConfig.audioConfig.loudnessDb` of the player response the extractor already
+     * fetched (the extractor has no getter for it). Null when absent or unreadable.
+     */
+    private fun loudnessOf(extractor: StreamExtractor): Float? = runCatching {
+        val field = extractor.javaClass.getDeclaredField("playerResponse").apply { isAccessible = true }
+        val response = field.get(extractor) as? JsonObject ?: return null
+        val config = response.getObject("playerConfig").getObject("audioConfig")
+        when {
+            config.has("loudnessDb") -> config.getDouble("loudnessDb").toFloat()
+            else -> null
+        }
+    }.getOrNull()
 
     /** Kind from what the item carries: Shorts and live flags, then "- Topic" channels for songs. */
     private fun kindOf(item: StreamInfoItem): TrackKind = when {

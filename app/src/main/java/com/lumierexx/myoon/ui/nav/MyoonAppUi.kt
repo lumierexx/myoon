@@ -118,6 +118,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val lightMode by prefs.lightMode.collectAsStateWithLifecycle()
     val crossfade by prefs.crossfade.collectAsStateWithLifecycle()
     val crossfadeCollections by prefs.crossfadeCollections.collectAsStateWithLifecycle()
+    val normalize by prefs.normalize.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
@@ -379,6 +380,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onCrossfadeChange = prefs::setCrossfade,
                     crossfadeCollections = crossfadeCollections,
                     onCrossfadeCollectionsChange = prefs::setCrossfadeCollections,
+                    normalize = normalize,
+                    onNormalizeChange = prefs::setNormalize,
                     lightMode = lightMode,
                     onLightModeChange = prefs::setLightMode,
                     onBack = { profileOpen = false },

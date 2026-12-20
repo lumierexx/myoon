@@ -39,6 +39,8 @@ class Crossfader(
     private val main: ExoPlayer,
     private val dataSourceFactory: DataSource.Factory,
     private val scope: CoroutineScope,
+    /** Normalization and effects of both players; the fade only sets their level. */
+    private val sound: SoundFx,
     /** Crossfade switched on, playlists allowed, queue from a playlist, sleep timer at end of song. */
     private val settings: () -> Settings,
 ) : Player.Listener {
@@ -120,6 +122,7 @@ class Crossfader(
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
             .apply {
+                sound.attach(this)
                 setMediaItem(item, start)
                 playWhenReady = false
                 prepare()
@@ -153,8 +156,8 @@ class Crossfader(
         Log.i(TAG, "crossfade start (${Crossfade.DURATION_MS} ms, ending from +$late ms)")
         offReason = null
         // The new song starts silent; the old one is at full volume and only reaches 0 at the end.
-        main.volume = 0f
-        t.volume = 1f
+        sound.setLevel(main, 0f)
+        sound.setLevel(t, 1f)
         t.play()
         switching = true
         main.seekToNextMediaItem()
@@ -165,8 +168,8 @@ class Crossfader(
             while (true) {
                 val f = ((System.nanoTime() - began) / 1_000_000f / Crossfade.DURATION_MS).coerceIn(0f, 1f)
                 val (out, `in`) = Crossfade.gains(f)
-                t.volume = out
-                main.volume = `in`
+                sound.setLevel(t, out)
+                sound.setLevel(main, `in`)
                 if (f >= 1f) break
                 delay(STEP_MS)
             }
@@ -180,11 +183,12 @@ class Crossfader(
         fadeJob?.cancel()
         fadeJob = null
         fadingTo = null
-        main.volume = 1f
+        sound.setLevel(main, 1f)
         releaseTail()
     }
 
     private fun releaseTail() {
+        tail?.let(sound::detach)
         tail?.release()
         tail = null
         tailFor = null

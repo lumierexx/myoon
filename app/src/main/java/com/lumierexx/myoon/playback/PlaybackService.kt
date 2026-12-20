@@ -67,6 +67,7 @@ class PlaybackService : MediaSessionService() {
     private var timerEndOfTrack = false
     private var timerJob: Job? = null
     private var crossfader: Crossfader? = null
+    private var sound: SoundFx? = null
 
     // Stage 4: history, saved queue, resume after a dropped connection.
     private val networkResume = NetworkResume(now = SystemClock::elapsedRealtime)
@@ -101,7 +102,11 @@ class PlaybackService : MediaSessionService() {
             .build()
         exo = player
         val prefs = graph.prefs
-        crossfader = Crossfader(this, player, dataSourceFactory, scope) {
+        val fx = SoundFx(normalize = { prefs.normalize.value })
+        sound = fx
+        fx.attach(player)
+        scope.launch { prefs.normalize.collect { fx.refresh() } }
+        crossfader = Crossfader(this, player, dataSourceFactory, scope, fx) {
             Crossfader.Settings(
                 enabled = prefs.crossfade.value,
                 inCollections = prefs.crossfadeCollections.value,
@@ -316,6 +321,8 @@ class PlaybackService : MediaSessionService() {
         }
         crossfader?.release()
         crossfader = null
+        sound?.release()
+        sound = null
         scope.cancel()
         session?.run {
             player.release()

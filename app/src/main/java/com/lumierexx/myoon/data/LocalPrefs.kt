@@ -44,6 +44,11 @@ class LocalPrefs(
         .map { it == "1" }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
+    /** Volume normalization (main player and the crossfade's ending); on unless turned off. */
+    val normalize: StateFlow<Boolean> = dao.setting(KEY_NORMALIZE)
+        .map { it != "0" }
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
     /** The current queue was started from a playlist or the liked songs (kept for a restored queue). */
     val queueFromCollection: StateFlow<Boolean> = dao.setting(KEY_QUEUE_COLLECTION)
         .map { it == "1" }
@@ -71,6 +76,8 @@ class LocalPrefs(
     fun setCrossfade(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_CROSSFADE, if (on) "1" else "0")) }
 
     fun setCrossfadeCollections(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_CROSSFADE_COLLECTIONS, if (on) "1" else "0")) }
+
+    fun setNormalize(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_NORMALIZE, if (on) "1" else "0")) }
 
     fun setQueueFromCollection(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_QUEUE_COLLECTION, if (on) "1" else "0")) }
 
@@ -125,6 +132,7 @@ class LocalPrefs(
         private const val KEY_CROSSFADE = "crossfade"
         private const val KEY_CROSSFADE_COLLECTIONS = "crossfade_collections"
         private const val KEY_QUEUE_COLLECTION = "queue_collection"
+        private const val KEY_NORMALIZE = "normalize"
         private const val MIGRATION_OFFSET_MS = 1_000L
 
         fun legacyPrefs(context: Context): SharedPreferences =

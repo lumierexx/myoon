@@ -92,6 +92,8 @@ fun ProfileScreen(
     onCrossfadeChange: (Boolean) -> Unit = {},
     crossfadeCollections: Boolean = false,
     onCrossfadeCollectionsChange: (Boolean) -> Unit = {},
+    normalize: Boolean = true,
+    onNormalizeChange: (Boolean) -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var warnSignIn by rememberSaveable { mutableStateOf(false) }
@@ -141,6 +143,8 @@ fun ProfileScreen(
                     onCrossfadeChange = onCrossfadeChange,
                     crossfadeCollections = crossfadeCollections,
                     onCrossfadeCollectionsChange = onCrossfadeCollectionsChange,
+                    normalize = normalize,
+                    onNormalizeChange = onNormalizeChange,
                     onLiked = { onOpenCollection(CollectionFilter.Liked) },
                     onClearHistory = { confirmClear = true },
                     onAbout = onAbout,
@@ -262,6 +266,8 @@ private fun Settings(
     onCrossfadeChange: (Boolean) -> Unit,
     crossfadeCollections: Boolean,
     onCrossfadeCollectionsChange: (Boolean) -> Unit,
+    normalize: Boolean,
+    onNormalizeChange: (Boolean) -> Unit,
     onLiked: () -> Unit,
     onClearHistory: () -> Unit,
     onAbout: () -> Unit,
@@ -313,6 +319,14 @@ private fun Settings(
                 onCrossfadeCollectionsChange,
             )
         }
+        RowDivider()
+        ToggleRow(
+            Symbols.VolumeUp,
+            stringResource(R.string.profile_normalize),
+            stringResource(if (normalize) R.string.profile_normalize_on else R.string.profile_normalize_off),
+            normalize,
+            onNormalizeChange,
+        )
         RowDivider()
         ToggleRow(
             Symbols.Speed,

@@ -39,6 +39,7 @@ class TrackDataSource(
             // Called on Media3's loader thread, so blocking here is expected.
             runBlocking {
                 urlCache.withStream(trackId, isExpired = ::isExpiredUrlError) { stream ->
+                    LoudnessTable.note(trackId.value, stream.loudnessDb)
                     openUpstream(
                         dataSpec.buildUpon()
                             .setUri(Uri.parse(stream.url))

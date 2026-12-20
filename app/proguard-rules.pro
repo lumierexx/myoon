@@ -15,3 +15,8 @@
 # protobuf-lite (YouTube request/response messages) reads message fields reflectively.
 -keep class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 -dontwarn com.google.protobuf.**
+
+# Volume normalization reads the loudness the YouTube player response already carries.
+-keepclassmembers class org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor {
+    com.grack.nanojson.JsonObject playerResponse;
+}
