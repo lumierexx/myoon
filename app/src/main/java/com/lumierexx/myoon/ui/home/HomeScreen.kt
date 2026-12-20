@@ -82,6 +82,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.lumierexx.myoon.core.discover.FavoriteArtist
+import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.core.provider.AccountShelf
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.MyoonMenu
@@ -136,6 +137,9 @@ fun HomeScreen(
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
     accountShelves: List<AccountShelf> = emptyList(),
+    /** Signed in and the account has a Recap playlist: a card that opens it. */
+    recap: AccountPlaylist? = null,
+    onOpenRecap: () -> Unit = {},
 ) {
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val hasLibrary = !library.isEmpty
@@ -242,6 +246,9 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+            if (recap != null) {
+                item(key = "recap") { RecapCard(recap, onOpenRecap, Modifier.padding(top = Space.xl)) }
             }
             // Signed in: the account's own recommendation rows (songs only), shown as they come.
             if (shownFilter != HomeFilter.Playlists) {
@@ -548,3 +555,27 @@ private const val SHELF_SIZE = 10
 
 /** Songs shown per account recommendation row. */
 private const val ACCOUNT_SHELF_SIZE = 5
+
+/** "Recap YouTube Music": the account's yearly Recap playlist, opened in Koleksi (read only). */
+@Composable
+private fun RecapCard(playlist: AccountPlaylist, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(Radius.xl)
+    Row(
+        modifier
+            .padding(horizontal = Space.page)
+            .fillMaxWidth()
+            .glassControl(shape)
+            .clip(shape)
+            .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = onOpen)
+            .padding(Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
+    ) {
+        Artwork(playlist.artworkUrl, Modifier.size(56.dp), RoundedCornerShape(Radius.default))
+        Column(Modifier.weight(1f)) {
+            OneLine(stringResource(R.string.home_recap_title), MyoonType.SongTitle, MyoonColors.TextPrimary)
+            OneLine(playlist.name, MyoonType.ArtistName, MyoonColors.TextSecondary)
+        }
+        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+    }
+}

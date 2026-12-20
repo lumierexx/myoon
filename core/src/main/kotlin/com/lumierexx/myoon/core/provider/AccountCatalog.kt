@@ -15,6 +15,22 @@ data class AccountPlaylist(
 /** One recommendation row of the account's home page, songs only. */
 data class AccountShelf(val title: String, val tracks: List<Track>)
 
+/** The account's home page: song rows, and the playlists it links to (mixes, Recap). */
+data class AccountHome(val shelves: List<AccountShelf>, val playlists: List<AccountPlaylist> = emptyList())
+
+/** The yearly "Recap" playlist YouTube Music makes for an account, when it shows one. */
+object Recap {
+    private val name = Regex("\\b(recap|rekap)\\b", RegexOption.IGNORE_CASE)
+
+    fun isRecap(p: AccountPlaylist): Boolean = name.containsMatchIn(p.name)
+
+    /** From the home page first, then the library; the newest-looking (highest year in the name) wins. */
+    fun find(home: List<AccountPlaylist>, library: List<AccountPlaylist>): AccountPlaylist? =
+        (home + library).filter(::isRecap).maxByOrNull { year(it.name) }
+
+    private fun year(s: String) = Regex("(20\\d\\d)").findAll(s).maxOfOrNull { it.value.toInt() } ?: 0
+}
+
 /** Why an account request failed. Nothing is retried on its own. */
 enum class AccountProblem { SignedOut, Expired, Network, Refused, Unknown }
 
@@ -33,7 +49,7 @@ interface AccountCatalog {
 
     suspend fun playlistTracks(cookies: String, id: String): List<Track>
 
-    suspend fun home(cookies: String): List<AccountShelf>
+    suspend fun home(cookies: String): AccountHome
 
     suspend fun setLiked(cookies: String, id: TrackId, liked: Boolean)
 

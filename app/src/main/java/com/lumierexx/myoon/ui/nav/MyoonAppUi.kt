@@ -308,6 +308,11 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onSearch = { tab = DockTab.Search },
                             bottomPadding = bottomPadding,
                             accountShelves = account.shelves,
+                            recap = account.recap.takeIf { account.signedIn },
+                            onOpenRecap = {
+                                accountVm.openPlaylist(account.recap)
+                                openCollection(CollectionFilter.Account)
+                            },
                         )
                         DockTab.Search -> SearchScreen(
                             state = searchState,

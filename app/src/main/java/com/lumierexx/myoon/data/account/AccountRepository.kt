@@ -7,6 +7,7 @@ import com.lumierexx.myoon.core.provider.AccountException
 import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.core.provider.AccountProblem
 import com.lumierexx.myoon.core.provider.AccountProvider
+import com.lumierexx.myoon.core.provider.AccountHome
 import com.lumierexx.myoon.core.provider.AccountShelf
 import com.lumierexx.myoon.core.provider.AccountState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +85,7 @@ class AccountRepository(
 
     suspend fun playlistTracks(id: String): List<Track> = read { catalog.playlistTracks(it, id) }
 
-    suspend fun home(): List<AccountShelf> = read { catalog.home(it) }
+    suspend fun home(): AccountHome = read { catalog.home(it) }
 
     /** Likes or unlikes [track] on the account. Not retried; throws [AccountException]. */
     suspend fun setLiked(track: Track, liked: Boolean) = read { catalog.setLiked(it, track.id, liked) }

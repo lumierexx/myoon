@@ -12,6 +12,8 @@ import com.lumierexx.myoon.core.provider.AccountException
 import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.core.provider.AccountProblem
 import com.lumierexx.myoon.core.provider.AccountShelf
+import com.lumierexx.myoon.core.provider.Recap
+import android.util.Log
 import com.lumierexx.myoon.core.provider.AccountState
 import com.lumierexx.myoon.core.discover.AutoPickFilter
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,8 @@ data class AccountUi(
     /** The open account playlist and its songs. */
     val open: Pair<AccountPlaylist, Load<List<Track>>>? = null,
     val shelves: List<AccountShelf> = emptyList(),
+    /** The account's YouTube Music Recap playlist, when its home or library has one. */
+    val recap: AccountPlaylist? = null,
     val signingIn: Boolean = false,
 ) {
     val signedIn: Boolean get() = state is AccountState.SignedIn
@@ -68,9 +72,15 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
             val home = attempt { account.home() }
             if (home is Load.Ready) {
                 // Recommendations follow the same music-only rule as Auto-DJ: no Shorts, live or plain videos.
-                val shelves = home.value.map { s -> s.copy(tracks = s.tracks.filter(AutoPickFilter::musicKind)) }.filter { it.tracks.size >= 3 }
+                val shelves = home.value.shelves.map { s -> s.copy(tracks = s.tracks.filter(AutoPickFilter::musicKind)) }.filter { it.tracks.size >= 3 }
                 _ui.update { it.copy(shelves = shelves) }
             }
+            // Recap: read from the two pages already fetched, no extra request. Logged without names.
+            val homeLists = (home as? Load.Ready)?.value?.playlists.orEmpty()
+            val library = (playlists as? Load.Ready)?.value.orEmpty()
+            val recap = Recap.find(homeLists, library)
+            Log.i(TAG, "recap: home=${homeLists.any(Recap::isRecap)} library=${library.any(Recap::isRecap)} (home lists ${homeLists.size}, library ${library.size})")
+            _ui.update { it.copy(recap = recap) }
         }
     }
 
@@ -117,3 +127,5 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun toast(text: Int) = Toast.makeText(app, text, Toast.LENGTH_LONG).show()
 }
+
+private const val TAG = "MyoonAccount"

@@ -7,6 +7,7 @@ import com.lumierexx.myoon.core.provider.AccountCatalog
 import com.lumierexx.myoon.core.provider.AccountException
 import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.core.provider.AccountProblem
+import com.lumierexx.myoon.core.provider.AccountHome
 import com.lumierexx.myoon.core.provider.AccountShelf
 import com.lumierexx.myoon.core.provider.AccountState
 import com.lumierexx.myoon.data.account.AccountRepository
@@ -63,7 +64,7 @@ class AccountRepositoryTest {
         }
         override suspend fun playlists(cookies: String) = listOf(AccountPlaylist("PL1", "Playlist Akun"))
         override suspend fun playlistTracks(cookies: String, id: String) = emptyList<Track>()
-        override suspend fun home(cookies: String) = emptyList<AccountShelf>()
+        override suspend fun home(cookies: String) = AccountHome(emptyList())
         override suspend fun setLiked(cookies: String, id: TrackId, liked: Boolean) = likeAnswer()
     }
 

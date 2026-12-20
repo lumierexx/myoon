@@ -12,6 +12,7 @@ import com.lumierexx.myoon.core.provider.AccountCatalog
 import com.lumierexx.myoon.core.provider.AccountException
 import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.core.provider.AccountProblem
+import com.lumierexx.myoon.core.provider.AccountHome
 import com.lumierexx.myoon.core.provider.AccountShelf
 import java.io.IOException
 import java.security.MessageDigest
@@ -73,7 +74,8 @@ class YouTubeMusicAccount(
         return tracks.values.toList()
     }
 
-    override suspend fun home(cookies: String): List<AccountShelf> = parseHome(browse(cookies, "FEmusic_home"))
+    override suspend fun home(cookies: String): AccountHome =
+        browse(cookies, "FEmusic_home").let { AccountHome(parseHome(it), parsePlaylists(it)) }
 
     override suspend fun setLiked(cookies: String, id: TrackId, liked: Boolean) {
         val body = JsonObject().apply { put("target", JsonObject().apply { put("videoId", id.value) }) }
