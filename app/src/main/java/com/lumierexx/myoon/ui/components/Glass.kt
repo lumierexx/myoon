@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -105,8 +106,8 @@ fun cssLinearGradient(degrees: Float, stops: List<Pair<Float, Color>>): Brush =
  * The design's Silver Frosted Glass, reserved for the dock, the mini player
  * and small floating actions over artwork:
  * blur 28 px, 1 px rim white 24 %, inner top light white 30 %, inner bottom
- * light white 6 %, drop shadow 0 16 36 black 65 %. Solid #121214 when blur is
- * unavailable (API < 31) or "Mode ringan" is on.
+ * light white 6 %, drop shadow 0 16 36 black 65 %. Without blur (API < 31) it is
+ * see-through smoke ([SeeThroughSmoke]); solid #121214 only in "Mode ringan".
  */
 @Composable
 fun Modifier.silverGlass(
@@ -134,14 +135,17 @@ fun Modifier.silverGlass(
         colorEffects(listOf(HazeColorEffect.tint(look.base)))
         fallbackColorEffect(HazeColorEffect.tint(MyoonColors.SurfaceSecondary))
     }
+    // Android 8–11 (no blur): see-through smoke instead, with a lighter shadow so the inside
+    // stays see-through. Mode ringan keeps the solid surface.
+    val seeThrough = !blur && !env.lightMode
     return this
-        .dropShadow(shape, Shadow(radius = 36.dp, color = Color.Black, offset = DpOffset(0.dp, 16.dp), alpha = 0.65f))
+        .dropShadow(shape, Shadow(radius = 36.dp, color = Color.Black, offset = DpOffset(0.dp, 16.dp), alpha = if (seeThrough) 0.3f else 0.65f))
         .clip(shape)
         .then(
-            if (blur) {
-                Modifier.hazeBlur(input = HazeInput.Sources(env.hazeState), style = style)
-            } else {
-                Modifier.background(MyoonColors.SurfaceSecondary)
+            when {
+                blur -> Modifier.hazeBlur(input = HazeInput.Sources(env.hazeState), style = style)
+                seeThrough -> Modifier.background(SeeThroughSmoke)
+                else -> Modifier.background(MyoonColors.SurfaceSecondary)
             },
         )
         .background(cssLinearGradient(sheenDegrees, sheen))
@@ -157,11 +161,14 @@ fun Modifier.silverGlass(
         .border(1.dp, look.rim, shape)
 }
 
+/** Glass without blur (Android 8–11): dark smoke that lets the page show through faintly. */
+private val SeeThroughSmoke = Color(18, 18, 22).copy(alpha = 0.82f)
+
 /**
- * Glass for controls inside a page (round header buttons, search fields, chips, tiles):
- * the page background refracted through a light lens with a thin rim, under a [fill]
- * smoke. Without liquid glass (Android < 13, Mode ringan) it is the solid [fill] with
- * a 1 dp [outline], as before.
+ * Glass for controls inside a page (round header buttons, search fields, chips, tiles),
+ * in the dock's lens style: the page background refracted with depth and a thin rainbow
+ * rim, under a [fill] smoke. Android 8–12: see-through [fill] smoke with a light rim
+ * (no blur). Mode ringan: the solid [fill] with a 1 dp [outline].
  */
 @Composable
 fun Modifier.glassControl(
@@ -171,9 +178,12 @@ fun Modifier.glassControl(
 ): Modifier {
     val env = LocalGlass.current
     val liquid = env.liquid
-    return if (liquid != null && LiquidGlass.available(env.lightMode)) {
-        controlGlass(liquid, shape, fill)
-    } else {
-        background(fill, shape).border(1.dp, outline, shape)
+    return when {
+        liquid != null && LiquidGlass.available(env.lightMode) ->
+            lensGlass(liquid, shape, DefaultSheen, 135f, tint = fill.copy(alpha = 0.5f))
+        env.lightMode -> background(fill, shape).border(1.dp, outline, shape)
+        else -> background(fill.copy(alpha = 0.82f), shape)
+            .background(cssLinearGradient(135f, DefaultSheen), shape)
+            .border(1.dp, if (outline == MyoonColors.Outline) GlassRim else SolidColor(outline), shape)
     }
 }

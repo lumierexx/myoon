@@ -151,33 +151,3 @@ internal fun Modifier.lensGlass(
         },
     )
 }
-
-/** Rim of in-page controls: like the panels', a touch softer. */
-private val ControlRim = Highlight(
-    width = 0.8.dp,
-    blurRadius = 0.5.dp,
-    alpha = 0.8f,
-    style = HighlightStyle.Default(color = Color.White.copy(alpha = 0.4f), angle = 45f, falloff = 1.6f),
-)
-
-/** Light lens (no blur, cheap) for controls inside a page; [fill] keeps labels readable. */
-internal fun Modifier.controlGlass(backdrop: Backdrop, shape: Shape, fill: Color): Modifier = drawBackdrop(
-    backdrop = backdrop,
-    shape = { shape },
-    effects = {
-        lens(refractionHeight = 8.dp.toPx(), refractionAmount = 14.dp.toPx(), depthEffect = true, chromaticAberration = true)
-    },
-    highlight = { ControlRim },
-    shadow = null,
-    onDrawSurface = {
-        drawRect(fill.copy(alpha = fill.alpha * 0.6f))
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.06f),
-                0.4f to Color.Transparent,
-                startY = 0f,
-                endY = size.height,
-            ),
-        )
-    },
-)
