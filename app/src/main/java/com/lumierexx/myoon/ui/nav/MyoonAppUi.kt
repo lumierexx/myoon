@@ -53,6 +53,7 @@ import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.ui.about.AboutScreen
 import com.lumierexx.myoon.ui.account.RecapScreen
 import com.lumierexx.myoon.ui.artist.ArtistScreen
+import com.lumierexx.myoon.ui.equalizer.EqualizerScreen
 import com.lumierexx.myoon.ui.artist.ArtistViewModel
 import com.lumierexx.myoon.ui.components.LocalOpenArtist
 import com.lumierexx.myoon.core.discover.Mixer
@@ -123,6 +124,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val crossfade by prefs.crossfade.collectAsStateWithLifecycle()
     val crossfadeCollections by prefs.crossfadeCollections.collectAsStateWithLifecycle()
     val normalize by prefs.normalize.collectAsStateWithLifecycle()
+    val eq by prefs.eq.collectAsStateWithLifecycle()
+    var eqOpen by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
@@ -168,7 +171,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     LaunchedEffect(current?.mediaId, lyricsWanted) { if (lyricsWanted) lyricsVm.follow(current?.toTrack()) }
     LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
 
-    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapOpen || artistOpen
+    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapOpen || artistOpen || eqOpen
     // Another screen or list always starts with the full dock.
     LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen) { dockScroll.expand() }
     BackHandler(enabled = signInOpen) { signInOpen = false }
@@ -177,6 +180,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
     BackHandler(enabled = recapOpen && !playerOpen) { recapOpen = false }
     BackHandler(enabled = artistOpen && !playerOpen) { artistOpen = false }
+    BackHandler(enabled = eqOpen) { eqOpen = false }
     BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
     BackHandler(enabled = !overlay && tab == DockTab.Collection && openPlaylistId != null) { openPlaylistId = null }
     BackHandler(enabled = !overlay && tab != DockTab.Home && !(tab == DockTab.Collection && openPlaylistId != null)) { tab = DockTab.Home }
@@ -223,6 +227,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 addTarget = vm.state.value.current?.toTrack()
             }
             override fun saveQueue(name: String) = library.saveAsPlaylist(name, vm.state.value.queue.map { it.toTrack() })
+            override fun openEqualizer() {
+                eqOpen = true
+            }
             override fun openArtist() {
                 vm.state.value.current?.artist?.takeIf { it.isNotBlank() }?.let { openArtist(it) }
             }
@@ -398,6 +405,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onCrossfadeCollectionsChange = prefs::setCrossfadeCollections,
                     normalize = normalize,
                     onNormalizeChange = prefs::setNormalize,
+                    eqOn = eq.enabled,
+                    onEqualizer = { eqOpen = true },
                     lightMode = lightMode,
                     onLightModeChange = prefs::setLightMode,
                     onBack = { profileOpen = false },
@@ -560,6 +569,21 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         actions = lyricsActions,
                     )
                 }
+            }
+
+            AnimatedVisibility(
+                visible = eqOpen,
+                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+            ) {
+                EqualizerScreen(
+                    settings = eq,
+                    onEnabled = prefs::setEqEnabled,
+                    onPreset = prefs::setEqPreset,
+                    onCustom = prefs::setEqCustom,
+                    onBass = prefs::setEqBass,
+                    onClose = { eqOpen = false },
+                )
             }
 
             addTarget?.let { track ->

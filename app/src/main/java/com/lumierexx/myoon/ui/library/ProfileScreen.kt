@@ -94,6 +94,8 @@ fun ProfileScreen(
     onCrossfadeCollectionsChange: (Boolean) -> Unit = {},
     normalize: Boolean = true,
     onNormalizeChange: (Boolean) -> Unit = {},
+    eqOn: Boolean = false,
+    onEqualizer: () -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var warnSignIn by rememberSaveable { mutableStateOf(false) }
@@ -145,6 +147,8 @@ fun ProfileScreen(
                     onCrossfadeCollectionsChange = onCrossfadeCollectionsChange,
                     normalize = normalize,
                     onNormalizeChange = onNormalizeChange,
+                    eqOn = eqOn,
+                    onEqualizer = onEqualizer,
                     onLiked = { onOpenCollection(CollectionFilter.Liked) },
                     onClearHistory = { confirmClear = true },
                     onAbout = onAbout,
@@ -268,6 +272,8 @@ private fun Settings(
     onCrossfadeCollectionsChange: (Boolean) -> Unit,
     normalize: Boolean,
     onNormalizeChange: (Boolean) -> Unit,
+    eqOn: Boolean,
+    onEqualizer: () -> Unit,
     onLiked: () -> Unit,
     onClearHistory: () -> Unit,
     onAbout: () -> Unit,
@@ -328,6 +334,13 @@ private fun Settings(
             onNormalizeChange,
         )
         RowDivider()
+        SettingRow(
+            Symbols.Equalizer,
+            stringResource(R.string.eq_title),
+            stringResource(if (eqOn) R.string.eq_on else R.string.eq_off),
+            onEqualizer,
+        )
+        RowDivider()
         ToggleRow(
             Symbols.Speed,
             stringResource(R.string.profile_light_mode),
@@ -348,7 +361,7 @@ private fun Settings(
 
 /** Switch row of the settings card (64 dp, whole row toggles). */
 @Composable
-private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, on: Boolean, onChange: (Boolean) -> Unit, a11y: String? = null) {
+internal fun ToggleRow(icon: ImageVector, title: String, subtitle: String, on: Boolean, onChange: (Boolean) -> Unit, a11y: String? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -374,7 +387,7 @@ private fun backupFileName(): String =
     "myoon-cadangan-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + ".json"
 
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     icon: ImageVector,
     title: String,
     subtitle: String,

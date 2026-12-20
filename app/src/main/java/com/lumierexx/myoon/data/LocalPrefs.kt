@@ -12,7 +12,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import com.lumierexx.myoon.core.playback.Eq
+import com.lumierexx.myoon.core.playback.EqPreset
+import com.lumierexx.myoon.core.playback.EqSettings
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -49,6 +53,13 @@ class LocalPrefs(
         .map { it != "0" }
         .stateIn(scope, SharingStarted.Eagerly, true)
 
+    /** Equalizer (Profil and Pemutar ⋮ → Equalizer); off unless turned on. */
+    val eq: StateFlow<EqSettings> = combine(
+        dao.setting(KEY_EQ_ON), dao.setting(KEY_EQ_PRESET), dao.setting(KEY_EQ_CUSTOM), dao.setting(KEY_EQ_BASS),
+    ) { on, preset, custom, bass ->
+        EqSettings(on == "1", EqPreset.of(preset), Eq.decode(custom), bass?.toIntOrNull() ?: 0)
+    }.stateIn(scope, SharingStarted.Eagerly, EqSettings())
+
     /** The current queue was started from a playlist or the liked songs (kept for a restored queue). */
     val queueFromCollection: StateFlow<Boolean> = dao.setting(KEY_QUEUE_COLLECTION)
         .map { it == "1" }
@@ -78,6 +89,18 @@ class LocalPrefs(
     fun setCrossfadeCollections(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_CROSSFADE_COLLECTIONS, if (on) "1" else "0")) }
 
     fun setNormalize(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_NORMALIZE, if (on) "1" else "0")) }
+
+    fun setEqEnabled(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_EQ_ON, if (on) "1" else "0")) }
+
+    fun setEqPreset(preset: EqPreset) = write { dao.putSetting(SettingEntity(KEY_EQ_PRESET, preset.key)) }
+
+    /** Saves the custom band levels and selects the custom preset. */
+    fun setEqCustom(levels: List<Int>) = write {
+        dao.putSetting(SettingEntity(KEY_EQ_CUSTOM, Eq.encode(levels)))
+        dao.putSetting(SettingEntity(KEY_EQ_PRESET, EqPreset.Custom.key))
+    }
+
+    fun setEqBass(strength: Int) = write { dao.putSetting(SettingEntity(KEY_EQ_BASS, strength.coerceIn(0, 1000).toString())) }
 
     fun setQueueFromCollection(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_QUEUE_COLLECTION, if (on) "1" else "0")) }
 
@@ -133,6 +156,10 @@ class LocalPrefs(
         private const val KEY_CROSSFADE_COLLECTIONS = "crossfade_collections"
         private const val KEY_QUEUE_COLLECTION = "queue_collection"
         private const val KEY_NORMALIZE = "normalize"
+        private const val KEY_EQ_ON = "eq_on"
+        private const val KEY_EQ_PRESET = "eq_preset"
+        private const val KEY_EQ_CUSTOM = "eq_custom"
+        private const val KEY_EQ_BASS = "eq_bass"
         private const val MIGRATION_OFFSET_MS = 1_000L
 
         fun legacyPrefs(context: Context): SharedPreferences =

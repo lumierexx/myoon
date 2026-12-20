@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.playback
 
+import android.media.audiofx.BassBoost
+import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.os.Handler
 import android.os.Looper
@@ -9,6 +11,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.lumierexx.myoon.core.playback.Eq
+import com.lumierexx.myoon.core.playback.EqSettings
 import com.lumierexx.myoon.core.playback.Loudness
 import java.util.concurrent.ConcurrentHashMap
 
@@ -27,17 +31,27 @@ object LoudnessTable {
     operator fun get(mediaId: String?): Float? = mediaId?.let(values::get)
 }
 
+/** The main player's audio session, for Android's own effect panel (0 while nothing plays). */
+object MainAudioSession {
+    @Volatile var id: Int = 0
+}
+
 /**
- * Per-player sound: volume normalization now, the equalizer on top (see [Levels]).
+ * Per-player sound: volume normalization and the equalizer with bass boost.
  * The main player and the crossfade's ending player both go through here, so a song
  * sounds the same before, during and after a fade. [setLevel] is the fade's own volume
  * (1 = full); the player's volume is that times the song's normalization cut.
  */
 @UnstableApi
-class SoundFx(private val normalize: () -> Boolean) {
+class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSettings) {
     private inner class Attached(val player: ExoPlayer) : Player.Listener {
         var level = 1f
         var enhancer: LoudnessEnhancer? = null
+        var equalizer: Equalizer? = null
+        var bass: BassBoost? = null
+        /** Band levels currently set (mB), for the headroom. */
+        var levels: List<Int> = emptyList()
+        var effectsFailed = false
         var lastLog: String? = null
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = apply(this)
@@ -84,18 +98,46 @@ class SoundFx(private val normalize: () -> Boolean) {
 
     private fun split(a: Attached): Loudness.Split {
         val id = a.player.currentMediaItem?.mediaId
-        return Loudness.split(Loudness.gainDb(LoudnessTable[id], normalize()), headroomDb())
+        return Loudness.split(Loudness.gainDb(LoudnessTable[id], normalize()), Eq.headroomDb(eq(), a.levels))
     }
 
-    /** dB kept free for raised equalizer bands (none yet). */
-    private fun headroomDb(): Float = 0f
+    /** Equalizer and bass boost on the player's session; created when first switched on. */
+    private fun applyEq(a: Attached) {
+        val settings = eq()
+        if (!settings.enabled) {
+            a.equalizer?.let { runCatching { it.enabled = false } }
+            a.bass?.let { runCatching { it.enabled = false } }
+            a.levels = emptyList()
+            return
+        }
+        if (a.effectsFailed) return
+        try {
+            val e = a.equalizer ?: Equalizer(0, a.player.audioSessionId).also { a.equalizer = it }
+            val range = e.bandLevelRange.let { it[0].toInt()..it[1].toInt() }
+            val centers = (0 until e.numberOfBands).map { e.getCenterFreq(it.toShort()) / 1000f }
+            val levels = Eq.levels(settings, centers, range)
+            levels.forEachIndexed { i, mb -> e.setBandLevel(i.toShort(), mb.toShort()) }
+            e.enabled = true
+            a.levels = levels
+            val b = a.bass ?: BassBoost(0, a.player.audioSessionId).also { a.bass = it }
+            if (b.strengthSupported) b.setStrength(settings.bass.coerceIn(0, 1000).toShort())
+            b.enabled = settings.bass > 0
+        } catch (e: Exception) {
+            // No effects on this device or session: playback goes on without them.
+            Log.w(TAG, "equalizer unavailable", e)
+            a.effectsFailed = true
+            a.levels = emptyList()
+        }
+    }
 
     private fun apply(a: Attached) {
+        applyEq(a)
         val s = split(a)
         a.player.volume = a.level * s.volume
         setBoost(a, s.boostMb)
         val id = a.player.currentMediaItem?.mediaId
-        val line = "normalize ${if (normalize()) "on" else "off"}: loudness=${LoudnessTable[id]} volume=${"%.2f".format(s.volume)} boost=${s.boostMb} mB"
+        val line = "normalize ${if (normalize()) "on" else "off"}: loudness=${LoudnessTable[id]} volume=${"%.2f".format(s.volume)} boost=${s.boostMb} mB" +
+            " eq=${if (eq().enabled) eq().preset.key + a.levels else "off"}"
         if (line != a.lastLog) {
             a.lastLog = line
             Log.i(TAG, line)
@@ -119,8 +161,11 @@ class SoundFx(private val normalize: () -> Boolean) {
     }
 
     private fun releaseEffects(a: Attached) {
-        a.enhancer?.let { runCatching { it.release() } }
+        listOfNotNull(a.enhancer, a.equalizer, a.bass).forEach { runCatching { it.release() } }
         a.enhancer = null
+        a.equalizer = null
+        a.bass = null
+        a.effectsFailed = false
     }
 
     private companion object {

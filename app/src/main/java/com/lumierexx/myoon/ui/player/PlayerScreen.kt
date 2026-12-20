@@ -118,6 +118,7 @@ interface PlayerActions {
     fun saveQueue(name: String)
     /** Artist page of the current song. */
     fun openArtist()
+    fun openEqualizer()
 }
 
 private enum class Sheet { None, Queue, Timer }
@@ -192,6 +193,7 @@ fun PlayerScreen(
                         current?.takeIf { it.shareUrl != null }?.let { track ->
                             MenuItem(stringResource(R.string.share), Symbols.Share) { shareTrack(context, track) }
                         },
+                        MenuItem(stringResource(R.string.eq_title), Symbols.Equalizer) { actions.openEqualizer() },
                     ),
                 )
             }
