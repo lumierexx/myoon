@@ -75,6 +75,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.components.MenuItem
+import com.lumierexx.myoon.ui.components.MyoonMenu
 import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.LocalGlass
@@ -113,7 +115,7 @@ interface PlayerActions {
     fun addToPlaylist()
 }
 
-private enum class Sheet { None, Queue, Timer, Options }
+private enum class Sheet { None, Queue, Timer }
 
 /**
  * Pemutar: full-bleed artwork hero fading into obsidian, wavy seek bar,
@@ -155,7 +157,7 @@ fun PlayerScreen(
                 ),
             )
         }
-        CompositionLocalProvider(LocalGlass provides outerGlass.copy(liquid = if (liquidOn) backgroundBackdrop else null)) {
+        CompositionLocalProvider(LocalGlass provides outerGlass.copy(liquid = if (liquidOn) backgroundBackdrop else null, lens = false)) {
 
         Column(
             Modifier
@@ -174,7 +176,19 @@ fun PlayerScreen(
                         .requiredHeight(520.dp)
                         .background(Brush.verticalGradient(listOf(atmosphere.copy(alpha = 0.14f), MyoonColors.Surface.copy(alpha = 0f)))),
                 )
-                HeroOverlay(state, liked, actions, heroHaze, if (liquidOn) heroBackdrop else null, onOptions = { sheet = Sheet.Options })
+                HeroOverlay(
+                    state, liked, actions, heroHaze, if (liquidOn) heroBackdrop else null,
+                    options = listOfNotNull(
+                        MenuItem(stringResource(R.string.action_add_to_playlist), Symbols.PlaylistAdd) { actions.addToPlaylist() },
+                        MenuItem(
+                            stringResource(if (liked) R.string.action_unlike else R.string.action_like),
+                            if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
+                        ) { actions.toggleLiked() },
+                        current?.takeIf { it.shareUrl != null }?.let { track ->
+                            MenuItem(stringResource(R.string.share), Symbols.Share) { shareTrack(context, track) }
+                        },
+                    ),
+                )
             }
             Column(
                 Modifier.padding(horizontal = Space.page).padding(bottom = Space.xl),
@@ -205,31 +219,6 @@ fun PlayerScreen(
                     TimerList(state.sleepTimer) {
                         actions.setSleepTimer(it)
                         sheet = Sheet.None
-                    }
-                }
-                Sheet.Options -> SheetFrame(stringResource(R.string.song_options), onClose = { sheet = Sheet.None }) {
-                    Column {
-                        SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), {
-                            sheet = Sheet.None
-                            actions.addToPlaylist()
-                        })
-                        RowDivider()
-                        SheetRow(
-                            if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
-                            stringResource(if (liked) R.string.action_unlike else R.string.action_like),
-                            {
-                                sheet = Sheet.None
-                                actions.toggleLiked()
-                            },
-                            tint = if (liked) MyoonColors.Primary else MyoonColors.TextSecondary,
-                        )
-                        if (current?.shareUrl != null) {
-                            RowDivider()
-                            SheetRow(Symbols.Share, stringResource(R.string.share), {
-                                sheet = Sheet.None
-                                shareTrack(context, current)
-                            })
-                        }
                     }
                 }
                 Sheet.None -> Unit
@@ -272,11 +261,11 @@ private fun Hero(state: PlayerUiState, heroHaze: HazeState, heroBackdrop: LayerB
 
 /** Floating glass top bar and the track info at the bottom of the hero. */
 @Composable
-private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, heroBackdrop: LayerBackdrop?, onOptions: () -> Unit) {
+private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, heroBackdrop: LayerBackdrop?, options: List<MenuItem>) {
     val current = state.current
     val glass = LocalGlass.current
     Box(Modifier.fillMaxWidth().height(380.dp)) {
-        CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = heroHaze, liquid = heroBackdrop)) {
+        CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = heroHaze, liquid = heroBackdrop, lens = true)) {
             Row(
                 Modifier
                     .statusBarsPadding()
@@ -300,14 +289,19 @@ private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerAct
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                 )
-                IconButton48(
-                    Symbols.MoreVert,
-                    stringResource(R.string.action_song_options),
-                    onOptions,
-                    iconSize = 22.dp,
-                    tint = MyoonColors.TextPrimary,
-                    background = Modifier.silverGlass(CircleShape),
-                )
+                // Song options: a glass menu that grows out of this button.
+                var menuOpen by rememberSaveable { mutableStateOf(false) }
+                Box {
+                    IconButton48(
+                        Symbols.MoreVert,
+                        stringResource(R.string.action_song_options),
+                        { menuOpen = true },
+                        iconSize = 22.dp,
+                        tint = MyoonColors.TextPrimary,
+                        background = Modifier.silverGlass(CircleShape),
+                    )
+                    MyoonMenu(menuOpen, { menuOpen = false }, options)
+                }
             }
         }
         // `absolute bottom-md px-page flex justify-between gap-md`: title block and the heart.

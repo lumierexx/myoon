@@ -31,8 +31,15 @@ import kotlin.math.sin
  * Where glass panels blur from, and whether "Mode ringan" turned blur off.
  * Null state (previews, tests): glass falls back to the solid surface.
  * [liquid]: the page the dock refracts, when [LiquidGlass] is available; else null.
+ * [lens]: draw that liquid glass in the drag lens style (see [lensGlass]).
  */
-data class GlassEnvironment(val hazeState: HazeState?, val lightMode: Boolean, val liquid: Backdrop? = null)
+data class GlassEnvironment(
+    val hazeState: HazeState?,
+    val lightMode: Boolean,
+    val liquid: Backdrop? = null,
+    /** Lens style (strong refraction, thin rainbow rim): dock, mini player, Pemutar's buttons, menus. Cards keep the softer glass. */
+    val lens: Boolean = false,
+)
 
 val LocalGlass = compositionLocalOf { GlassEnvironment(hazeState = null, lightMode = false) }
 
@@ -112,7 +119,11 @@ fun Modifier.silverGlass(
     // Liquid glass wherever a backdrop is provided (Android 13+, not Mode ringan).
     val liquid = env.liquid
     if (liquid != null && LiquidGlass.available(env.lightMode)) {
-        return liquidGlass(liquid, shape, sheen, sheenDegrees, tint = look.base.copy(alpha = look.base.alpha * 0.8f))
+        return if (env.lens) {
+            lensGlass(liquid, shape, sheen, sheenDegrees, tint = look.base.copy(alpha = look.base.alpha * 0.85f))
+        } else {
+            liquidGlass(liquid, shape, sheen, sheenDegrees, tint = look.base.copy(alpha = look.base.alpha * 0.8f))
+        }
     }
     val blur = env.hazeState != null && !env.lightMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val style = HazeBlurStyle {

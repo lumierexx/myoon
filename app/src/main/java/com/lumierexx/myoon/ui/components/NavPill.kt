@@ -21,8 +21,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,7 +82,8 @@ import kotlinx.coroutines.launch
  * lifts it into a clear dark lens with a brighter rim that follows the finger; items
  * under the lens light up, a light tick marks each new item, and the screen changes
  * only on release.
- * A cancelled gesture sends it back. Position and scale are read in the layout/draw
+ * A swipe that moves at once does nothing; after any gesture ends or is cancelled the
+ * capsule springs back onto the active item. Position and scale are read in the layout/draw
  * phase, so dragging does not recompose the dock. TalkBack still selects the items
  * themselves; animations follow the system animation scale.
  */
@@ -135,15 +140,23 @@ fun NavPill(
     fun slotOf(i: Int) = i * cellPx
     fun indexAt(px: Float) = ((px - inset) / cellPx).toInt().coerceIn(0, tabs.lastIndex)
     val settle = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+    val followSpring = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessHigh)
 
-    LaunchedEffect(selectedIndex, cellPx) {
+    // Finger position the lifted lens follows (px, like x).
+    var dragTarget by remember { mutableFloatStateOf(0f) }
+
+    // At rest the capsule always sits on the active item: after a tap, a drag, a cancelled
+    // gesture or a new layout it springs back there.
+    LaunchedEffect(selectedIndex, cellPx, dragging) {
         if (cellPx <= 0f || dragging) return@LaunchedEffect
+        launch { lift.animateTo(0f, settle) }
         if (selectedIndex < 0) {
             shown.animateTo(0f, tween(150))
         } else if (shown.value == 0f) {
             x.snapTo(slotOf(selectedIndex))
             shown.animateTo(1f, tween(150))
         } else {
+            launch { shown.animateTo(1f, tween(120)) }
             x.animateTo(slotOf(selectedIndex), settle)
         }
     }
@@ -268,61 +281,73 @@ fun NavPill(
                     ),
             )
         }
-        // Touch overlay: tap selects, long press + drag moves the capsule.
+        // Touch overlay. One gesture at a time decides, before the finger passes the touch
+        // slop, between a tap (selects) and a long press (lifts the lens and drags it).
+        // A swipe that starts moving at once is neither: the capsule does not move.
         Box(
             Modifier
                 .matchParentSize()
                 .pointerInput(tabs, cellPx) {
                     if (cellPx <= 0f) return@pointerInput
-                    detectTapGestures(
-                        onLongPress = { /* handled by the drag detector */ },
-                        onTap = { currentOnSelect(tabs[indexAt(it.x)]) },
-                    )
-                }
-                .pointerInput(tabs, cellPx) {
-                    if (cellPx <= 0f) return@pointerInput
                     val maxX = slotOf(tabs.lastIndex)
                     fun follow(fingerX: Float) = (fingerX - inset - cellPx / 2).coerceIn(0f, maxX)
+                    val slop = viewConfiguration.touchSlop
+                    var followJob: Job? = null
+                    // Ends every lift, whatever ends it (release, cancel, a new layout):
+                    // the effect above then springs the capsule back onto the active item.
                     fun finish(commit: Boolean) {
+                        followJob?.cancel()
+                        followJob = null
                         val target = hovered
-                        dragging = false
                         hovered = -1
-                        scope.launch { lift.animateTo(0f, settle) }
-                        val now = currentSelected
-                        if (commit && target >= 0) {
-                            scope.launch { x.animateTo(slotOf(target), settle) }
-                            if (target != now) currentOnSelect(tabs[target])
-                        } else if (now >= 0) {
-                            scope.launch { x.animateTo(slotOf(now), settle) }
-                        } else {
-                            scope.launch { shown.animateTo(0f, tween(150)) }
+                        dragging = false
+                        if (commit && target >= 0 && target != currentSelected) currentOnSelect(tabs[target])
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        // 0: held still past the long-press time; 1: tap; 2: moved or cancelled.
+                        var outcome = 0
+                        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            while (true) {
+                                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                                if (c == null || c.isConsumed) { outcome = 2; break }
+                                if (!c.pressed) { outcome = 1; break }
+                                if ((c.position - down.position).getDistance() > slop) { outcome = 2; break }
+                            }
+                        }
+                        when (outcome) {
+                            1 -> currentOnSelect(tabs[indexAt(down.position.x)])
+                            2 -> Unit
+                            else -> {
+                                dragging = true
+                                hovered = indexAt(down.position.x)
+                                dragTarget = follow(down.position.x)
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                followJob = scope.launch {
+                                    if (shown.value == 0f) x.snapTo(dragTarget)
+                                    launch { shown.animateTo(1f, tween(120)) }
+                                    launch { lift.animateTo(1f, settle) }
+                                    snapshotFlow { dragTarget }.collectLatest { x.animateTo(it, followSpring) }
+                                }
+                                var commit = false
+                                try {
+                                    while (true) {
+                                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!c.pressed) { commit = true; c.consume(); break }
+                                        c.consume()
+                                        dragTarget = follow(c.position.x)
+                                        val over = indexAt(c.position.x)
+                                        if (over != hovered) {
+                                            hovered = over
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                        }
+                                    }
+                                } finally {
+                                    finish(commit)
+                                }
+                            }
                         }
                     }
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { start ->
-                            dragging = true
-                            hovered = indexAt(start.x)
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            scope.launch {
-                                if (shown.value == 0f) x.snapTo(follow(start.x))
-                                launch { shown.animateTo(1f, tween(120)) }
-                                launch { lift.animateTo(1f, settle) }
-                                x.animateTo(follow(start.x), settle)
-                            }
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            val fx = follow(change.position.x)
-                            scope.launch { x.snapTo(fx) }
-                            val over = indexAt(change.position.x)
-                            if (over != hovered) {
-                                hovered = over
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                            }
-                        },
-                        onDragEnd = { finish(commit = true) },
-                        onDragCancel = { finish(commit = false) },
-                    )
                 },
         )
     }

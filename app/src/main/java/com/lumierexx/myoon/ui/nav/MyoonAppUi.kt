@@ -56,6 +56,7 @@ import com.lumierexx.myoon.ui.components.FloatingDock
 import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.components.LiquidGlass
+import com.lumierexx.myoon.ui.components.MenuHost
 import com.lumierexx.myoon.ui.components.rememberPageBackdrop
 import com.lumierexx.myoon.ui.components.rememberSurfaceBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -246,10 +247,13 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop)
     // Glass cards inside the tabs and Profil cannot refract the page they are part of.
     val surfaceBackdrop = rememberSurfaceBackdrop()
+    val appBackdrop = rememberPageBackdrop()
     CompositionLocalProvider(
-        LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null),
+        LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null, lens = true),
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
     ) {
+        // ⋮ menus open above everything and refract the whole app under them.
+        MenuHost(if (liquidOn) appBackdrop else null, lightMode) {
         Box(Modifier.fillMaxSize().background(MyoonColors.Surface)) {
             Box(
                 Modifier
@@ -261,7 +265,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 // Each menu has its own colour at the top; switching menus blends it over.
                 TopTint({ menuTint.value })
                 val pageGlass = LocalGlass.current
-                CompositionLocalProvider(LocalGlass provides pageGlass.copy(liquid = if (liquidOn) surfaceBackdrop else null)) {
+                CompositionLocalProvider(LocalGlass provides pageGlass.copy(liquid = if (liquidOn) surfaceBackdrop else null, lens = false)) {
                 // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
                 CompositionLocalProvider(LocalBackdropVisible provides !overlay) {
                     // Switching menus: the new screen fades in and slides a little from the side
@@ -502,6 +506,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onDismiss = { addTarget = null },
                 )
             }
+        }
         }
     }
 }

@@ -116,3 +116,43 @@ internal fun Modifier.liquidGlass(
         },
     )
 }
+
+/** Shadow under lens glass: a little softer, the rim does most of the lifting. */
+private val LensShadow = Shadow(radius = 24.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.45f))
+
+/**
+ * The dock's drag lens as a surface style: strong refraction with depth and a thin
+ * rainbow fringe (chromatic aberration) at the rim, hardly any blur, the bright lens rim.
+ * The smoke [tint] and [sheen] stay so icons and text read on any cover.
+ */
+internal fun Modifier.lensGlass(
+    backdrop: Backdrop,
+    shape: Shape,
+    sheen: List<Pair<Float, Color>>,
+    sheenDegrees: Float,
+    tint: Color = LiquidTint,
+): Modifier {
+    val sheenBrush = cssLinearGradient(sheenDegrees, sheen)
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            blur(1.5.dp.toPx())
+            lens(refractionHeight = 16.dp.toPx(), refractionAmount = 28.dp.toPx(), depthEffect = true, chromaticAberration = true)
+        },
+        highlight = { LensRim },
+        shadow = { LensShadow },
+        onDrawSurface = {
+            drawRect(tint)
+            drawRect(sheenBrush)
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.08f),
+                    0.35f to Color.Transparent,
+                    startY = 0f,
+                    endY = size.height,
+                ),
+            )
+        },
+    )
+}

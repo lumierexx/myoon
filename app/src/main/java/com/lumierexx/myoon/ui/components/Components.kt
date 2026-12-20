@@ -30,8 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -243,28 +241,6 @@ fun TrackRow(
                 IconButton48(Symbols.MoreVert, stringResource(R.string.action_more, track.title), { open = true })
                 MyoonMenu(open, { open = false }, menu)
             }
-        }
-    }
-}
-
-/** Solid graphite menu (never glass). */
-@Composable
-fun MyoonMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Pair<String, () -> Unit>>) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        containerColor = MyoonColors.SurfaceSecondary,
-        shape = RoundedCornerShape(Radius.lg),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MyoonColors.Outline),
-    ) {
-        items.forEach { (label, action) ->
-            DropdownMenuItem(
-                text = { Text(label, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary) },
-                onClick = {
-                    onDismiss()
-                    action()
-                },
-            )
         }
     }
 }
