@@ -144,7 +144,13 @@ class Crossfader(
             releaseTail()
             return
         }
-        Log.i(TAG, "crossfade start (${Crossfade.DURATION_MS} ms)")
+        // The fade point arrives on this thread a little late; the ending carries on from
+        // where the main player actually is (plus the time its own output takes to start),
+        // so no part of the old song is heard twice.
+        val from = main.currentPosition + TAIL_START_MS
+        val late = from - start
+        if (late > SEEK_TOLERANCE_MS) t.seekTo(from)
+        Log.i(TAG, "crossfade start (${Crossfade.DURATION_MS} ms, ending from +$late ms)")
         offReason = null
         // The new song starts silent; the old one is at full volume and only reaches 0 at the end.
         main.volume = 0f
@@ -254,5 +260,9 @@ class Crossfader(
     private companion object {
         const val TAG = "MyoonCrossfade"
         const val STEP_MS = 40L
+        /** About how long the second player's audio output takes to be heard after play(). */
+        const val TAIL_START_MS = 60L
+        /** Below this the ending is already close enough; a seek would only cost a rebuffer. */
+        const val SEEK_TOLERANCE_MS = 30L
     }
 }

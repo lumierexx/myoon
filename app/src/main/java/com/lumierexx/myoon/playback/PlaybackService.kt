@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -167,6 +168,8 @@ class PlaybackService : MediaSessionService() {
         )
 
         session = MediaSession.Builder(this, player)
+            // Square covers through Coil for the notification and lock screen.
+            .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
             .setCallback(SessionCallback(graph, scope, packageName, ::setSleepTimer))
             .setSessionActivity(
                 PendingIntent.getActivity(
