@@ -10,6 +10,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import com.lumierexx.myoon.ui.components.CoverGlow
+import com.lumierexx.myoon.ui.components.LiquidGlass
+import com.lumierexx.myoon.ui.components.rememberPageBackdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -132,18 +136,26 @@ fun PlayerScreen(
     // Atmosphere (tint and first wave) follows the cover; controls stay silver.
     val atmosphere = rememberCoverAccent(current?.artworkUrl)
 
+    // Liquid glass: the lyrics card refracts the moving background, the round buttons the cover.
+    val outerGlass = LocalGlass.current
+    val liquidOn = LiquidGlass.available(outerGlass.lightMode) && outerGlass.liquid != null
+    val backgroundBackdrop = rememberPageBackdrop()
+    val heroBackdrop = rememberPageBackdrop()
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
-        // Moving wash of the cover's colours behind everything, with a scrim for the controls.
-        CoverGlow(current?.artworkUrl, playing = state.isPlaying, modifier = Modifier.matchParentSize())
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0f to MyoonColors.Surface.copy(alpha = 0.25f),
-                    0.5f to MyoonColors.Surface.copy(alpha = 0.55f),
-                    1f to MyoonColors.Surface.copy(alpha = 0.85f),
+        Box(Modifier.matchParentSize().then(if (liquidOn) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
+            // Moving wash of the cover's colours behind everything, with a scrim for the controls.
+            CoverGlow(current?.artworkUrl, playing = state.isPlaying, modifier = Modifier.matchParentSize())
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to MyoonColors.Surface.copy(alpha = 0.25f),
+                        0.5f to MyoonColors.Surface.copy(alpha = 0.55f),
+                        1f to MyoonColors.Surface.copy(alpha = 0.85f),
+                    ),
                 ),
-            ),
-        )
+            )
+        }
+        CompositionLocalProvider(LocalGlass provides outerGlass.copy(liquid = if (liquidOn) backgroundBackdrop else null)) {
 
         Column(
             Modifier
@@ -153,7 +165,7 @@ fun PlayerScreen(
         ) {
             Box(Modifier.fillMaxWidth().height(380.dp)) {
                 val heroHaze = rememberHazeState()
-                Hero(state, heroHaze)
+                Hero(state, heroHaze, if (liquidOn) heroBackdrop else null)
                 // Cover-sampled tint, 520 dp: over the artwork, under the controls (HTML z-order).
                 Box(
                     Modifier
@@ -162,7 +174,7 @@ fun PlayerScreen(
                         .requiredHeight(520.dp)
                         .background(Brush.verticalGradient(listOf(atmosphere.copy(alpha = 0.14f), MyoonColors.Surface.copy(alpha = 0f)))),
                 )
-                HeroOverlay(state, liked, actions, heroHaze, onOptions = { sheet = Sheet.Options })
+                HeroOverlay(state, liked, actions, heroHaze, if (liquidOn) heroBackdrop else null, onOptions = { sheet = Sheet.Options })
             }
             Column(
                 Modifier.padding(horizontal = Space.page).padding(bottom = Space.xl),
@@ -179,6 +191,7 @@ fun PlayerScreen(
                 )
                 lyricsCard()
             }
+        }
         }
     }
 
@@ -227,11 +240,12 @@ fun PlayerScreen(
 
 /** 380 dp artwork with the obsidian fade (the blur source of the glass buttons). */
 @Composable
-private fun Hero(state: PlayerUiState, heroHaze: HazeState) {
+private fun Hero(state: PlayerUiState, heroHaze: HazeState, heroBackdrop: LayerBackdrop?) {
     Box(
         Modifier
             .fillMaxWidth()
             .height(380.dp)
+            .then(if (heroBackdrop != null) Modifier.layerBackdrop(heroBackdrop) else Modifier)
             .hazeSource(heroHaze)
             // The cover fades out downwards into the moving light instead of into flat black.
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -258,11 +272,11 @@ private fun Hero(state: PlayerUiState, heroHaze: HazeState) {
 
 /** Floating glass top bar and the track info at the bottom of the hero. */
 @Composable
-private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, onOptions: () -> Unit) {
+private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, heroBackdrop: LayerBackdrop?, onOptions: () -> Unit) {
     val current = state.current
     val glass = LocalGlass.current
     Box(Modifier.fillMaxWidth().height(380.dp)) {
-        CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = heroHaze)) {
+        CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = heroHaze, liquid = heroBackdrop)) {
             Row(
                 Modifier
                     .statusBarsPadding()

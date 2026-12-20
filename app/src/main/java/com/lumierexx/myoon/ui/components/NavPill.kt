@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.lens
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicText
@@ -117,6 +126,13 @@ fun NavPill(
         }
     }
 
+    // Liquid glass: while dragging, the lifted capsule is a real lens over the icons.
+    val env = LocalGlass.current
+    val page = env.liquid
+    val liquidLens = page != null && LiquidGlass.available(env.lightMode)
+    val iconsBackdrop = rememberLayerBackdrop()
+    val lensBackdrop = rememberCombinedBackdrop(page ?: iconsBackdrop, iconsBackdrop)
+
     fun slotOf(i: Int) = i * cellPx
     fun indexAt(px: Float) = ((px - inset) / cellPx).toInt().coerceIn(0, tabs.lastIndex)
     val settle = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
@@ -165,7 +181,9 @@ fun NavPill(
                         ),
                         topLeft, box, r, alpha = a * (1f - l),
                     )
-                    // Lifted: a clear lens, a little larger, with a soft silver sheen.
+                    // Lifted: a clear lens, a little larger, with a soft silver sheen
+                    // (with liquid glass the lens above draws itself).
+                    if (liquidLens) return@drawBehind
                     drawRoundRect(Color.Black.copy(alpha = 0.14f), topLeft, box, r, alpha = a * l)
                     drawRoundRect(
                         Brush.linearGradient(
@@ -189,6 +207,7 @@ fun NavPill(
         Row(
             Modifier
                 .fillMaxWidth()
+                .then(if (liquidLens) Modifier.layerBackdrop(iconsBackdrop) else Modifier)
                 .padding(Space.xs)
                 .semantics { contentDescription = label }
                 .selectableGroup(),
@@ -219,6 +238,36 @@ fun NavPill(
                     )
                 }
             }
+        }
+        if (liquidLens) {
+            // The lifted lens: refracts the page and the icons under it, follows the finger.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .wrapContentSize(Alignment.TopStart, unbounded = true)
+                    .layout { measurable, constraints ->
+                        val outerH = constraints.maxHeight
+                        val l = lift.value
+                        val h = outerH - 2 * inset
+                        val w = (cellPx * (1f + 0.10f * l)).coerceAtLeast(1f)
+                        val hh = (h + (outerH - 2 * rimPx - h) * l).coerceAtLeast(1f)
+                        val placeable = measurable.measure(Constraints.fixed(w.roundToInt(), hh.roundToInt()))
+                        layout(placeable.width, placeable.height) {
+                            placeable.place((inset + x.value + (cellPx - w) / 2).roundToInt(), ((outerH - hh) / 2).roundToInt())
+                        }
+                    }
+                    .drawBackdrop(
+                        backdrop = lensBackdrop,
+                        shape = { CircleShape },
+                        effects = {
+                            lens(refractionHeight = 10.dp.toPx(), refractionAmount = 18.dp.toPx(), depthEffect = true, chromaticAberration = true)
+                        },
+                        highlight = { LensRim },
+                        shadow = null,
+                        layerBlock = { alpha = shown.value * lift.value },
+                        onDrawSurface = { drawRect(Color.White.copy(alpha = 0.04f)) },
+                    ),
+            )
         }
         // Touch overlay: tap selects, long press + drag moves the capsule.
         Box(

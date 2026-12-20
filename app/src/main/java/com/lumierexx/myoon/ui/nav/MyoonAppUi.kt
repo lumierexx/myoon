@@ -57,6 +57,7 @@ import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.components.LiquidGlass
 import com.lumierexx.myoon.ui.components.rememberPageBackdrop
+import com.lumierexx.myoon.ui.components.rememberSurfaceBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.lumierexx.myoon.ui.components.LocalBackdropVisible
@@ -243,6 +244,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val tabsBackdrop = rememberPageBackdrop()
     val profileBackdrop = rememberPageBackdrop()
     val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop)
+    // Glass cards inside the tabs and Profil cannot refract the page they are part of.
+    val surfaceBackdrop = rememberSurfaceBackdrop()
     CompositionLocalProvider(
         LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null),
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
@@ -257,6 +260,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             ) {
                 // Each menu has its own colour at the top; switching menus blends it over.
                 TopTint({ menuTint.value })
+                val pageGlass = LocalGlass.current
+                CompositionLocalProvider(LocalGlass provides pageGlass.copy(liquid = if (liquidOn) surfaceBackdrop else null)) {
                 // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
                 CompositionLocalProvider(LocalBackdropVisible provides !overlay) {
                     // Switching menus: the new screen fades in and slides a little from the side
@@ -336,6 +341,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         )
                     }
                     }
+                }
                 }
             }
 
@@ -446,7 +452,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         }
                         // Pemutar covers the tabs: blurring them would show their ghost through
                         // the card, so the card uses the solid glass surface here.
-                        CompositionLocalProvider(LocalGlass provides GlassEnvironment(null, lightMode)) {
+                        CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(hazeState = null)) {
                             LyricsPreviewCard(
                                 shown,
                                 position,

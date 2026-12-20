@@ -109,10 +109,10 @@ fun Modifier.silverGlass(
     look: GlassLook = SilverLook,
 ): Modifier {
     val env = LocalGlass.current
-    // Dock and mini player: liquid glass where available (Android 13+, not Mode ringan).
+    // Liquid glass wherever a backdrop is provided (Android 13+, not Mode ringan).
     val liquid = env.liquid
-    if (look == DockLook && liquid != null && LiquidGlass.available(env.lightMode)) {
-        return liquidGlass(liquid, shape, sheen, sheenDegrees)
+    if (liquid != null && LiquidGlass.available(env.lightMode)) {
+        return liquidGlass(liquid, shape, sheen, sheenDegrees, tint = look.base.copy(alpha = look.base.alpha * 0.8f))
     }
     val blur = env.hazeState != null && !env.lightMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val style = HazeBlurStyle {

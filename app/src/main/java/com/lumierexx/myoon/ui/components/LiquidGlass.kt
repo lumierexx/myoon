@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -22,15 +23,18 @@ import com.kyant.backdrop.shadow.Shadow
 import com.lumierexx.myoon.ui.theme.MyoonColors
 
 /**
- * Liquid glass for the dock and the mini player (experiment, Backdrop library, Apache-2.0).
+ * Liquid glass for every glass surface (Backdrop library, Apache-2.0): dock, mini player,
+ * the dock's drag lens, Pemutar's round buttons and the glass cards.
  *
  * The page behind is refracted at the rim like thick glass (lens), lightly blurred, and
  * covered with the same smoke tint and silver sheen as the frosted dock, so the colours
  * stay silver and dark. A thin specular rim catches light from the top left. Everything
  * runs in RuntimeShader effects on the render thread; nothing recomposes per frame.
  *
- * Only on Android 13+ (RuntimeShader) and outside Mode ringan; anywhere else the dock
- * keeps the frosted glass of [silverGlass].
+ * Only on Android 13+ (RuntimeShader) and outside Mode ringan; anywhere else glass stays
+ * the frosted glass of [silverGlass]. Each area provides its own backdrop through
+ * [LocalGlass]: the dock refracts the page, Pemutar's buttons the cover, cards inside a
+ * page a flat surface (a page cannot refract a recording of itself).
  */
 object LiquidGlass {
     /** The one switch: false brings back the frosted dock everywhere. */
@@ -50,8 +54,20 @@ fun rememberPageBackdrop(): LayerBackdrop = rememberLayerBackdrop(
     },
 )
 
-/** Smoke over the refracted page: lighter than the frosted dock, the lens already softens it. */
+/** Default smoke over the refracted page: lighter than the frosted dock, the lens already softens it. */
 private val LiquidTint = Color(12, 12, 14).copy(alpha = 0.46f)
+
+/** The flat backdrop for glass cards inside a page. */
+@Composable
+fun rememberSurfaceBackdrop(): Backdrop = rememberCanvasBackdrop { drawRect(MyoonColors.Surface) }
+
+/** Specular rim of the dock's drag lens: a little brighter than the panels. */
+internal val LensRim = Highlight(
+    width = 1.dp,
+    blurRadius = 0.6.dp,
+    alpha = 1f,
+    style = HighlightStyle.Default(color = Color.White.copy(alpha = 0.6f), angle = 45f, falloff = 1.4f),
+)
 
 /** Specular rim: thin, white at 45 % where light falls (top left), fading round the shape. */
 private val LiquidRim = Highlight(
@@ -72,6 +88,7 @@ internal fun Modifier.liquidGlass(
     shape: Shape,
     sheen: List<Pair<Float, Color>>,
     sheenDegrees: Float,
+    tint: Color = LiquidTint,
 ): Modifier {
     val sheenBrush = cssLinearGradient(sheenDegrees, sheen)
     return drawBackdrop(
@@ -84,7 +101,7 @@ internal fun Modifier.liquidGlass(
         highlight = { LiquidRim },
         shadow = { LiquidShadow },
         onDrawSurface = {
-            drawRect(LiquidTint)
+            drawRect(tint)
             drawRect(sheenBrush)
             // Reflection: a soft band of light along the upper third.
             drawRect(
