@@ -32,7 +32,8 @@ object AutoPickFilter {
     }
 
     fun accepts(track: Track, base: Track?): Boolean {
-        if (!musicKind(track)) return false
+        // Auto-DJ picks come from the catalog; files on the device are not mixed in.
+        if (track.id.isLocal || !musicKind(track)) return false
         val length = track.durationMs ?: return false
         if (length < MIN_MS || length > maxMs(base)) return false
         val title = track.title.lowercase()

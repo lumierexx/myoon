@@ -50,7 +50,7 @@ Desain final "Obsidian & Silver Glass" (diterapkan 2026-12-16) ada di `.myoon-in
 
 - Tanpa DRM bypass, pembuatan PoToken, atau fitur unduh.
 - Jika YouTube meminta login atau verifikasi bot saat memutar lagu, tampilkan error yang jelas. Jangan mencari jalan memutar.
-- Jangan ganti katalog dengan Audius, Jamendo, atau musik lokal.
+- Jangan ganti katalog dengan Audius, Jamendo, atau musik lokal. "Musik di perangkat" (file audio yang sudah ada di HP) boleh sebagai pelengkap atas permintaan pengguna 2026-12-20: katalog tetap YouTube Music, lagu lokal tidak dikirim ke mana pun, Auto-DJ dan rekomendasi tetap dari YouTube Music.
 - Jangan pakai nama atau logo YouTube sebagai identitas aplikasi.
 - Jangan commit API key, secret, cookie, atau keystore.
 

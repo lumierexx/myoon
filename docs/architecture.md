@@ -54,6 +54,12 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 - **R8 (release).** Rhino dipertahankan utuh. Pola `timeago` NewPipe dan field pesan protobuf-lite juga dipertahankan (`app/proguard-rules.pro`).
 - **Tanda tangan rilis.** `app/build.gradle.kts` membaca `keystore.properties` di root proyek (diabaikan Git; contoh tanpa rahasia ada di `keystore.properties.example`). Bisa juga menunjuk file lain dengan `-Pmyoon.signingProperties=<path>`, misalnya untuk build uji dengan kunci debug SDK. Jika file tidak ada atau `storeFile`, `keyAlias`, atau `storePassword` kosong, task `checkReleaseSigning` menghentikan build release dengan pesan jelas. Build tidak pernah diam-diam memakai kunci debug. Nilai di file itu tidak pernah dicetak ke log. Keystore PKCS12 memakai satu password, jadi `keyPassword` boleh dikosongkan.
 
+### Suara dan musik di perangkat (2026-12-20)
+
+- `SoundFx` (app) mengatur setiap pemutar yang terpasang: pemutar utama dan pemutar ekor crossfade. Isinya normalisasi volume (`Loudness` di `:core`; pengurangan lewat volume pemutar, penguatan maksimal +4 dB lewat `LoudnessEnhancer`), `Equalizer`, dan `BassBoost`. Crossfade hanya mengatur level fade, yang dikalikan dengan gain lagu.
+- Loudness lagu dibaca resolver dari `playerConfig.audioConfig.loudnessDb` pada respons pemutar yang sudah diambil NewPipe (field `playerResponse`, dijaga aturan R8). Lagu tanpa data tidak diubah.
+- Lagu di perangkat memakai ID `local:<id MediaStore>` dan diputar langsung dari content URI. `RoutingProvider` tidak pernah meneruskan ID lokal ke katalog. `Mixer` dan `AutoPickFilter` tidak memakai lagu lokal untuk Auto-DJ, artis favorit, atau seed rekomendasi.
+
 ## UI (desain final, tahap 3B dan 4)
 
 Acuan: [design.md](design.md).

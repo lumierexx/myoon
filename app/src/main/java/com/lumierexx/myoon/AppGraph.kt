@@ -23,6 +23,7 @@ import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.data.QueueStore
 import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.device.DeviceMusic
 import com.lumierexx.myoon.provider.RoutingProvider
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
 import com.lumierexx.myoon.provider.youtube.YouTubeMusicProvider
@@ -60,18 +61,21 @@ class AppGraph(private val app: Context) {
             YouTubeMusicAccount(http),
         ) { clearWebViewData(app) }
     }
+    /** Music already on the phone (MediaStore), read only after the person allows it. */
+    val deviceMusic by lazy { DeviceMusic(app, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val musicCheck by lazy { MusicCheck(database, catalog, { discover.blocked }) }
     val autoDj by lazy {
         AutoDjController(discover) { base ->
             // Songs-filtered search for the base artist, then liked songs; both pass the Auto-DJ filter.
-            val artist = if (discover.blocked) null else runCatching { catalog.search(Mixer.artistOf(base)) }.getOrNull()
+            // A file on the device: its artist name is not sent to the catalog.
+            val artist = if (discover.blocked || base.id.isLocal) null else runCatching { catalog.search(Mixer.artistOf(base)) }.getOrNull()
             listOfNotNull(artist, library.likedTracks.first())
         }
     }
     private val http by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
     val lyrics by lazy {
         val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"
-        LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"))
+        LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"), sidecar = { deviceMusic.lrcFor(it.id) })
     }
 
     /** Audio is not cached (1.0.1): removes what older versions stored, once, off the main thread. */

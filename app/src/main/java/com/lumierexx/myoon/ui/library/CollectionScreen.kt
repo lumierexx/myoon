@@ -64,6 +64,7 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.glassControl
 import com.lumierexx.myoon.core.provider.AccountCatalog
 import com.lumierexx.myoon.core.provider.AccountPlaylist
+import com.lumierexx.myoon.data.device.DeviceSong
 import com.lumierexx.myoon.ui.account.AccountUi
 import com.lumierexx.myoon.ui.account.Load
 import com.lumierexx.myoon.core.model.Track
@@ -100,6 +101,8 @@ enum class CollectionFilter(val label: Int) {
     Liked(R.string.filter_liked),
     Playlists(R.string.filter_playlists),
     History(R.string.filter_history),
+    /** Music files already on the phone (MediaStore). */
+    Device(R.string.filter_device),
     /** The signed-in YouTube Music account (shown only while signed in). */
     Account(R.string.account_filter),
 }
@@ -141,6 +144,9 @@ fun CollectionScreen(
     account: AccountUi = AccountUi(),
     onAccountRefresh: () -> Unit = {},
     onOpenAccountPlaylist: (AccountPlaylist?) -> Unit = {},
+    deviceSongs: List<DeviceSong>? = null,
+    deviceAsked: Boolean = false,
+    onDeviceAsked: () -> Unit = {},
 ) {
     val filter = if (filter == CollectionFilter.Account && !account.signedIn) CollectionFilter.All else filter
     var importOpen by rememberSaveable { mutableStateOf(false) }
@@ -150,6 +156,12 @@ fun CollectionScreen(
     var sort by rememberSaveable { mutableStateOf(SortOrder.Recent) }
     var grid by rememberSaveable { mutableStateOf(true) }
     var creating by rememberSaveable { mutableStateOf(false) }
+    var deviceGroup by rememberSaveable { mutableStateOf(DeviceGroup.Songs) }
+    val deviceAccess = rememberDeviceAccess(deviceAsked, onDeviceAsked)
+    // Asked only when "Di perangkat" is first opened, never before.
+    LaunchedEffect(filter, deviceAccess.granted) {
+        if (filter == CollectionFilter.Device && !deviceAccess.granted && !deviceAsked) deviceAccess.request()
+    }
 
     val likedLabel = stringResource(R.string.liked_songs)
     val historyLabel = stringResource(R.string.play_history)
@@ -250,6 +262,16 @@ fun CollectionScreen(
             fun sortTracks(list: List<Track>) = if (sort == SortOrder.Name) list.sortedBy { it.title.lowercase(Locale.ROOT) } else list
 
             when (shownFilter) {
+                CollectionFilter.Device -> deviceSection(
+                    access = deviceAccess,
+                    songs = deviceSongs,
+                    group = deviceGroup,
+                    onGroup = { deviceGroup = it },
+                    query = q,
+                    byName = sort == SortOrder.Name,
+                    currentTrackId = currentTrackId,
+                    actions = actions,
+                )
                 CollectionFilter.Account -> accountSection(account, currentTrackId, actions, onAccountRefresh, onOpenAccountPlaylist)
                 CollectionFilter.Liked -> songList(
                     key = "liked",

@@ -40,6 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.lumierexx.myoon.appGraph
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +58,8 @@ import com.lumierexx.myoon.ui.artist.ArtistScreen
 import com.lumierexx.myoon.ui.equalizer.EqualizerScreen
 import com.lumierexx.myoon.ui.artist.ArtistViewModel
 import com.lumierexx.myoon.ui.components.LocalOpenArtist
+import com.lumierexx.myoon.ui.components.LocalTrackMissing
+import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.ui.components.DockTab
 import com.lumierexx.myoon.ui.components.FloatingDock
@@ -126,6 +130,14 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val normalize by prefs.normalize.collectAsStateWithLifecycle()
     val eq by prefs.eq.collectAsStateWithLifecycle()
     var eqOpen by rememberSaveable { mutableStateOf(false) }
+    val deviceMusic = LocalContext.current.appGraph.deviceMusic
+    val deviceSongs by deviceMusic.songs.collectAsStateWithLifecycle()
+    val deviceAsked by prefs.deviceAsked.collectAsStateWithLifecycle()
+    // Already allowed: read the files once, so songs that are gone can be marked.
+    LaunchedEffect(Unit) { deviceMusic.refresh() }
+    val missingIds = remember(deviceSongs) {
+        deviceSongs?.mapTo(HashSet()) { it.track.id.value }
+    }
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
@@ -283,6 +295,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null, lens = true),
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
         LocalOpenArtist provides { name: String -> openArtist(name) },
+        LocalTrackMissing provides { id: String -> id.startsWith(TrackId.LOCAL_PREFIX) && missingIds != null && id !in missingIds },
     ) {
         // ⋮ menus open above everything and refract the whole app under them.
         MenuHost(if (liquidOn) appBackdrop else null, lightMode) {
@@ -384,6 +397,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             account = account,
                             onAccountRefresh = accountVm::refresh,
                             onOpenAccountPlaylist = accountVm::openPlaylist,
+                            deviceSongs = deviceSongs,
+                            deviceAsked = deviceAsked,
+                            onDeviceAsked = prefs::setDeviceAsked,
                         )
                     }
                     }

@@ -26,12 +26,20 @@ interface LyricsSource {
 class LyricsRepository(
     db: MyoonDatabase,
     private val source: LyricsSource,
+    /** A device song's own ".lrc" file next to it, when there is one. */
+    private val sidecar: (Track) -> String? = { null },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val dao = db.lyrics()
 
     /** Throws [IOException] when the service cannot be reached and nothing is cached. */
     suspend fun lyrics(track: Track): Lyrics {
+        if (track.id.isLocal) {
+            sidecar(track)?.let { text ->
+                val lines = LrcParser.parse(text)
+                return if (lines.isNotEmpty()) Lyrics.Synced(lines) else Lyrics.Plain(text.trim())
+            }
+        }
         dao.get(track.id.value)?.let { cached ->
             val fresh = cached.kind != KIND_NONE || now() - cached.fetchedAt < NONE_TTL_MS
             if (fresh) return cached.toLyrics()

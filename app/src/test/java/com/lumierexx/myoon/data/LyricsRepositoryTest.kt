@@ -56,6 +56,20 @@ class LyricsRepositoryTest {
     fun close() = db.close()
 
     @Test
+    fun deviceSongUsesItsLrcFileWithoutTheService() = runTest {
+        val source = FakeSource().apply { exact = cand() }
+        val local = Track(TrackId("local:7"), "Bertaut", "Nadin Amizah", durationMs = 316_000)
+        val repo = LyricsRepository(db, source, sidecar = { if (it.id == local.id) "[00:02.00]Dari file" else null }) { clock.now }
+        val lyrics = repo.lyrics(local) as Lyrics.Synced
+        assertEquals("Dari file", lyrics.lines.single().text)
+        assertEquals(0, source.calls)
+        // No file next to it: the tags go to the lyrics service as for any song.
+        val other = Track(TrackId("local:8"), "Bertaut", "Nadin Amizah", durationMs = 316_000)
+        repo.lyrics(other) as Lyrics.Synced
+        assertEquals(1, source.calls)
+    }
+
+    @Test
     fun syncedLyricsAreCachedWithTheirTimes() = runTest {
         val source = FakeSource().apply { exact = cand() }
         val repo = LyricsRepository(db, source) { clock.now }

@@ -328,6 +328,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 -> Reason.NETWORK
                 PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
                 PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+                PlaybackException.ERROR_CODE_IO_NO_PERMISSION,
                 -> Reason.UNAVAILABLE
                 else -> Reason.UNKNOWN
             }
@@ -344,6 +345,6 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Public YouTube Music link for catalog tracks; none for local test tones. */
         fun shareUrl(id: String): String? =
-            if (id.isBlank() || id.startsWith(TestAudioProvider.ID_PREFIX)) null else "https://music.youtube.com/watch?v=$id"
+            if (id.isBlank() || id.startsWith(TestAudioProvider.ID_PREFIX) || id.startsWith(TrackId.LOCAL_PREFIX)) null else "https://music.youtube.com/watch?v=$id"
     }
 }

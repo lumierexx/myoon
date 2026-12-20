@@ -60,6 +60,11 @@ class LocalPrefs(
         EqSettings(on == "1", EqPreset.of(preset), Eq.decode(custom), bass?.toIntOrNull() ?: 0)
     }.stateIn(scope, SharingStarted.Eagerly, EqSettings())
 
+    /** The audio permission of "Di perangkat" was asked once already (it is never asked on its own again). */
+    val deviceAsked: StateFlow<Boolean> = dao.setting(KEY_DEVICE_ASKED)
+        .map { it == "1" }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
     /** The current queue was started from a playlist or the liked songs (kept for a restored queue). */
     val queueFromCollection: StateFlow<Boolean> = dao.setting(KEY_QUEUE_COLLECTION)
         .map { it == "1" }
@@ -101,6 +106,8 @@ class LocalPrefs(
     }
 
     fun setEqBass(strength: Int) = write { dao.putSetting(SettingEntity(KEY_EQ_BASS, strength.coerceIn(0, 1000).toString())) }
+
+    fun setDeviceAsked() = write { dao.putSetting(SettingEntity(KEY_DEVICE_ASKED, "1")) }
 
     fun setQueueFromCollection(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_QUEUE_COLLECTION, if (on) "1" else "0")) }
 
@@ -157,6 +164,7 @@ class LocalPrefs(
         private const val KEY_QUEUE_COLLECTION = "queue_collection"
         private const val KEY_NORMALIZE = "normalize"
         private const val KEY_EQ_ON = "eq_on"
+        private const val KEY_DEVICE_ASKED = "device_asked"
         private const val KEY_EQ_PRESET = "eq_preset"
         private const val KEY_EQ_CUSTOM = "eq_custom"
         private const val KEY_EQ_BASS = "eq_bass"

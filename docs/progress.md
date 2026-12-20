@@ -488,3 +488,11 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - Chip baru: Semua (bawaan; lagu YouTube Music dan hasil YouTube biasa), Lagu, dan Video. Di Semua, lagu resmi yang cocok dengan kata kunci ada di atas, lalu unggahan lewat `AutoPickFilter` (tanpa Shorts, siaran langsung, durasi di bawah 1 menit atau di atas 15 menit), lalu lagu lainnya. Remix dan cover tidak dibuang. Video yang sama atau unggahan dari lagu yang sudah tercantum dilewati.
 - Uji jaringan: 3 pencarian (lagu, video musik, video biasa), tanpa memutar lagu. Gabungan Semua menaruh versi DIASS RMX di urutan ke-6, setelah 5 lagu resmi. Itu kemudian diperbaiki: lagu yang tidak cocok dengan kata kunci sekarang turun ke bawah (tes `SearchMergeTest`). Urutan baru ini belum diuji ulang ke jaringan.
 - Tes `:core`, `:provider-youtube`, dan `:app` lulus. Build release berhasil, belum dipasang.
+
+### Lima fitur terakhir 1.1 (2026-12-20)
+
+- **Normalisasi volume** (Profil, default aktif): memakai loudness dari YouTube. Lagu keras dipelankan, lagu pelan dikeraskan maksimal +4 dB lewat limiter `LoudnessEnhancer`. Berlaku juga di pemutar ekor crossfade. Lagu tanpa data loudness (termasuk file lokal) tetap di levelnya.
+- **Simpan antrean** sebagai playlist lokal dari sheet antrean Pemutar.
+- **Halaman artis**: ketuk nama artis di Pemutar, di baris lagu, atau di Artis Favorit; baris lagu juga punya menu "Lihat artis". Isinya pencarian lagu untuk nama itu, disaring ke artis tersebut, dengan tombol Putar semua dan Acak. Artis Favorit melewati kanal kompilasi seperti "Vibe Music".
+- **Equalizer** (Profil dan ⋮ Pemutar): band dari perangkat, preset, Kustom yang tersimpan, penguat bass, headroom otomatis, dan tombol Equalizer sistem kalau panelnya ada. Default mati.
+- **Musik di perangkat** (chip Koleksi): MediaStore Audio dengan izin audio saja, diminta saat chip dibuka pertama kali. File di bawah 30 detik dilewati. Bisa dikelompokkan per artis, album, atau folder. File yang hilang ditandai "Tidak tersedia di perangkat". Lirik dari `.lrc` di sebelah file kalau bisa dibaca; di Android 11+ izin audio biasanya tidak mencakup file `.lrc`, jadi lirik jatuh ke LRCLIB berdasarkan tag.

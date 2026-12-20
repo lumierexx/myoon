@@ -12,6 +12,13 @@ value class TrackId(val value: String) {
     }
 
     override fun toString(): String = value
+
+    /** A file on this device ("local:<MediaStore id>"): never sent to a catalog. */
+    val isLocal: Boolean get() = value.startsWith(LOCAL_PREFIX)
+
+    companion object {
+        const val LOCAL_PREFIX = "local:"
+    }
 }
 
 data class Track(

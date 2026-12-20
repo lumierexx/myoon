@@ -212,6 +212,7 @@ fun TrackRow(
         Row(
             Modifier
                 .weight(1f)
+                .alpha(if (LocalTrackMissing.current(track.id.value)) 0.45f else 1f)
                 .clip(RoundedCornerShape(Radius.sm))
                 .pressClickable(pressedScale = PressScale.Wide, onClick = onClick),
             verticalAlignment = Alignment.CenterVertically,
@@ -229,7 +230,9 @@ fun TrackRow(
                 // "Artist · Album" (design); "Artist · 04:42" in a playlist, or when there is no album.
                 val album = track.album?.takeIf { it.isNotBlank() && !showDuration }
                 val second = album ?: track.durationMs?.let(::formatDuration)
-                val sub = second?.let { stringResource(R.string.track_subtitle, track.artist, it) } ?: track.artist
+                val missing = LocalTrackMissing.current(track.id.value)
+                val sub = if (missing) stringResource(R.string.device_missing)
+                else second?.let { stringResource(R.string.track_subtitle, track.artist, it) } ?: track.artist
                 val openArtist = LocalOpenArtist.current
                 Text(
                     sub,
@@ -256,6 +259,9 @@ fun TrackRow(
 
 /** Opens an artist page by name (provided by the app shell); null where there is none. */
 val LocalOpenArtist = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** True for a device song whose file is gone (provided by the app shell). */
+val LocalTrackMissing = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Boolean> { { false } }
 
 /** `divide-outline` between list rows. */
 @Composable

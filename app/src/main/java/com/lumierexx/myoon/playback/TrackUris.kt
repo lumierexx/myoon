@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
+import com.lumierexx.myoon.data.device.DeviceMusic
 
 /**
  * Queue items carry only a track ID: `myoon://track/<id>`. The real stream
@@ -24,7 +25,8 @@ object TrackUris {
 fun Track.toMediaItem(): MediaItem =
     MediaItem.Builder()
         .setMediaId(id.value)
-        .setUri(TrackUris.of(id))
+        // Device files play straight from MediaStore; catalog songs are resolved at play time.
+        .setUri(DeviceMusic.contentUri(id) ?: TrackUris.of(id))
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)

@@ -49,7 +49,8 @@ object Mixer {
         val byArtist = LinkedHashMap<String, Acc>()
         fun add(track: Track, weight: Int, at: Long) {
             val key = artistKey(track.artist)
-            if (key.isBlank() || !Artists.isArtistName(primaryArtist(track.artist))) return
+            // Files on the device have no catalog artist page; their names are not looked up.
+            if (key.isBlank() || track.id.isLocal || !Artists.isArtistName(primaryArtist(track.artist))) return
             val acc = byArtist.getOrPut(key) { Acc(primaryArtist(track.artist), 0, at, track, -1) }
             acc.score += weight
             acc.last = maxOf(acc.last, at)
@@ -70,7 +71,10 @@ object Mixer {
      * Seeds for related songs: the latest play, the most played song and the latest like,
      * without duplicates.
      */
-    fun seeds(history: List<Played>, liked: List<Track>, limit: Int = 3): List<Track> = buildList {
+    fun seeds(history: List<Played>, liked: List<Track>, limit: Int = 3): List<Track> =
+        seedsOf(history.filterNot { it.track.id.isLocal }, liked.filterNot { it.id.isLocal }, limit)
+
+    private fun seedsOf(history: List<Played>, liked: List<Track>, limit: Int): List<Track> = buildList {
         history.maxByOrNull { it.playedAt }?.let { add(it.track) }
         history.maxWithOrNull(compareBy<Played> { it.playCount }.thenBy { it.playedAt })?.let { add(it.track) }
         liked.firstOrNull()?.let { add(it) }
