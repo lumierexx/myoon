@@ -480,7 +480,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - Layar Lisensi sumber terbuka menampilkan ringkasan GPL Myōon. Berkas lisensi dan NOTICE tetap disertakan di APK.
 - Build debug dan release berhasil dengan JDK 21. Ketiga tes `LicenseAssetsTest` lulus.
 - Build release terpasang lewat wireless ADB di HP uji (Android 16). Alur Profil → Tentang → Lisensi sumber terbuka berhasil. Pada skala font 1,15×, ringkasan GPL terlihat utuh dan bagian yang ditandai sudah hilang. Screenshot disimpan di `.myoon-internal/verification/licenses-hp-uji.png`.
-- Katalog di Tentang menampilkan “YouTube Music”. Layar lisensi memuat imbauan agar Myōon tetap dibagikan gratis. Build release dan tiga tes lisensi lulus lagi. Kedua teks terlihat utuh di HP uji (Android 16). Screenshot disimpan di `.myoon-internal/verification/about-katalog-hp-uji.png` dan `.myoon-internal/verification/lisensi-gratis-hp-uji.png`.
+- Katalog di Tentang menampilkan “YouTube Music”. Layar lisensi memuat imbauan agar Myōon tetap dibagikan gratis. Build release dan tiga tes lisensi lulus lagi. Kedua teks terlihat utuh di HP uji (Android 16). Screenshot disimpan di `.myoon-internal/verification/about-katalog.png` dan `.myoon-internal/verification/lisensi-gratis-hp-uji.png`.
 
 ### Cari: chip Semua, Lagu, Video (2026-12-20)
 
