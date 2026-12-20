@@ -61,6 +61,8 @@ import com.lumierexx.myoon.ui.components.rememberPageBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.lumierexx.myoon.ui.components.LocalBackdropVisible
+import com.lumierexx.myoon.ui.components.LocalWavesBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
 import com.lumierexx.myoon.ui.home.HomeScreen
@@ -245,6 +247,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val profileBackdrop = rememberPageBackdrop()
     val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop)
     val tintBackdrop = rememberPageBackdrop()
+    val wavesBackdrop = rememberLayerBackdrop()
+    val backgroundBackdrop = rememberCombinedBackdrop(tintBackdrop, wavesBackdrop)
     val appBackdrop = rememberPageBackdrop()
     CompositionLocalProvider(
         LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null, lens = true),
@@ -267,7 +271,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     TopTint({ menuTint.value })
                 }
                 val pageGlass = LocalGlass.current
-                CompositionLocalProvider(LocalGlass provides pageGlass.copy(liquid = if (liquidOn) tintBackdrop else null, lens = false)) {
+                CompositionLocalProvider(
+                    LocalGlass provides pageGlass.copy(liquid = if (liquidOn) backgroundBackdrop else null, lens = false),
+                    LocalWavesBackdrop provides if (liquidOn) wavesBackdrop else null,
+                ) {
                 // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
                 CompositionLocalProvider(LocalBackdropVisible provides !overlay) {
                     // Switching menus: the new screen fades in and slides a little from the side

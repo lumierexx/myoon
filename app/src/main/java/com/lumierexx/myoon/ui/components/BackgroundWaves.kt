@@ -18,6 +18,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -51,6 +53,9 @@ object WaveSets {
 
 /** False while something opaque covers the screen (Pemutar over the tabs): the lines stop drifting. */
 val LocalBackdropVisible = staticCompositionLocalOf { true }
+
+/** Where the tabs' wave lines are also recorded, for the glass controls in the page to refract. */
+val LocalWavesBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
 /**
  * The subtle diagonal silver lines behind screen headers
@@ -87,10 +92,12 @@ fun BackgroundWaves(
         }
     }
     val drift by driftAnim.asState()
+    val record = LocalWavesBackdrop.current
     Box(
         modifier
             .offset(y = topOffset)
             .fillMaxWidth()
+            .then(if (record != null) Modifier.layerBackdrop(record) else Modifier)
             .height(areaHeight)
             .clipToBounds()
             .clearAndSetSemantics { },

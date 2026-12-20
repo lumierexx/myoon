@@ -180,7 +180,7 @@ fun Modifier.glassControl(
     val liquid = env.liquid
     return when {
         liquid != null && LiquidGlass.available(env.lightMode) ->
-            lensGlass(liquid, shape, DefaultSheen, 135f, tint = fill.copy(alpha = 0.5f))
+            lensGlass(liquid, shape, DefaultSheen, 135f, tint = fill.copy(alpha = 0.3f))
         env.lightMode -> background(fill, shape).border(1.dp, outline, shape)
         else -> background(fill.copy(alpha = 0.82f), shape)
             .background(cssLinearGradient(135f, DefaultSheen), shape)
