@@ -80,6 +80,10 @@ fun ProfileScreen(
     onSignIn: () -> Unit = {},
     onSignOut: () -> Unit = {},
     topTint: () -> Color = { MenuTint.Profile },
+    crossfade: Boolean = true,
+    onCrossfadeChange: (Boolean) -> Unit = {},
+    crossfadeCollections: Boolean = false,
+    onCrossfadeCollectionsChange: (Boolean) -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var warnSignIn by rememberSaveable { mutableStateOf(false) }
@@ -125,6 +129,10 @@ fun ProfileScreen(
                     state = state,
                     lightMode = lightMode,
                     onLightModeChange = onLightModeChange,
+                    crossfade = crossfade,
+                    onCrossfadeChange = onCrossfadeChange,
+                    crossfadeCollections = crossfadeCollections,
+                    onCrossfadeCollectionsChange = onCrossfadeCollectionsChange,
                     onLiked = { onOpenCollection(CollectionFilter.Liked) },
                     onClearHistory = { confirmClear = true },
                     onAbout = onAbout,
@@ -240,6 +248,10 @@ private fun Settings(
     state: LibraryUiState,
     lightMode: Boolean,
     onLightModeChange: (Boolean) -> Unit,
+    crossfade: Boolean,
+    onCrossfadeChange: (Boolean) -> Unit,
+    crossfadeCollections: Boolean,
+    onCrossfadeCollectionsChange: (Boolean) -> Unit,
     onLiked: () -> Unit,
     onClearHistory: () -> Unit,
     onAbout: () -> Unit,
@@ -274,28 +286,32 @@ private fun Settings(
         RowDivider()
         SettingRow(Symbols.Download, stringResource(R.string.profile_restore), stringResource(R.string.profile_restore_sub), onRestore)
         RowDivider()
-        val a11y = stringResource(R.string.about_light_mode_a11y)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .toggleable(value = lightMode, role = Role.Switch, onValueChange = onLightModeChange)
-                .semantics { contentDescription = a11y }
-                .padding(horizontal = Space.lg, vertical = Space.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
-        ) {
-            Icon(Symbols.Speed, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.profile_light_mode), style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
-                Text(
-                    stringResource(if (lightMode) R.string.about_light_mode_on else R.string.about_light_mode_off),
-                    style = MyoonType.ArtistName,
-                    color = MyoonColors.TextSecondary,
-                )
-            }
-            SwitchTrack(lightMode)
+        ToggleRow(
+            Symbols.GraphicEq,
+            stringResource(R.string.profile_crossfade),
+            stringResource(if (crossfade) R.string.profile_crossfade_on else R.string.profile_crossfade_off),
+            crossfade,
+            onCrossfadeChange,
+        )
+        if (crossfade) {
+            RowDivider()
+            ToggleRow(
+                Symbols.QueueMusic,
+                stringResource(R.string.profile_crossfade_collections),
+                stringResource(if (crossfadeCollections) R.string.profile_crossfade_collections_on else R.string.profile_crossfade_collections_off),
+                crossfadeCollections,
+                onCrossfadeCollectionsChange,
+            )
         }
+        RowDivider()
+        ToggleRow(
+            Symbols.Speed,
+            stringResource(R.string.profile_light_mode),
+            stringResource(if (lightMode) R.string.about_light_mode_on else R.string.about_light_mode_off),
+            lightMode,
+            onLightModeChange,
+            a11y = stringResource(R.string.about_light_mode_a11y),
+        )
         RowDivider()
         SettingRow(
             Symbols.Info,
@@ -303,6 +319,28 @@ private fun Settings(
             stringResource(R.string.profile_about_sub, versionName()),
             onAbout,
         )
+    }
+}
+
+/** Switch row of the settings card (64 dp, whole row toggles). */
+@Composable
+private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, on: Boolean, onChange: (Boolean) -> Unit, a11y: String? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .then(if (a11y != null) Modifier.semantics { contentDescription = a11y } else Modifier)
+            .padding(horizontal = Space.lg, vertical = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
+    ) {
+        Icon(icon, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
+            Text(subtitle, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
+        }
+        SwitchTrack(on)
     }
 }
 

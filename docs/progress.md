@@ -454,3 +454,10 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Keluar:** menghapus file sesi, kunci Keystore, serta cookie, storage, dan cache WebView.
 - **Pencarian dan stream** tetap tanpa login.
 - **Tes laptop:** `AccountRepositoryTest` 4 (cookie terenkripsi dan bertahan setelah restart, keluar menghapus semua, login gagal tidak menyimpan apa pun, file rusak atau sesi kedaluwarsa) dan `YouTubeMusicAccountTest` 4 (SAPISIDHASH, cookie hanya ke music.youtube.com, error, parser). Total core 50 + provider 6 + app 43.
+
+### 1.1.0: crossfade dan "Dengarkan Lagi" (2026-12-20)
+
+- **Crossfade 4 detik:** antrean dan sesi tetap di satu ExoPlayer. Pemutar kedua tanpa sesi dan tanpa audio focus memuat 4 detik terakhir lagu lama 10 detik sebelumnya, lalu memudar keluar (equal power) sementara pemutar utama pindah ke lagu berikutnya. Jeda, seek, skip, atau error langsung menghentikan transisi. Kalau ekor lagu belum siap, perpindahan tetap gapless. Tidak berlaku untuk repeat-one, timer "akhir lagu", lagu di bawah 30 detik, atau lagu terakhir.
+- **Profil:** "Transisi halus antarlagu" (default aktif, untuk Auto-DJ dan antrean) dan "Juga di playlist" (default mati, berlaku untuk playlist, Lagu Disukai, dan playlist akun). Asal antrean disimpan supaya antrean yang dipulihkan tetap mengikuti aturan yang sama.
+- **Beranda "Dengarkan Lagi":** lagu musik yang diputar minimal 2 kali, di luar 10 putaran terbaru (yang sudah tampil di "Baru Diputar"). Urutannya dari yang paling sering diputar, lalu yang paling lama tidak diputar. Rak baru muncul kalau ada minimal 4 lagu.
+- **Tes laptop:** core 56, provider 6, app 48, semua lulus. Pengecekan di HP belum dilakukan karena ADB tidak tersambung.

@@ -190,7 +190,14 @@ fun HomeScreen(
                 }
                 if (songs && library.recent.isNotEmpty()) {
                     item(key = "recent") {
-                        RecentShelf(library.recent.take(SHELF_SIZE), Modifier.padding(top = Space.xl)) { i -> onPlay(library.recent, i) }
+                        RecentShelf(stringResource(R.string.home_recent), library.recent.take(SHELF_SIZE), Modifier.padding(top = Space.xl)) { i -> onPlay(library.recent, i) }
+                    }
+                }
+                if (songs && feed.listenAgain.isNotEmpty()) {
+                    item(key = "listenAgain") {
+                        RecentShelf(stringResource(R.string.home_listen_again), feed.listenAgain, Modifier.padding(top = Space.xl)) { i ->
+                            onPlay(feed.listenAgain, i)
+                        }
                     }
                 }
                 if (songs && feed.quickPicks.isNotEmpty()) {
@@ -329,11 +336,11 @@ private fun QuickTileView(tile: QuickTile, modifier: Modifier, onClick: () -> Un
     }
 }
 
-/** "Baru Diputar": horizontal shelf of 132 dp covers (`rounded-xl`), title and artist. */
+/** "Baru Diputar" and "Dengarkan Lagi": horizontal shelf of 132 dp covers (`rounded-xl`), title and artist. */
 @Composable
-private fun RecentShelf(tracks: List<Track>, modifier: Modifier, onPlay: (Int) -> Unit) {
+private fun RecentShelf(title: String, tracks: List<Track>, modifier: Modifier, onPlay: (Int) -> Unit) {
     Column(modifier) {
-        SectionHeading(stringResource(R.string.home_recent), Modifier.padding(horizontal = Space.page).padding(bottom = Space.md))
+        SectionHeading(title, Modifier.padding(horizontal = Space.page).padding(bottom = Space.md))
         LazyRow(
             contentPadding = PaddingValues(horizontal = Space.page),
             horizontalArrangement = Arrangement.spacedBy(Space.md),

@@ -149,9 +149,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A manual play: replaces the queue and ends a running Auto-DJ station. */
-    fun playTracks(tracks: List<Track>, index: Int) = withController { c ->
-        Log.i(TAG, "ui play index=$index of ${tracks.size}")
-        getApplication<Application>().appGraph.autoDj.stop()
+    /** [collection]: started from a playlist or the liked songs (no crossfade unless allowed in Profil). */
+    fun playTracks(tracks: List<Track>, index: Int, collection: Boolean = false) = withController { c ->
+        Log.i(TAG, "ui play index=$index of ${tracks.size} collection=$collection")
+        val graph = getApplication<Application>().appGraph
+        graph.autoDj.stop()
+        graph.prefs.setQueueFromCollection(collection)
         c.setMediaItems(tracks.map(Track::toMediaItem), index, 0L)
         c.prepare()
         c.play()
@@ -173,6 +176,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /** Plays an Auto-DJ station's opening queue (built by [com.lumierexx.myoon.data.AutoDjController]). */
     fun playStation(tracks: List<Track>) = withController { c ->
         Log.i(TAG, "ui station of ${tracks.size}")
+        getApplication<Application>().appGraph.prefs.setQueueFromCollection(false)
         c.setMediaItems(tracks.map(Track::toMediaItem), 0, 0L)
         c.prepare()
         c.play()

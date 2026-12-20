@@ -35,6 +35,8 @@ data class HomeFeed(
     val quickPicks: List<Track> = emptyList(),
     val artists: List<FavoriteArtist> = emptyList(),
     val continueItem: ContinueItem? = null,
+    /** "Dengarkan Lagi": music played often, not among the latest plays. */
+    val listenAgain: List<Track> = emptyList(),
 )
 
 @OptIn(FlowPreview::class)
@@ -83,7 +85,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val remaining = duration - q.positionMs
             if (q.positionMs >= MIN_PROGRESS_MS && remaining >= MIN_REMAINING_MS) ContinueItem(q.tracks, q.index, q.positionMs) else null
         }
-        return HomeFeed(top, featured, quick, artists, cont)
+        return HomeFeed(top, featured, quick, artists, cont, Mixer.listenAgain(played, skipRecent = SHELF_RECENT))
     }
 
     /** Fetches related songs for new seeds, one after another, in the background. */
@@ -108,6 +110,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val HISTORY_WINDOW = 200
+        /** Songs already shown in "Baru Diputar". */
+        const val SHELF_RECENT = 10
         const val RECENT_EXCLUDE = 10
         const val QUICK_PICKS = 4
         const val MIN_PROGRESS_MS = 10_000L

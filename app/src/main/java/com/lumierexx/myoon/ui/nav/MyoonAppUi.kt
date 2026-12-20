@@ -98,6 +98,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val libraryState by library.state.collectAsStateWithLifecycle()
     val importing by library.importing.collectAsStateWithLifecycle()
     val lightMode by prefs.lightMode.collectAsStateWithLifecycle()
+    val crossfade by prefs.crossfade.collectAsStateWithLifecycle()
+    val crossfadeCollections by prefs.crossfadeCollections.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
@@ -198,8 +200,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     }
     val collectionActions = remember(vm, library) {
         object : CollectionActions {
-            override fun play(tracks: List<Track>, index: Int, fromPlaylist: Long?) {
-                vm.playTracks(tracks, index)
+            override fun play(tracks: List<Track>, index: Int, fromPlaylist: Long?, collection: Boolean) {
+                vm.playTracks(tracks, index, collection)
                 fromPlaylist?.let(library::markPlaylistPlayed)
             }
             override fun createPlaylist(name: String) = library.createPlaylist(name)
@@ -318,6 +320,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 ProfileScreen(
                     state = libraryState,
                     topTint = { menuTint.value },
+                    crossfade = crossfade,
+                    onCrossfadeChange = prefs::setCrossfade,
+                    crossfadeCollections = crossfadeCollections,
+                    onCrossfadeCollectionsChange = prefs::setCrossfadeCollections,
                     lightMode = lightMode,
                     onLightModeChange = prefs::setLightMode,
                     onBack = { profileOpen = false },

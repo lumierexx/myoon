@@ -44,6 +44,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -64,6 +65,7 @@ class PlaybackService : MediaSessionService() {
     private var timerEndsAt = 0L
     private var timerEndOfTrack = false
     private var timerJob: Job? = null
+    private var crossfader: Crossfader? = null
 
     // Stage 4: history, saved queue, resume after a dropped connection.
     private val networkResume = NetworkResume(now = SystemClock::elapsedRealtime)
@@ -97,6 +99,20 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo = player
+        val prefs = graph.prefs
+        crossfader = Crossfader(this, player, dataSourceFactory, scope) {
+            Crossfader.Settings(
+                enabled = prefs.crossfade.value,
+                inCollections = prefs.crossfadeCollections.value,
+                collectionQueue = prefs.queueFromCollection.value,
+                stopAtEnd = timerEndOfTrack,
+            )
+        }
+        // A changed setting (Profil, or a new queue's source) plans the fade again.
+        scope.launch {
+            combine(prefs.crossfade, prefs.crossfadeCollections, prefs.queueFromCollection) { a, b, c -> Triple(a, b, c) }
+                .collect { crossfader?.reschedule() }
+        }
         player.addListener(PauseReasonLogger)
         player.addListener(object : Player.Listener {
             override fun onPlayerErrorChanged(error: PlaybackException?) {
@@ -249,6 +265,7 @@ class PlaybackService : MediaSessionService() {
         timerEndOfTrack = endOfTrack && timerMinutes == 0
         timerEndsAt = if (timerMinutes > 0) SystemClock.elapsedRealtime() + timerMinutes * 60_000L else 0L
         exo.pauseAtEndOfMediaItems = timerEndOfTrack
+        crossfader?.reschedule()
         if (timerMinutes > 0) {
             // elapsedRealtime keeps counting in deep sleep; poll so a late wake still pauses.
             timerJob = scope.launch {
@@ -294,6 +311,8 @@ class PlaybackService : MediaSessionService() {
             runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
                 .onFailure { Log.w(TAG, "network callback unregister failed", it) }
         }
+        crossfader?.release()
+        crossfader = null
         scope.cancel()
         session?.run {
             player.release()

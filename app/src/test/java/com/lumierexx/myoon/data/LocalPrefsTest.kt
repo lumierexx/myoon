@@ -62,6 +62,25 @@ class LocalPrefsTest {
     }
 
     @Test
+    fun crossfadeDefaultsOnForQueuesOffForPlaylistsAndIsKept() {
+        val p = prefs(withLegacy = false)
+        assertEquals(true, p.crossfade.value)
+        assertEquals(false, p.crossfadeCollections.value)
+        assertEquals(false, p.queueFromCollection.value)
+        p.setCrossfade(false)
+        p.setCrossfadeCollections(true)
+        p.setQueueFromCollection(true)
+        p.crossfade.await(false)
+        p.crossfadeCollections.await(true)
+        p.queueFromCollection.await(true)
+        // A new start reads the stored choices.
+        val again = prefs(withLegacy = false)
+        again.crossfade.await(false)
+        again.crossfadeCollections.await(true)
+        again.queueFromCollection.await(true)
+    }
+
+    @Test
     fun stage3ValuesAreMovedAndThenRemoved() {
         writeStage3(listOf("tulus", "hindia", "bernadya satu bulan"), lightMode = true)
         val p = prefs()

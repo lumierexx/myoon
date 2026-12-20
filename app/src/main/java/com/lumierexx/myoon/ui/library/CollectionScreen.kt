@@ -104,7 +104,8 @@ private enum class SortOrder(val label: Int) { Recent(R.string.sort_recent), Nam
 
 /** What Koleksi needs from the app shell. */
 interface CollectionActions {
-    fun play(tracks: List<Track>, index: Int, fromPlaylist: Long? = null)
+    /** [collection]: a playlist or the liked songs (crossfade off there unless allowed). */
+    fun play(tracks: List<Track>, index: Int, fromPlaylist: Long? = null, collection: Boolean = fromPlaylist != null)
     fun createPlaylist(name: String)
     fun renamePlaylist(id: Long, name: String)
     fun deletePlaylist(id: Long)
@@ -450,7 +451,7 @@ private fun LazyListScope.songList(
                 if (i > 0) RowDivider()
                 TrackRow(
                     track = t,
-                    onClick = { actions.play(tracks, i) },
+                    onClick = { actions.play(tracks, i, collection = key == "liked") },
                     isCurrent = t.id.value == currentTrackId,
                     menu = trackMenu(t),
                 )
@@ -685,7 +686,7 @@ private fun LazyListScope.accountSection(
                 if (tracks.isNotEmpty()) {
                     PillButton(
                         stringResource(R.string.playlist_play),
-                        { actions.play(tracks, 0) },
+                        { actions.play(tracks, 0, collection = true) },
                         style = PillStyle.Primary,
                         icon = Symbols.PlayArrowFilled,
                         horizontalPadding = Space.lg,
@@ -704,7 +705,7 @@ private fun LazyListScope.accountSection(
                         if (i > 0) RowDivider()
                         TrackRow(
                             track = t,
-                            onClick = { actions.play(load.value, i) },
+                            onClick = { actions.play(load.value, i, collection = true) },
                             isCurrent = t.id.value == currentTrackId,
                             menu = trackMenu(t),
                             showDuration = true,

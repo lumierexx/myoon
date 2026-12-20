@@ -315,4 +315,12 @@
     <string name="account_retry">Coba lagi</string>
     <string name="account_empty">Belum ada playlist di akun ini.</string>
     <string name="account_playlist_empty">Playlist ini kosong.</string>
+    <!-- Transisi antar lagu dan Dengarkan lagi (1.1) -->
+    <string name="profile_crossfade">Transisi halus antarlagu</string>
+    <string name="profile_crossfade_on">Aktif · lagu berbaur 4 detik di Auto-DJ dan antrean</string>
+    <string name="profile_crossfade_off">Mati · lagu berganti langsung</string>
+    <string name="profile_crossfade_collections">Juga di playlist</string>
+    <string name="profile_crossfade_collections_on">Aktif · playlist dan Lagu Disukai ikut berbaur</string>
+    <string name="profile_crossfade_collections_off">Mati · playlist diputar utuh tanpa berbaur</string>
+    <string name="home_listen_again">Dengarkan Lagi</string>
 </resources>

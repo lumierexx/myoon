@@ -122,6 +122,25 @@ object Mixer {
         return related.firstOrNull { it.id !in exclude && artistKey(it.artist) != key }
     }
 
+    /**
+     * "Dengarkan lagi": music the listener returned to (played at least twice) but not
+     * among the last [skipRecent] plays (those are already in "Baru Diputar"); most played
+     * first, then the longer ago the better. Shorts, live and plain videos never appear.
+     * Empty when fewer than [minimum] qualify.
+     */
+    fun listenAgain(history: List<Played>, skipRecent: Int = 10, limit: Int = 10, minimum: Int = 4): List<Track> {
+        val recent = history.sortedByDescending { it.playedAt }.take(skipRecent).map { it.track.id }.toSet()
+        val picks = history
+            .asSequence()
+            .filter { it.playCount >= 2 && it.track.id !in recent && AutoPickFilter.musicKind(it.track) }
+            .distinctBy { it.track.id }
+            .sortedWith(compareByDescending<Played> { it.playCount }.thenBy { it.playedAt })
+            .map { it.track }
+            .take(limit)
+            .toList()
+        return if (picks.size >= minimum) picks else emptyList()
+    }
+
     private const val LIKE_WEIGHT = 3
     private val TITLE_ARTIST = Regex("""^\s*([^\-–—(\[]{1,60}?)\s+[-–—]\s+""")
     private val BRACKETS = Regex("""[(\[【][^)\]】]*[)\]】]""")
