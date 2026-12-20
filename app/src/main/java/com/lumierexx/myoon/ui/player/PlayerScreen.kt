@@ -116,6 +116,8 @@ interface PlayerActions {
     fun addToPlaylist()
     /** "Simpan sebagai playlist": a new local playlist from the queue as it is now. */
     fun saveQueue(name: String)
+    /** Artist page of the current song. */
+    fun openArtist()
 }
 
 private enum class Sheet { None, Queue, Timer }
@@ -319,7 +321,13 @@ private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerAct
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 OneLine(current?.title.orEmpty(), MyoonType.SectionHeading, MyoonColors.TextPrimary)
-                OneLine(current?.subtitle.orEmpty(), MyoonType.BodyMd, MyoonColors.TextSecondary)
+                val artistTap = current != null && current.artist.isNotBlank() && !current.mediaId.startsWith("local:")
+                OneLine(
+                    current?.subtitle.orEmpty(),
+                    MyoonType.BodyMd,
+                    MyoonColors.TextSecondary,
+                    if (artistTap) Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = actions::openArtist) else Modifier,
+                )
             }
             if (current != null) {
                 val title = current.title

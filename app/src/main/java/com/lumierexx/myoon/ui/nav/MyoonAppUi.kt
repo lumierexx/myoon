@@ -52,6 +52,10 @@ import androidx.media3.common.util.UnstableApi
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.ui.about.AboutScreen
 import com.lumierexx.myoon.ui.account.RecapScreen
+import com.lumierexx.myoon.ui.artist.ArtistScreen
+import com.lumierexx.myoon.ui.artist.ArtistViewModel
+import com.lumierexx.myoon.ui.components.LocalOpenArtist
+import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.ui.components.DockTab
 import com.lumierexx.myoon.ui.components.FloatingDock
 import com.lumierexx.myoon.ui.components.GlassEnvironment
@@ -128,6 +132,14 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     // One menu colour for the shell and Profil, so switching menus or opening Profil blends it.
     val menuTint = animateMenuTint(tab, profileOpen)
     val accountVm: AccountViewModel = viewModel()
+    val artistVm: ArtistViewModel = viewModel()
+    val artistUi by artistVm.ui.collectAsStateWithLifecycle()
+    var artistOpen by rememberSaveable { mutableStateOf(false) }
+    fun openArtist(name: String) {
+        artistVm.open(Mixer.primaryArtist(name))
+        playerOpen = false
+        artistOpen = true
+    }
     val account by accountVm.ui.collectAsStateWithLifecycle()
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     // Where the "Pratinjau lirik" card sits (window), for Lirik to open out of it. Read only in draw.
@@ -156,7 +168,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     LaunchedEffect(current?.mediaId, lyricsWanted) { if (lyricsWanted) lyricsVm.follow(current?.toTrack()) }
     LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
 
-    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapOpen
+    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapOpen || artistOpen
     // Another screen or list always starts with the full dock.
     LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen) { dockScroll.expand() }
     BackHandler(enabled = signInOpen) { signInOpen = false }
@@ -164,6 +176,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
     BackHandler(enabled = recapOpen && !playerOpen) { recapOpen = false }
+    BackHandler(enabled = artistOpen && !playerOpen) { artistOpen = false }
     BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
     BackHandler(enabled = !overlay && tab == DockTab.Collection && openPlaylistId != null) { openPlaylistId = null }
     BackHandler(enabled = !overlay && tab != DockTab.Home && !(tab == DockTab.Collection && openPlaylistId != null)) { tab = DockTab.Home }
@@ -210,6 +223,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 addTarget = vm.state.value.current?.toTrack()
             }
             override fun saveQueue(name: String) = library.saveAsPlaylist(name, vm.state.value.queue.map { it.toTrack() })
+            override fun openArtist() {
+                vm.state.value.current?.artist?.takeIf { it.isNotBlank() }?.let { openArtist(it) }
+            }
         }
     }
     val trackActions = remember(vm, library) {
@@ -220,6 +236,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun addToPlaylist(track: Track) {
                 addTarget = track
             }
+            override fun openArtist(name: String) = openArtist(name)
         }
     }
     val collectionActions = remember(vm, library) {
@@ -258,6 +275,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     CompositionLocalProvider(
         LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null, lens = true),
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
+        LocalOpenArtist provides { name: String -> openArtist(name) },
     ) {
         // ⋮ menus open above everything and refract the whole app under them.
         MenuHost(if (liquidOn) appBackdrop else null, lightMode) {
@@ -305,10 +323,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onOpenLiked = { openCollection(CollectionFilter.Liked) },
                             onOpenPlaylist = { openCollection(CollectionFilter.All, it) },
                             onAutoDj = { tab = DockTab.AutoDj },
-                            onArtist = { name ->
-                                search.submit(name)
-                                tab = DockTab.Search
-                            },
+                            onArtist = { name -> openArtist(name) },
                             onAccount = { profileOpen = true },
                             onSearch = { tab = DockTab.Search },
                             bottomPadding = bottomPadding,
@@ -448,6 +463,20 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         profileOpen = false
                         openCollection(CollectionFilter.Account)
                     },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = artistOpen && artistUi.name != null,
+                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+            ) {
+                ArtistScreen(
+                    ui = artistUi,
+                    currentTrackId = current?.mediaId,
+                    onPlay = { tracks, i -> vm.playTracks(tracks, i) },
+                    onRetry = artistVm::retry,
+                    onClose = { artistOpen = false },
                 )
             }
 

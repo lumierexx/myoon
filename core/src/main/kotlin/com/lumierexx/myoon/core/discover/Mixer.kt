@@ -49,7 +49,7 @@ object Mixer {
         val byArtist = LinkedHashMap<String, Acc>()
         fun add(track: Track, weight: Int, at: Long) {
             val key = artistKey(track.artist)
-            if (key.isBlank()) return
+            if (key.isBlank() || !Artists.isArtistName(primaryArtist(track.artist))) return
             val acc = byArtist.getOrPut(key) { Acc(primaryArtist(track.artist), 0, at, track, -1) }
             acc.score += weight
             acc.last = maxOf(acc.last, at)

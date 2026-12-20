@@ -73,6 +73,7 @@ import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.RowDivider
+import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -86,6 +87,8 @@ interface TrackActions {
     fun toggleLiked(track: Track)
     /** Opens the "Tambahkan ke Playlist" sheet for [track]. */
     fun addToPlaylist(track: Track)
+    /** Opens the artist page of [name]. */
+    fun openArtist(name: String) {}
 }
 
 /** Liked state and song actions, provided once by the app shell. */
@@ -103,6 +106,10 @@ fun trackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList())
         stringResource(R.string.action_enqueue) to { env.actions.enqueue(track) },
         stringResource(if (liked) R.string.action_unlike else R.string.action_like) to { env.actions.toggleLiked(track) },
         stringResource(R.string.action_add_to_playlist) to { env.actions.addToPlaylist(track) },
+    ) + listOfNotNull(
+        // Local files have no catalog artist page.
+        (stringResource(R.string.action_open_artist) to { env.actions.openArtist(Mixer.primaryArtist(track.artist)) })
+            .takeIf { track.artist.isNotBlank() && !track.id.value.startsWith("local:") },
     ) + extra
 }
 

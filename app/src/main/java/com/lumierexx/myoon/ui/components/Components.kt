@@ -230,7 +230,18 @@ fun TrackRow(
                 val album = track.album?.takeIf { it.isNotBlank() && !showDuration }
                 val second = album ?: track.durationMs?.let(::formatDuration)
                 val sub = second?.let { stringResource(R.string.track_subtitle, track.artist, it) } ?: track.artist
-                Text(sub, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val openArtist = LocalOpenArtist.current
+                Text(
+                    sub,
+                    style = MyoonType.ArtistName,
+                    color = MyoonColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // Tapping the artist opens the artist page; the rest of the row plays.
+                    modifier = if (openArtist != null && track.artist.isNotBlank() && !track.id.value.startsWith("local:")) {
+                        Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { openArtist(track.artist) }
+                    } else Modifier,
+                )
             }
         }
         if (menu.isNotEmpty()) {
@@ -242,6 +253,9 @@ fun TrackRow(
         }
     }
 }
+
+/** Opens an artist page by name (provided by the app shell); null where there is none. */
+val LocalOpenArtist = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 /** `divide-outline` between list rows. */
 @Composable

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.core.provider
 
+import com.lumierexx.myoon.core.discover.Artists
 import com.lumierexx.myoon.core.importing.RemotePlaylist
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
@@ -16,6 +17,9 @@ interface CatalogProvider {
         if (scope == SearchScope.Songs) search(query) else emptyList()
 
     suspend fun track(id: TrackId): Track?
+
+    /** Popular songs of an artist (no login): a song search for the name, kept to that artist. */
+    suspend fun artistSongs(name: String): List<Track> = Artists.songsOf(name, search(name, SearchScope.Songs))
 
     suspend fun related(id: TrackId): List<Track> = emptyList()
 
