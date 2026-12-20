@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.equalizer
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.media.AudioManager
-import android.media.audiofx.AudioEffect
 import android.media.audiofx.Equalizer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,14 +45,12 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.playback.Eq
 import com.lumierexx.myoon.core.playback.EqPreset
 import com.lumierexx.myoon.core.playback.EqSettings
-import com.lumierexx.myoon.playback.MainAudioSession
 import com.lumierexx.myoon.ui.components.FilterChip
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.androidxHeading
-import com.lumierexx.myoon.ui.library.SettingRow
 import com.lumierexx.myoon.ui.library.ToggleRow
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -83,12 +78,8 @@ fun probeBands(context: Context): EqBands? = runCatching {
     }
 }.getOrNull()?.takeIf { it.centersHz.isNotEmpty() }
 
-private fun systemPanel(context: Context): Intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
-    .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-    .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-    .apply { MainAudioSession.id.takeIf { it != 0 }?.let { putExtra(AudioEffect.EXTRA_AUDIO_SESSION, it) } }
 
-/** Equalizer: switch, presets, one slider per device band, bass boost, Android's own panel. */
+/** Equalizer: switch, presets, one slider per device band, bass boost. */
 @Composable
 fun EqualizerScreen(
     settings: EqSettings,
@@ -101,7 +92,6 @@ fun EqualizerScreen(
 ) {
     val context = LocalContext.current
     val bands = remember { probeBands(context) }
-    val hasPanel = remember { context.packageManager.resolveActivity(systemPanel(context), 0) != null }
     Column(
         modifier
             .fillMaxSize()
@@ -162,16 +152,6 @@ fun EqualizerScreen(
                         }
                     }
                     Text(stringResource(R.string.eq_headroom_note), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
-                }
-            }
-            if (hasPanel) {
-                Card {
-                    SettingRow(Symbols.Tune, stringResource(R.string.eq_system), stringResource(R.string.eq_system_sub), {
-                        try {
-                            context.startActivity(systemPanel(context))
-                        } catch (_: ActivityNotFoundException) {
-                        }
-                    })
                 }
             }
         }

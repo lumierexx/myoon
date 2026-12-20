@@ -14,7 +14,7 @@ import kotlin.math.pow
  */
 object Loudness {
     const val MAX_CUT_DB = 12f
-    const val MAX_BOOST_DB = 4f
+    const val MAX_BOOST_DB = 6f
 
     /** Gain in dB for one song. */
     fun gainDb(loudnessDb: Float?, enabled: Boolean): Float {

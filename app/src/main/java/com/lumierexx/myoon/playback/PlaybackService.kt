@@ -3,7 +3,6 @@ package com.lumierexx.myoon.playback
 
 import android.app.PendingIntent
 import android.content.Intent
-import android.media.audiofx.AudioEffect
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -107,14 +106,6 @@ class PlaybackService : MediaSessionService() {
         sound = fx
         fx.attach(player)
         scope.launch { combine(prefs.normalize, prefs.eq) { a, b -> a to b }.collect { fx.refresh() } }
-        // Android's own effect panel and equalizer apps follow the main session.
-        MainAudioSession.id = player.audioSessionId
-        sendBroadcast(
-            Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
-                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, player.audioSessionId)
-                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-                .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
-        )
         crossfader = Crossfader(this, player, dataSourceFactory, scope, fx) {
             Crossfader.Settings(
                 enabled = prefs.crossfade.value,
@@ -332,12 +323,6 @@ class PlaybackService : MediaSessionService() {
         crossfader = null
         sound?.release()
         sound = null
-        sendBroadcast(
-            Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
-                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, exo.audioSessionId)
-                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName),
-        )
-        MainAudioSession.id = 0
         scope.cancel()
         session?.run {
             player.release()

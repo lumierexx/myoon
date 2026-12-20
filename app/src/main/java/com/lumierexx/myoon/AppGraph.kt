@@ -4,6 +4,8 @@ package com.lumierexx.myoon
 import android.content.Context
 import java.io.File
 import com.lumierexx.myoon.core.discover.Mixer
+import com.lumierexx.myoon.core.search.SearchScope
+import com.lumierexx.myoon.core.discover.TitleStyle
 import com.lumierexx.myoon.core.playback.StreamUrlCache
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
@@ -65,12 +67,21 @@ class AppGraph(private val app: Context) {
     val deviceMusic by lazy { DeviceMusic(app, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     val musicCheck by lazy { MusicCheck(database, catalog, { discover.blocked }) }
     val autoDj by lazy {
-        AutoDjController(discover) { base ->
-            // Songs-filtered search for the base artist, then liked songs; both pass the Auto-DJ filter.
-            // A file on the device: its artist name is not sent to the catalog.
-            val artist = if (discover.blocked || base.id.isLocal) null else runCatching { catalog.search(Mixer.artistOf(base)) }.getOrNull()
-            listOfNotNull(artist, library.likedTracks.first())
-        }
+        AutoDjController(
+            discover,
+            fallback = { base ->
+                // Songs-filtered search for the base artist, then liked songs; both pass the Auto-DJ filter.
+                // A file on the device: its artist name is not sent to the catalog.
+                val artist = if (discover.blocked || base.id.isLocal) null else runCatching { catalog.search(Mixer.artistOf(base)) }.getOrNull()
+                listOfNotNull(artist, library.likedTracks.first())
+            },
+            styleSearch = { base ->
+                val styles = TitleStyle.of(base.title, base.artist)
+                // A plain song needs no style search; a device song's names stay on the device.
+                if (styles.isEmpty() || discover.blocked || base.id.isLocal) emptyList()
+                else catalog.search("${Mixer.artistOf(base)} ${TitleStyle.keywords(styles)}", SearchScope.All)
+            },
+        )
     }
     private val http by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
     val lyrics by lazy {

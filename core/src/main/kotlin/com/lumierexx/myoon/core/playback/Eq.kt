@@ -41,19 +41,16 @@ object Eq {
         return raw.map { it.coerceIn(range.first, range.last) }
     }
 
-    /** dB the output is turned down by so raised bands and bass boost do not clip. */
+    /** dB the output is turned down by: exactly the most raised band, nothing more. */
     fun headroomDb(settings: EqSettings, levelsMb: List<Int>): Float {
         if (!settings.enabled) return 0f
-        val bands = (levelsMb.maxOrNull() ?: 0).coerceAtLeast(0) / 100f
-        return bands + settings.bass.coerceIn(0, 1000) / 1000f * MAX_BASS_HEADROOM_DB
+        return (levelsMb.maxOrNull() ?: 0).coerceAtLeast(0) / 100f
     }
 
     /** Custom levels as stored ("300,-150,0"). */
     fun encode(levels: List<Int>): String = levels.joinToString(",")
 
     fun decode(s: String?): List<Int> = s?.split(',')?.mapNotNull { it.trim().toIntOrNull() }.orEmpty()
-
-    private const val MAX_BASS_HEADROOM_DB = 4f
 
     private fun at(points: List<Pair<Float, Float>>, hz: Float): Float {
         if (hz <= points.first().first) return points.first().second

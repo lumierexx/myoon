@@ -31,11 +31,6 @@ object LoudnessTable {
     operator fun get(mediaId: String?): Float? = mediaId?.let(values::get)
 }
 
-/** The main player's audio session, for Android's own effect panel (0 while nothing plays). */
-object MainAudioSession {
-    @Volatile var id: Int = 0
-}
-
 /**
  * Per-player sound: volume normalization and the equalizer with bass boost.
  * The main player and the crossfade's ending player both go through here, so a song

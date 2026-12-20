@@ -101,8 +101,6 @@
     <string name="eq_preset_custom">Kustom</string>
     <string name="eq_bass_boost">Penguat bass</string>
     <string name="eq_headroom_note">Saat band dinaikkan, volume keseluruhan diturunkan sedikit supaya suara tidak pecah. Menggeser band menyimpannya sebagai Kustom.</string>
-    <string name="eq_system">Equalizer sistem</string>
-    <string name="eq_system_sub">Panel efek audio bawaan HP</string>
     <string name="eq_unsupported_title">Equalizer tidak tersedia</string>
     <string name="eq_unsupported_body">HP ini tidak menyediakan efek equalizer untuk aplikasi. Lagu tetap diputar seperti biasa.</string>
     <string name="filter_device">Di perangkat</string>

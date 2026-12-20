@@ -69,7 +69,7 @@ class AutoDjControllerTest {
         )
         val fromArtist = (1..9).map { item("a$it", "Rekan $it", "Lagu Disukai $it", 200_000, TrackKind.Song) } +
             item("aShort", "Base Artist", "Cuplikan #shorts", 30_000, TrackKind.Short)
-        val controller = AutoDjController(DiscoverRepository(db, Catalog(mixed))) { listOf(fromArtist) }
+        val controller = AutoDjController(DiscoverRepository(db, Catalog(mixed)), fallback = { listOf(fromArtist) })
 
         val queue = controller.build(base, null)!!
         val ids = queue.map { it.id.value }

@@ -42,6 +42,8 @@ class AutoDjController(
     private val discover: DiscoverRepository,
     /** More music when too few related songs pass the filter: the base artist's songs, then liked songs. */
     private val fallback: suspend (base: Track) -> List<List<Track>> = { emptyList() },
+    /** Songs in the base's title style by its artist ("DIASS RMX slowed dj"); empty for a plain song. */
+    private val styleSearch: suspend (base: Track) -> List<Track> = { emptyList() },
 ) {
     private val _state = MutableStateFlow(AutoDjState())
     val state: StateFlow<AutoDjState> = _state.asStateFlow()
@@ -60,18 +62,27 @@ class AutoDjController(
         _state.update { it.copy(building = true, problem = null) }
         try {
             var related = AutoPickFilter.keep(discover.related(base.id), base)
-            var picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs)
+            var picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
             if (picks.size < AutoDj.BATCH / 2 && avoid.isNotEmpty()) {
                 // "Ganti" used up the cached list: ask for a fresh one once.
                 related = AutoPickFilter.keep(discover.related(base.id, force = true), base)
-                picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs)
+                picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
+            }
+            // Too few songs that belong with the base (its artist or title style): search for
+            // more of that style by the base artist; unrelated songs then go to the back.
+            if (picks.count { AutoDj.relevance(base, it) > 0 } < AutoDj.BATCH / 2) {
+                val styled = runCatching { styleSearch(base) }.getOrDefault(emptyList()).let { AutoPickFilter.keep(it, base) }
+                if (styled.isNotEmpty()) {
+                    picks = AutoDj.pick(listOf(styled, related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
+                    Log.i(TAG, "style search +${styled.size} candidates")
+                }
             }
             if (picks.isNotEmpty() && picks.size < AutoDj.BATCH) {
                 // A short list: widen with the related songs of the first picks.
                 val more = picks.take(2).map { AutoPickFilter.keep(discover.related(it.id), base) }
                 val extra = AutoDj.pick(
                     more, mood, avoid + base.id + picks.map { it.id }, listOf(base.artist) + picks.map(Mixer::artistOf),
-                    AutoDj.BATCH - picks.size, seenSongs = avoidSongs + picks.map(Mixer::songKey),
+                    AutoDj.BATCH - picks.size, seenSongs = avoidSongs + picks.map(Mixer::songKey), base = base,
                 )
                 picks = picks + extra
             }
@@ -109,7 +120,7 @@ class AutoDjController(
         val session = _state.value.session ?: return emptyList()
         val lists = AutoDj.refillSeeds(session.queued, session.base).map { AutoPickFilter.keep(discover.related(it.id), session.base) }
         val songs = session.queued.mapTo(HashSet(), Mixer::songKey)
-        var picks = AutoDj.pick(lists, session.mood, session.seen, queueArtists, seenSongs = songs)
+        var picks = AutoDj.pick(lists, session.mood, session.seen, queueArtists, seenSongs = songs, base = session.base)
         picks = picks + fill(session.base, session.mood, session.seen, queueArtists, picks, songs)
         Log.i(TAG, "refill +${picks.size}")
         if (picks.isEmpty()) {
@@ -139,7 +150,7 @@ class AutoDjController(
         if (lists.all { it.isEmpty() }) return emptyList()
         val extra = AutoDj.pick(
             lists, mood, seen + picks.map { it.id }, artists + picks.map(Mixer::artistOf),
-            AutoDj.BATCH - picks.size, seenSongs = seenSongs + picks.map(Mixer::songKey),
+            AutoDj.BATCH - picks.size, seenSongs = seenSongs + picks.map(Mixer::songKey), base = base,
         )
         if (extra.isNotEmpty()) Log.i(TAG, "fill +${extra.size} from artist/liked")
         return extra

@@ -29,6 +29,6 @@ class EqTest {
     fun headroomOnlyWhenOnAndForRaisedBands() {
         assertEquals(0f, Eq.headroomDb(EqSettings(enabled = false, bass = 1000), listOf(600)), 0f)
         assertEquals(6f, Eq.headroomDb(EqSettings(enabled = true), listOf(600, -200)), 0.001f)
-        assertEquals(2f, Eq.headroomDb(EqSettings(enabled = true, bass = 500), listOf(-200)), 0.001f)
+        assertEquals(0f, Eq.headroomDb(EqSettings(enabled = true, bass = 500), listOf(-200)), 0.001f)
     }
 }
