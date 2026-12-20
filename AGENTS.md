@@ -25,8 +25,8 @@ Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk haru
 ## Scope dan batasan
 
 - **Status: implementasi disetujui (2026-12-16).** Kerjakan tahap sesuai urutan di brief (1, 2, 2B, 3, 4, 5, 6 Auto-DJ, 7 Lirik, 8 Rilis 1.0; login di 1.1). Buat satu commit lokal per tahap, berhenti untuk laporan di akhir setiap tahap, dan tunggu persetujuan pengguna sebelum lanjut. Mulai tahap 2B, setiap tahap langsung membuat layarnya sesuai desain.
-- Jangan tampilkan tombol atau menu yang belum berfungsi. Keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo. Layar yang datanya belum ada cukup jadi `@Preview` dan belum masuk navigasi. Disclaimer ada di halaman Tentang (tombol akun → Profil → Tentang).
-- Katalog dan stream diambil langsung dari perangkat dengan NewPipe Extractor (akses tidak resmi). README wajib memuat disclaimer bahwa aplikasi tidak resmi dan bisa melanggar ketentuan YouTube.
+- Jangan tampilkan tombol atau menu yang belum berfungsi. Keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo. Layar yang datanya belum ada cukup jadi `@Preview` dan belum masuk navigasi. Halaman Tentang (tombol akun → Profil → Tentang) memuat satu baris "Lisensi sumber terbuka" yang membuka daftar lisensi dan kredit; halaman Tentang tidak memuat penafian.
+- Katalog dan stream diambil langsung dari perangkat dengan NewPipe Extractor (akses tidak resmi). README ditutup dengan bagian "Catatan" pendek: proyek independen, tidak berafiliasi dengan YouTube atau Google, login opsional dan akun bisa dibatasi, YouTube Music merek dagang Google LLC. Paragraf pembuka README hanya menjelaskan fitur.
 - Dilarang melakukan DRM bypass, pembuatan PoToken, atau menyediakan fitur unduh/ekspor. Jika YouTube meminta login atau verifikasi bot saat memutar lagu, tampilkan error yang jelas tanpa mencari jalan memutar.
 - Pertahankan katalog YouTube Music. Penggantian ke Audius, Jamendo, Internet Archive, file lokal, pemutar embed, atau companion mode membutuhkan perubahan arahan eksplisit dari pengguna. Audio uji hanya untuk tahap pengembangan pemutar.
 

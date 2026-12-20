@@ -5,7 +5,17 @@ import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.pressToggleable
 import com.lumierexx.myoon.ui.components.PressScale
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,24 +69,7 @@ import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 
-/** Components Myōon ships, with their licences (full texts in NOTICE and the source). */
-private val Credits = listOf(
-    "Myōon" to "GPL-3.0-or-later",
-    "Jetpack Compose & Material 3" to "Apache 2.0",
-    "AndroidX Media3" to "Apache 2.0",
-    "AndroidX Room" to "Apache 2.0",
-    "NewPipe Extractor" to "GPL-3.0-or-later",
-    "Mozilla Rhino" to "MPL 2.0",
-    "jsoup" to "MIT",
-    "OkHttp & Okio" to "Apache 2.0",
-    "Coil" to "Apache 2.0",
-    "Haze" to "Apache 2.0",
-    "Material Symbols" to "Apache 2.0",
-    "Figtree Typeface" to "SIL OFL 1.1",
-    "Lirik dari LRCLIB" to "lrclib.net",
-)
-
-/** Tentang Myōon: identity, app info, "Mode ringan", licences and the unofficial-app disclaimer. */
+/** Tentang Myōon: identity, app info, "Mode ringan" and a row to the open-source licences page. */
 @Composable
 fun AboutScreen(lightMode: Boolean, onLightModeChange: (Boolean) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -84,6 +77,8 @@ fun AboutScreen(lightMode: Boolean, onLightModeChange: (Boolean) -> Unit, onBack
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         info.versionName.orEmpty() to PackageInfoCompat.getLongVersionCode(info).toInt()
     }
+    var licensesOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = licensesOpen) { licensesOpen = false }
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
         BackgroundWaves(WaveSets.Two220, areaHeight = 320.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding())
         Column(
@@ -165,30 +160,40 @@ fun AboutScreen(lightMode: Boolean, onLightModeChange: (Boolean) -> Unit, onBack
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-                SectionLabel(stringResource(R.string.about_licenses))
-                Bordered {
-                    Credits.forEachIndexed { i, (name, license) ->
-                        if (i > 0) RowDivider()
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = Space.md),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Space.md),
-                        ) {
-                            Text(name, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary, modifier = Modifier.weight(1f))
-                            Text(license, style = MyoonType.MetaSm, color = MyoonColors.TextSecondary)
-                        }
-                    }
-                }
+            Column(Modifier.padding(bottom = Space.xl)) {
+                RowDivider()
+                LicensesRow { licensesOpen = true }
+                RowDivider()
             }
-
-            Text(
-                stringResource(R.string.about_disclaimer),
-                style = MyoonType.ArtistName,
-                color = MyoonColors.TextSecondary,
-                modifier = Modifier.padding(top = Space.sm, bottom = Space.xl),
-            )
         }
+        AnimatedVisibility(
+            visible = licensesOpen,
+            enter = slideInHorizontally { it } + fadeIn(),
+            exit = slideOutHorizontally { it } + fadeOut(),
+        ) {
+            LicensesScreen(onBack = { licensesOpen = false })
+        }
+    }
+}
+
+/** "Lisensi sumber terbuka": same row style as Profil's settings rows (icon, title, chevron). */
+@Composable
+private fun LicensesRow(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = onClick)
+            .padding(vertical = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.md),
+    ) {
+        Icon(Symbols.Info, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.about_licenses), style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
+            Text(stringResource(R.string.about_licenses_sub), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
+        }
+        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
     }
 }
 

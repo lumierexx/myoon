@@ -27,7 +27,7 @@ Haze (dev.chrisbanes.haze:haze, haze-blur) 2.3.0
 Backdrop (io.github.kyant0:backdrop) 2.0.2 and Shapes (io.github.kyant0:shapes) 1.2.1
   Copyright 2025 Kyant
   Apache License 2.0
-  Liquid glass of the dock and mini player (Android 13+). Used unmodified.
+  Liquid glass of the dock, mini player and glass surfaces (Android 13+). Used unmodified.
   Pulls in JetBrains annotations 26.1.0 (Apache License 2.0).
 
 NewPipe Extractor (com.github.TeamNewPipe:NewPipeExtractor) v0.27.1

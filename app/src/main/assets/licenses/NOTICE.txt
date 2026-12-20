@@ -1,0 +1,109 @@
+Myōon
+Copyright (C) 2026 Myōon contributors
+Licensed under the GNU General Public License, version 3 or (at your option)
+any later version. See LICENSE.
+
+This product is an unofficial client. It is not affiliated with, endorsed by,
+or sponsored by YouTube or Google LLC. "YouTube" and "YouTube Music" are
+trademarks of Google LLC.
+
+-------------------------------------------------------------------------------
+Third-party components (linked libraries)
+-------------------------------------------------------------------------------
+
+AndroidX (Core, Activity, Lifecycle, Compose, Material 3, Media3,
+  Room 2.8.5 and SQLite) and Guava (transitive via Media3 session)
+  Copyright The Android Open Source Project
+  Apache License 2.0
+
+Kotlin standard library and kotlinx.coroutines
+  Copyright JetBrains s.r.o. and Kotlin Programming Language contributors
+  Apache License 2.0
+
+Haze (dev.chrisbanes.haze:haze, haze-blur) 2.3.0
+  Copyright Christopher Banes and the Haze project contributors
+  Apache License 2.0
+
+Backdrop (io.github.kyant0:backdrop) 2.0.2 and Shapes (io.github.kyant0:shapes) 1.2.1
+  Copyright 2025 Kyant
+  Apache License 2.0
+  Liquid glass of the dock, mini player and glass surfaces (Android 13+). Used unmodified.
+  Pulls in JetBrains annotations 26.1.0 (Apache License 2.0).
+
+NewPipe Extractor (com.github.TeamNewPipe:NewPipeExtractor) v0.27.1
+  Copyright Team NewPipe and contributors
+  GNU General Public License v3.0 or later
+  Used unmodified, only in the :provider-youtube module.
+  Its runtime dependencies:
+  - nanojson (TeamNewPipe fork): MIT / Apache License 2.0 (dual)
+  - jsoup 1.24.1: MIT License
+  - jsr305 3.0.2: BSD 3-Clause License
+  - protobuf-javalite 4.36.2: BSD 3-Clause License
+  - Mozilla Rhino and rhino-engine 1.8.1: Mozilla Public License 2.0
+
+Coil (io.coil-kt.coil3: coil, coil-compose, coil-network-okhttp) 3.7.0
+  Copyright Coil Contributors
+  Apache License 2.0
+  Pulls in JetBrains Compose Multiplatform / lifecycle artifacts
+  (org.jetbrains.compose.*, org.jetbrains.androidx.*): Apache License 2.0.
+
+OkHttp 5.5.1 and Okio 3.18.1
+  Copyright Square, Inc.
+  Apache License 2.0
+
+desugar_jdk_libs_nio
+  Copyright The Android Open Source Project / Oracle
+  GPL-2.0 with Classpath Exception
+
+kotlinx.serialization (core 1.7.3, transitive via Coil / Compose Multiplatform)
+  Copyright JetBrains s.r.o.
+  Apache License 2.0
+
+Accompanist drawablepainter 0.37.3 (transitive via Coil)
+  Copyright The Android Open Source Project
+  Apache License 2.0
+
+Annotation-only artifacts (transitive via Guava, Room and Compose):
+  - error_prone_annotations 2.28.0, j2objc-annotations 3.0.0,
+    jspecify 1.0.0, Guava failureaccess 1.0.2: Apache License 2.0
+  - checker-qual 3.43.0: MIT License
+
+-------------------------------------------------------------------------------
+Online services (no code bundled)
+-------------------------------------------------------------------------------
+
+LRCLIB (https://lrclib.net): lyrics are fetched from its public API at
+  runtime and cached on the device. Lyrics remain the property of their
+  respective rights holders.
+
+-------------------------------------------------------------------------------
+Code adapted from GPL upstream projects
+-------------------------------------------------------------------------------
+
+None yet. When code is adapted, list the project, its copyright holders,
+the license, the source revision, and the modified files here. Keep the
+original headers and mark the changes in each modified file.
+
+-------------------------------------------------------------------------------
+Bundled assets
+-------------------------------------------------------------------------------
+
+Figtree font (app/src/main/res/font/figtree.ttf)
+  Copyright 2022 The Figtree Project Authors
+  (https://github.com/erikdkennedy/figtree)
+  SIL Open Font License 1.1. Full text: docs/myoon-desain/font/OFL.txt,
+  shipped in the APK as assets/licenses/Figtree-OFL.txt.
+
+Material Symbols (Outlined, weight 400), 54 icons converted to Compose
+  ImageVectors in app/src/main/java/com/lumierexx/myoon/ui/components/Symbols.kt
+  Copyright Google LLC (https://github.com/google/material-design-icons)
+  Apache License 2.0
+
+Myōon launcher icon (app/src/main/res/drawable-nodpi/ic_launcher_*.png,
+  docs/myoon-desain/ikon/): supplied by the Myōon project maintainer,
+  licensed GPL-3.0-or-later.
+Screen design: the final design references are kept outside Git; the shipped
+  UI is Myōon's own Compose implementation (GPL-3.0-or-later).
+Notification icon (single wave line): original work, GPL-3.0-or-later.
+Test tones (app/src/debug/assets/test-audio/*.ogg, debug builds only):
+  synthesized by tools/generate-test-audio.sh, original work, GPL-3.0-or-later.
