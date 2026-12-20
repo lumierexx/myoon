@@ -474,3 +474,10 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - Backdrop 2.0.2 (Apache-2.0) dipakai untuk dock dan mini player, Android 13+ di luar Mode Ringan. Bisa dimatikan lewat `LiquidGlass.ENABLED`.
 - Scroll Beranda di release, 12 geser dalam 30 detik. Build main: jank 0,32 %, p90 19 ms, p99 24 ms, GPU p90 8 ms. Build liquid: jank 0,51 %, p90 21 ms, p99 26 ms, GPU p90 10 ms. Kenaikannya kecil, dan pengukuran liquid diambil tepat setelah aplikasi dibuka (gambar masih dimuat).
 - Pemutar 30 detik di main, lagu berjalan: 1806 frame, jank 0,06 %.
+
+### Penyederhanaan layar lisensi (2026-12-20)
+
+- Layar Lisensi sumber terbuka menampilkan ringkasan GPL Myōon. Berkas lisensi dan NOTICE tetap disertakan di APK.
+- Build debug dan release berhasil dengan JDK 21. Ketiga tes `LicenseAssetsTest` lulus.
+- Build release terpasang lewat wireless ADB di HP uji (Android 16). Alur Profil → Tentang → Lisensi sumber terbuka berhasil. Pada skala font 1,15×, ringkasan GPL terlihat utuh dan bagian yang ditandai sudah hilang. Screenshot disimpan di `.myoon-internal/verification/licenses-hp-uji.png`.
+- Katalog di Tentang menampilkan “YouTube Music”. Layar lisensi memuat imbauan agar Myōon tetap dibagikan gratis. Build release dan tiga tes lisensi lulus lagi. Kedua teks terlihat utuh di HP uji (Android 16). Screenshot disimpan di `.myoon-internal/verification/about-katalog-hp-uji.png` dan `.myoon-internal/verification/lisensi-gratis-hp-uji.png`.

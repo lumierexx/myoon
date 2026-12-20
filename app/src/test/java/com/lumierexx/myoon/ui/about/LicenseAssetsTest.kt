@@ -18,14 +18,15 @@ class LicenseAssetsTest {
     }
 
     @Test
-    fun everyListedTextExists() {
-        LicenseTexts.forEach { (_, path) -> assertTrue(path, File(assets, path).length() > 0) }
+    fun bundledThirdPartyLicenseTextsExist() {
+        listOf("Apache-2.0.txt", "MPL-2.0.txt", "jsoup-MIT.txt", "Figtree-OFL.txt").forEach { name ->
+            assertTrue(name, File(assets, "licenses/$name").length() > 0)
+        }
     }
 
     @Test
     fun noticeNamesEveryKyantLibrary() {
         val notice = File(root, "NOTICE").readText()
         assertTrue("Backdrop" in notice && "Shapes" in notice)
-        assertTrue(Credits.any { "Backdrop" in it.first && "Shapes" in it.first })
     }
 }
