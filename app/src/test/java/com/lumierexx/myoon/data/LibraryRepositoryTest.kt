@@ -74,6 +74,14 @@ class LibraryRepositoryTest {
     }
 
     @Test
+    fun queueSavedAsPlaylistKeepsOrderOnce() = runTest {
+        assertNull(repo.createPlaylistWith("Kosong", emptyList()))
+        val id = repo.createPlaylistWith("Antrean", listOf(track("b"), track("a"), track("b"), track("c")))!!
+        assertEquals(listOf("b", "a", "c"), repo.playlistTracks(id).first().map { it.id.value })
+        assertEquals("Antrean", repo.playlists.first().single().name)
+    }
+
+    @Test
     fun moveReordersAndIgnoresOutOfRange() = runTest {
         val id = repo.createPlaylist("P")!!
         listOf("a", "b", "c", "d").forEach { repo.addToPlaylist(id, track(it)) }

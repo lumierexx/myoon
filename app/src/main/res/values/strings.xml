@@ -82,6 +82,9 @@
     <string name="add_to_playlist_title">Tambahkan ke Playlist</string>
     <string name="add_to_playlist_row">%1$s (%2$d lagu)</string>
     <string name="playlist_new">Buat playlist baru</string>
+    <string name="queue_save">Simpan sebagai playlist</string>
+    <string name="queue_save_default">Antrean %1$s</string>
+    <string name="queue_saved">Antrean disimpan ke %1$s (%2$d lagu)</string>
     <string name="playlist_added">Ditambahkan ke %1$s</string>
     <string name="playlist_already">Sudah ada di %1$s</string>
     <string name="playlist_create_title">Buat Playlist Baru</string>

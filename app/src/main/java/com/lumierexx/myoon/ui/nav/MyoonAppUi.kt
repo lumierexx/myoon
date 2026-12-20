@@ -209,6 +209,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun addToPlaylist() {
                 addTarget = vm.state.value.current?.toTrack()
             }
+            override fun saveQueue(name: String) = library.saveAsPlaylist(name, vm.state.value.queue.map { it.toTrack() })
         }
     }
     val trackActions = remember(vm, library) {

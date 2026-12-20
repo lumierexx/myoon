@@ -82,6 +82,15 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** "Simpan sebagai playlist" of the queue. */
+    fun saveAsPlaylist(name: String, tracks: List<Track>) {
+        viewModelScope.launch {
+            val songs = tracks.distinctBy { it.id }
+            repo.createPlaylistWith(name, songs) ?: return@launch
+            toast(app.getString(R.string.queue_saved, name.trim(), songs.size))
+        }
+    }
+
     fun renamePlaylist(id: Long, name: String) {
         viewModelScope.launch { repo.renamePlaylist(id, name) }
     }

@@ -95,6 +95,7 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
+import com.lumierexx.myoon.ui.library.PlaylistNameDialog
 
 /** Callbacks of the Pemutar screen. */
 interface PlayerActions {
@@ -113,6 +114,8 @@ interface PlayerActions {
     fun toggleLiked()
     /** Opens the app-wide "Tambahkan ke Playlist" sheet for the current song. */
     fun addToPlaylist()
+    /** "Simpan sebagai playlist": a new local playlist from the queue as it is now. */
+    fun saveQueue(name: String)
 }
 
 private enum class Sheet { None, Queue, Timer }
@@ -428,6 +431,12 @@ private fun QueueList(state: PlayerUiState, actions: PlayerActions) {
     if (state.queue.isEmpty()) {
         Text(stringResource(R.string.queue_empty), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
         return
+    }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    SheetRow(Symbols.PlaylistAdd, stringResource(R.string.queue_save), { naming = true })
+    if (naming) {
+        val initial = stringResource(R.string.queue_save_default, java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("id")).format(java.util.Date()))
+        PlaylistNameDialog(stringResource(R.string.queue_save), initial, onDismiss = { naming = false }, onSave = actions::saveQueue)
     }
     LazyColumn(Modifier.heightIn(max = 480.dp)) {
         itemsIndexed(state.queue, key = { i, e -> "$i:${e.mediaId}" }) { i, entry ->

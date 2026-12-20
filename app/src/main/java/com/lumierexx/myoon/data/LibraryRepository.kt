@@ -66,6 +66,18 @@ class LibraryRepository(
         return dao.insertPlaylist(PlaylistEntity(name = clean, createdAt = now()))
     }
 
+    /** A new playlist holding [tracks] in order (repeats once); null for a blank name or no songs. */
+    suspend fun createPlaylistWith(name: String, tracks: List<Track>): Long? {
+        val songs = tracks.distinctBy { it.id }
+        if (songs.isEmpty()) return null
+        return db.withTransaction {
+            val id = createPlaylist(name) ?: return@withTransaction null
+            dao.upsertTracks(songs.map { it.toEntity() })
+            songs.forEachIndexed { i, t -> dao.insertPlaylistTrack(PlaylistTrackEntity(id, t.id.value, i)) }
+            id
+        }
+    }
+
     suspend fun renamePlaylist(id: Long, name: String): Boolean {
         val clean = name.trim().takeIf { it.isNotEmpty() } ?: return false
         dao.renamePlaylist(id, clean)
