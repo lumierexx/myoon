@@ -2,6 +2,22 @@
 
 Myōon adalah klien streaming musik Android yang open source, untuk katalog YouTube Music. Myōon tanpa iklan, tidak mewajibkan Premium, tetap memutar musik saat layar mati, dan tidak memerlukan server sendiri.
 
+[![Download APK](https://img.shields.io/badge/Download-APK-c0c0c0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lumierexx/myoon/releases)
+
+## Pasang
+
+1. Unduh file APK dari [Releases](https://github.com/lumierexx/myoon/releases). Rilis saat ini masih beta (pre-release).
+2. Izinkan "Instal aplikasi tidak dikenal" untuk browser atau file manager yang kamu pakai.
+3. Buka APK-nya lalu pasang. Kalau Play Protect memberi peringatan, itu karena aplikasinya tidak berasal dari Play Store.
+
+**Cek keaslian:** bandingkan SHA256 file yang kamu unduh dengan isi `SHA256SUMS` di halaman Release.
+
+```sh
+sha256sum myoon-1.1.0-beta.apk
+```
+
+Di Windows: `certutil -hashfile myoon-1.1.0-beta.apk SHA256`.
+
 ## Fitur
 
 - Cari dan putar lagu, antrean (bisa disimpan jadi playlist), riwayat, playlist dan lagu disukai.
