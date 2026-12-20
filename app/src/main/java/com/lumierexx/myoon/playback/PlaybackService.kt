@@ -401,10 +401,10 @@ class PlaybackService : MediaSessionService() {
             mediaItems.mapNotNull { item ->
                 val id = item.mediaId.takeIf { it.isNotBlank() }?.let(::TrackId) ?: return@mapNotNull null
                 // Metadata survives the session boundary; only the URI is lost.
-                if (item.mediaMetadata.title != null) return@mapNotNull item.buildUpon().setUri(TrackUris.of(id)).build()
+                if (item.mediaMetadata.title != null) return@mapNotNull item.buildUpon().setUri(TrackUris.playUri(id)).build()
                 graph.catalog.track(id)?.toMediaItem()
                     // Unknown to the catalog: keep the ID, let resolve report the error.
-                    ?: item.buildUpon().setUri(TrackUris.of(id)).build()
+                    ?: item.buildUpon().setUri(TrackUris.playUri(id)).build()
             }
         }
     }

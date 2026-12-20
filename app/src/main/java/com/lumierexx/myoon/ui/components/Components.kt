@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import com.lumierexx.myoon.core.model.Covers
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -171,7 +172,7 @@ fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedC
         Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(20.dp))
         if (url != null) {
             AsyncImage(
-                model = url,
+                model = Covers.sized(url),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),

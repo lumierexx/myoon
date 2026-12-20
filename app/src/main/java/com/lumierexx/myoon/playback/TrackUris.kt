@@ -18,6 +18,9 @@ object TrackUris {
 
     fun of(id: TrackId): Uri = Uri.Builder().scheme(SCHEME).authority(HOST).appendPath(id.value).build()
 
+    /** Where a queue item plays from: device songs straight from MediaStore, catalog songs resolved at play time. */
+    fun playUri(id: TrackId): Uri = DeviceMusic.contentUri(id) ?: of(id)
+
     fun trackIdOf(uri: Uri): TrackId? =
         if (uri.scheme == SCHEME && uri.authority == HOST) uri.lastPathSegment?.let(::TrackId) else null
 }
@@ -25,8 +28,7 @@ object TrackUris {
 fun Track.toMediaItem(): MediaItem =
     MediaItem.Builder()
         .setMediaId(id.value)
-        // Device files play straight from MediaStore; catalog songs are resolved at play time.
-        .setUri(DeviceMusic.contentUri(id) ?: TrackUris.of(id))
+        .setUri(TrackUris.playUri(id))
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)

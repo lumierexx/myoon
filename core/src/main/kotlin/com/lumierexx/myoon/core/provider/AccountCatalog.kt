@@ -45,6 +45,9 @@ interface AccountCatalog {
     /** Display name of the session [cookies] belong to; throws [AccountException] (Expired) when not signed in. */
     suspend fun accountName(cookies: String): String?
 
+    /** The account's profile picture (URL), shown in Profil; null when it has none. */
+    suspend fun accountPhoto(cookies: String): String? = null
+
     suspend fun playlists(cookies: String): List<AccountPlaylist>
 
     suspend fun playlistTracks(cookies: String, id: String): List<Track>

@@ -89,7 +89,6 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
             add(MediaStore.Audio.Media.DISPLAY_NAME)
             add(MediaStore.Audio.Media.ARTIST)
             add(MediaStore.Audio.Media.ALBUM)
-            add(MediaStore.Audio.Media.ALBUM_ID)
             add(MediaStore.Audio.Media.DURATION)
             add(MediaStore.Audio.Media.DATE_ADDED)
             @Suppress("DEPRECATION") add(MediaStore.Audio.Media.DATA)
@@ -111,7 +110,6 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
                 @Suppress("DEPRECATION") val path = str(MediaStore.Audio.Media.DATA)
                 val folder = if (Build.VERSION.SDK_INT >= 29) str(MediaStore.Audio.Media.RELATIVE_PATH)?.trimEnd('/')
                 else path?.let { File(it).parent?.substringAfterLast("/0/", it) }
-                val albumId = long(MediaStore.Audio.Media.ALBUM_ID)
                 out += DeviceSong(
                     track = Track(
                         id = TrackId(TrackId.LOCAL_PREFIX + id),
@@ -119,7 +117,8 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
                         artist = known(str(MediaStore.Audio.Media.ARTIST)).orEmpty(),
                         album = known(str(MediaStore.Audio.Media.ALBUM)),
                         durationMs = long(MediaStore.Audio.Media.DURATION).takeIf { it > 0 },
-                        artworkUrl = if (albumId > 0) ContentUris.withAppendedId(ALBUM_ART, albumId).toString() else null,
+                        // Read by DeviceCoverFetcher from the file's own tags.
+                        artworkUrl = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString(),
                         kind = TrackKind.Song,
                     ),
                     folder = folder?.takeIf { it.isNotBlank() },
@@ -136,7 +135,6 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
     companion object {
         private const val TAG = "MyoonDevice"
         const val MIN_DURATION_MS = 30_000L
-        private val ALBUM_ART: Uri = Uri.parse("content://media/external/audio/albumart")
 
         val PERMISSION: String =
             if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE

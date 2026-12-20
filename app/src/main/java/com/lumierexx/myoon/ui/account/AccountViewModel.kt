@@ -41,6 +41,8 @@ data class AccountUi(
     val recap: AccountPlaylist? = null,
     /** Songs of [recap], once its page asked for them. */
     val recapTracks: Load<List<Track>>? = null,
+    /** Profile picture of the account, for Profil. */
+    val photoUrl: String? = null,
     val signingIn: Boolean = false,
 ) {
     val signedIn: Boolean get() = state is AccountState.SignedIn
@@ -83,6 +85,7 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
             val recap = Recap.find(homeLists, library)
             Log.i(TAG, "recap: home=${homeLists.any(Recap::isRecap)} library=${library.any(Recap::isRecap)} (home lists ${homeLists.size}, library ${library.size})")
             _ui.update { it.copy(recap = recap) }
+            (attempt { account.photo() } as? Load.Ready)?.value?.let { url -> _ui.update { it.copy(photoUrl = url) } }
         }
     }
 

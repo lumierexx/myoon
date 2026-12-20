@@ -39,15 +39,18 @@ class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = scope.future {
         val request = ImageRequest.Builder(context)
-            .data(uri.toString())
+            .data(com.lumierexx.myoon.core.model.Covers.sized(uri.toString()))
             .size(SIZE_PX)
             .precision(Precision.INEXACT)
             // A software bitmap: it is copied into the session and the notification.
             .allowHardware(false)
             .build()
         val result = SingletonImageLoader.get(context).execute(request)
-        val image = (result as? SuccessResult)?.image ?: error("Cannot load artwork $uri")
-        squared(image.toBitmap())
+        val image = (result as? SuccessResult)?.image ?: run {
+            android.util.Log.i("MyoonArtwork", "cover failed (${uri.scheme})")
+            error("Cannot load artwork")
+        }
+        squared(image.toBitmap()).also { android.util.Log.i("MyoonArtwork", "cover ${it.width}x${it.height} (${uri.scheme})") }
     }
 
     private fun squared(src: Bitmap): Bitmap {

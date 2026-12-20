@@ -87,6 +87,8 @@ class AccountRepository(
 
     suspend fun home(): AccountHome = read { catalog.home(it) }
 
+    suspend fun photo(): String? = read { catalog.accountPhoto(it) }
+
     /** Likes or unlikes [track] on the account. Not retried; throws [AccountException]. */
     suspend fun setLiked(track: Track, liked: Boolean) = read { catalog.setLiked(it, track.id, liked) }
 

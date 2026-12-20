@@ -9,6 +9,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
+import com.lumierexx.myoon.data.device.DeviceCoverFetcher
 
 class MyoonApp : Application(), SingletonImageLoader.Factory {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -21,6 +22,8 @@ class MyoonApp : Application(), SingletonImageLoader.Factory {
     /** Covers: a small memory cache and at most 32 MB on disk, so the app stays light. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
+            // Device songs: the cover embedded in the file.
+            .components { add(DeviceCoverFetcher.Factory()) }
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.10).build() }
             .diskCache {
                 DiskCache.Builder()

@@ -134,7 +134,7 @@ fun ProfileScreen(
                 Spacer(Modifier.width(48.dp))
             }
             Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.xl)) {
-                Identity(account.name.takeIf { account.signedIn })
+                Identity(account.name.takeIf { account.signedIn }, account.photoUrl.takeIf { account.signedIn })
                 Stats(state, onOpenCollection)
                 AccountCard(account, onSignIn = { warnSignIn = true }, onSignOut = { confirmSignOut = true })
                 Settings(
@@ -187,9 +187,9 @@ fun ProfileScreen(
     }
 }
 
-/** 84 dp circle: the person icon instead of a photo; the account name only when signed in. */
+/** 84 dp circle: the account's picture when signed in, else the person icon; the account name only when signed in. */
 @Composable
-private fun Identity(accountName: String?) {
+private fun Identity(accountName: String?, photoUrl: String? = null) {
     Column(
         Modifier.fillMaxWidth().padding(top = Space.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -198,7 +198,17 @@ private fun Identity(accountName: String?) {
         Box(
             Modifier.size(84.dp).background(MyoonColors.SurfaceSecondary, CircleShape).border(1.dp, MyoonColors.Outline, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Icon(Symbols.Person, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(36.dp)) }
+        ) {
+            Icon(Symbols.Person, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(36.dp))
+            if (photoUrl != null) {
+                coil3.compose.AsyncImage(
+                    model = com.lumierexx.myoon.core.model.Covers.sized(photoUrl, 252),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.matchParentSize().clip(CircleShape),
+                )
+            }
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(accountName ?: stringResource(R.string.profile_name), style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, textAlign = TextAlign.Center)
             Text(stringResource(if (accountName != null) R.string.account_profile_subtitle else R.string.profile_subtitle), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center)

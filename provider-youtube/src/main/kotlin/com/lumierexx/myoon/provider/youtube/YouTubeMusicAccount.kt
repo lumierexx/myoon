@@ -57,6 +57,12 @@ class YouTubeMusicAccount(
         return text(header.getObject("accountName"))
     }
 
+    override suspend fun accountPhoto(cookies: String): String? {
+        val json = post(cookies, "account/account_menu", JsonObject())
+        val header = findAll(json, "activeAccountHeaderRenderer").firstOrNull() ?: return null
+        return thumbnail(header.getObject("accountPhoto"))
+    }
+
     override suspend fun playlists(cookies: String): List<AccountPlaylist> {
         val json = browse(cookies, "FEmusic_liked_playlists")
         return parsePlaylists(json)
