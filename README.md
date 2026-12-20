@@ -2,9 +2,18 @@
 
 Myōon adalah klien streaming musik Android yang open source, untuk katalog YouTube Music. Myōon tanpa iklan, tidak mewajibkan Premium, tetap memutar musik saat layar mati, dan tidak memerlukan server sendiri.
 
-## Status
+## Fitur
 
-Versi 1.0.0: cari dan putar lagu, antrean, playlist dan lagu disukai di HP, riwayat, Auto-DJ, lirik dari LRCLIB, cadangkan/pulihkan data, dan impor playlist dari link. Login untuk sinkronisasi playlist direncanakan di 1.1. Lihat [roadmap](docs/roadmap.md) dan [progres](docs/progress.md).
+- Cari dan putar lagu, antrean (bisa disimpan jadi playlist), riwayat, playlist dan lagu disukai.
+- Crossfade antarlagu, normalisasi volume, dan equalizer dengan preset.
+- Auto-DJ yang mengikuti artis dan gaya lagu dasar.
+- Halaman artis dengan lagu populer.
+- Lirik tersinkron dari LRCLIB atau file `.lrc`.
+- Musik di perangkat: putar file audio yang sudah ada di HP.
+- Login YouTube Music opsional untuk sinkronisasi playlist dan Recap.
+- Cadangkan/pulihkan data dan impor playlist dari link.
+
+Butuh Android 8.0 atau lebih baru; diuji di Android 16. Lihat [roadmap](docs/roadmap.md) dan [progres](docs/progress.md).
 
 ## Prinsip
 

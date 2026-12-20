@@ -164,6 +164,9 @@ fun AboutScreen(lightMode: Boolean, onLightModeChange: (Boolean) -> Unit, onBack
                 RowDivider()
                 LicensesRow { licensesOpen = true }
                 RowDivider()
+                // Same short note as the README's "Catatan".
+                SectionLabel(stringResource(R.string.about_note), Modifier.padding(top = Space.lg, bottom = Space.sm))
+                Text(stringResource(R.string.about_note_body), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
             }
         }
         AnimatedVisibility(
