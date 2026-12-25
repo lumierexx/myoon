@@ -58,10 +58,14 @@ Radius dalam dp:
   - mengetik → saran;
   - kirim → memuat → hasil, kosong, atau gagal.
 - **Pemutar:**
-  - Hero artwork 380 dp yang memudar ke obsidian.
-  - Tint sampul 520 dp di atas artwork dan di bawah kontrol. Warnanya perak sampai tahap 5.
-  - Seek bar bergelombang (garis 3 dp, gelombang 18 unit, thumb 4 × 20) dan tombol putar perak 64 dp.
-  - Tombol like, tambah ke playlist, ⋮, dan pratinjau lirik baru muncul saat fiturnya ada.
+  - Diganti pada 1.2 atas persetujuan pengguna (2026-12-25). `code.html` Pemutar tidak berlaku lagi untuk layar ini.
+  - **Sampul:** setinggi 58% layar (240–640 dp, selalu menyisakan tempat untuk kontrol), memudar ke cahaya warnanya sendiri yang berputar pelan.
+  - **Judul:** 28 sp tebal di atas sampul, artis di bawahnya, tombol kaca suka dan ⋮ di kanan. Judul panjang berjalan dua kali lalu berhenti.
+  - **Seek bar:** garis 8 dp yang menebal jadi 16 dp saat digeser, tanpa thumb. Waktunya mengikuti jari. Ikon kecil di antara kedua waktu menandai acak, ulangi, atau timer yang aktif.
+  - **Kontrol:** sebelumnya, putar, berikutnya; ikon besar bersudut bulat tanpa lingkaran.
+  - **Panel ⋮:** acak, ulangi, timer, perangkat, tambah ke playlist, Equalizer, dan bagikan.
+  - **Kartu bawah (104 dp):** baris lirik yang sedang dinyanyikan dan tombol antrean. Ditarik ke atas atau diketuk untuk membuka Lirik; ditarik ke bawah menutup Pemutar.
+- **Lirik:** tumbuh dari kartu itu, dengan tab Lirik dan Antrean. Baris yang dinyanyikan 1,14 kali lebih besar. Ditarik ke bawah untuk kembali.
 - **Tentang:** kotak ikon 72 dp berisi ikon launcher perak, teks "Myōon", versi asli, Mode Ringan, daftar lisensi asli, dan bagian "Catatan" yang sama dengan README.
-- **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari kartu "Pratinjau lirik" di Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.
-- **Koreksi pengguna yang lebih baru dari desain final (jangan dikembalikan):** dock mengikuti foto rujukan pengguna (kaca lebih transparan, kapsul lensa saat digeser, mengecil saat scroll), garis latar Pemutar, dan seek bar. Kartu "Pratinjau lirik" selalu tampil, termasuk saat lirik tidak tersedia.
+- **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari kartu di bawah Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.
+- **Koreksi pengguna yang lebih baru dari desain final (jangan dikembalikan):** dock mengikuti foto rujukan pengguna (kaca lebih transparan, kapsul lensa saat digeser, mengecil saat scroll), dan seluruh layar Pemutar. Kartu lirik di bawahnya selalu tampil, termasuk saat lirik tidak tersedia.

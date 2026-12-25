@@ -1,6 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.components.screenOver
+import com.lumierexx.myoon.ui.components.SeekMath
+import com.lumierexx.myoon.ui.components.rememberReduceMotion
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.animation.animateColorAsState
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.PressScale
 
@@ -19,18 +35,14 @@ import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -45,10 +57,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
@@ -92,8 +101,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Covers
-import com.lumierexx.myoon.ui.components.MenuItem
-import com.lumierexx.myoon.ui.components.MyoonMenu
 import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.LocalGlass
@@ -103,7 +110,7 @@ import com.lumierexx.myoon.ui.components.PlaybackErrorCard
 import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.rememberCoverAccent
-import com.lumierexx.myoon.ui.components.WavySeekBar
+import com.lumierexx.myoon.ui.components.SeekBar
 import com.lumierexx.myoon.ui.components.formatDuration
 import com.lumierexx.myoon.ui.library.MyoonSheet
 import com.lumierexx.myoon.ui.library.SheetFrame
@@ -141,11 +148,12 @@ interface PlayerActions {
     fun openEqualizer()
 }
 
-private enum class Sheet { None, Queue, Timer }
+private enum class Sheet { None, Options, Timer }
 
 /**
- * Pemutar: full-bleed artwork hero fading into obsidian, wavy seek bar,
- * primary controls and a utility row. No dock here.
+ * Pemutar: a tall cover melting into its own light, a large title, a thick seek bar and three
+ * large controls. Everything else sits behind one button; lyrics and queue look in from below
+ * as a card ([bottomCard]) that is pulled up. No dock here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -160,8 +168,12 @@ fun PlayerScreen(
     /** Opening out of the mini player and being pulled back down; null: always fully open. */
     motion: PlayerMotion? = null,
     onRelease: (velocityY: Float) -> Unit = {},
-    /** "Pratinjau lirik" card under the utility row; empty when the song has no lyrics. */
-    lyricsCard: @Composable () -> Unit = {},
+    /** Card at the bottom edge, at most [CARD_HEIGHT] above the navigation bar. */
+    bottomCard: @Composable () -> Unit = {},
+    /** Where the space for that card is, relative to Pemutar's full size. */
+    onCardPlaced: (Rect) -> Unit = {},
+    /** Another screen hides Pemutar completely: its background light rests. */
+    covered: Boolean = false,
 ) {
     val current = state.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
@@ -182,16 +194,21 @@ fun PlayerScreen(
     val liquidOn = LiquidGlass.available(outerGlass.lightMode) && outerGlass.liquid != null
     val backgroundBackdrop = rememberPageBackdrop()
     val heroBackdrop = rememberPageBackdrop()
-    Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
+    BoxWithConstraints(modifier.fillMaxSize().background(MyoonColors.Surface).screenOver(stringResource(R.string.player_screen))) {
+        val screenHeight = maxHeight
+        val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val cardSpace = CARD_HEIGHT + navBar
+        // As tall as it can be while the controls still fit between it and the card.
+        val hero = minOf(screenHeight * 0.58f, screenHeight - cardSpace - CONTROLS_HEIGHT).coerceIn(240.dp, 640.dp)
         Box(Modifier.matchParentSize().then(if (liquidOn) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
             // Moving wash of the cover's colours behind everything, with a scrim for the controls.
-            CoverGlow(current?.artworkUrl, playing = state.isPlaying, modifier = Modifier.matchParentSize())
+            CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize())
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
-                        0f to MyoonColors.Surface.copy(alpha = 0.25f),
-                        0.5f to MyoonColors.Surface.copy(alpha = 0.55f),
-                        1f to MyoonColors.Surface.copy(alpha = 0.85f),
+                        0f to MyoonColors.Surface.copy(alpha = 0.20f),
+                        0.5f to MyoonColors.Surface.copy(alpha = 0.42f),
+                        1f to MyoonColors.Surface.copy(alpha = 0.62f),
                     ),
                 ),
             )
@@ -202,60 +219,56 @@ fun PlayerScreen(
             Modifier
                 .fillMaxSize()
                 .then(if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier)
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding(),
+                // Ends at the card, so nothing that is scrolled to hides behind it.
+                .padding(bottom = cardSpace)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Box(Modifier.fillMaxWidth().height(380.dp).swipeCover(state, swipe, actions::skipTo)) {
+            Box(Modifier.fillMaxWidth().height(hero).swipeCover(state, swipe, actions::skipTo)) {
                 val heroHaze = rememberHazeState()
-                Hero(state, swipe, open, { motion?.coverStart }, heroHaze, if (liquidOn) heroBackdrop else null)
-                // Cover-sampled tint, 520 dp: over the artwork, under the controls (HTML z-order).
+                Hero(hero, state, swipe, open, { motion?.coverStart }, heroHaze, if (liquidOn) heroBackdrop else null)
+                // Cover-sampled tint: over the artwork, under the controls.
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(Alignment.Top, unbounded = true)
-                        .requiredHeight(520.dp)
+                        .requiredHeight(hero + 140.dp)
                         .then(reveal)
                         .background(Brush.verticalGradient(listOf(atmosphere.copy(alpha = 0.14f), MyoonColors.Surface.copy(alpha = 0f)))),
                 )
-                HeroOverlay(
-                    state, liked, actions, heroHaze, if (liquidOn) heroBackdrop else null, reveal,
-                    options = listOfNotNull(
-                        MenuItem(stringResource(R.string.action_add_to_playlist), Symbols.PlaylistAdd) { actions.addToPlaylist() },
-                        MenuItem(
-                            stringResource(if (liked) R.string.action_unlike else R.string.action_like),
-                            if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
-                        ) { actions.toggleLiked() },
-                        current?.takeIf { it.shareUrl != null }?.let { track ->
-                            MenuItem(stringResource(R.string.share), Symbols.Share) { shareTrack(context, track) }
-                        },
-                        MenuItem(stringResource(R.string.eq_title), Symbols.Equalizer) { actions.openEqualizer() },
-                    ),
-                )
+                HeroOverlay(hero, state, liked, actions, heroHaze, if (liquidOn) heroBackdrop else null, reveal, onOptions = { sheet = Sheet.Options })
             }
             Column(
-                reveal.padding(horizontal = Space.page).padding(bottom = Space.xl),
-                verticalArrangement = Arrangement.spacedBy(Space.md),
+                reveal
+                    .padding(horizontal = Space.page)
+                    // Fills what is left above the card, so the controls sit in the middle of it.
+                    .heightIn(min = (screenHeight - hero - cardSpace).coerceAtLeast(0.dp)),
+                verticalArrangement = Arrangement.SpaceEvenly,
             ) {
                 state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError, autoResume = it.autoResume, device = deviceProblem) }
-                SeekBlock(state.durationMs, position, actions)
-                PrimaryControls(state, actions, onTimer = { sheet = Sheet.Timer })
-                UtilityRow(
-                    state = state,
-                    actions = actions,
-                    onShare = { current?.let { shareTrack(context, it) } },
-                    onQueue = { sheet = Sheet.Queue },
-                )
-                lyricsCard()
+                SeekBlock(state, position, actions)
+                PrimaryControls(state, actions)
             }
         }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .onPlaced { onCardPlaced(it.boundsInParent()) }
+                .then(reveal),
+        ) { bottomCard() }
         }
     }
 
     if (sheet != Sheet.None) {
         MyoonSheet(onDismiss = { sheet = Sheet.None }) {
             when (sheet) {
-                Sheet.Queue -> SheetFrame(stringResource(R.string.queue), onClose = { sheet = Sheet.None }) {
-                    QueueList(state, actions)
+                Sheet.Options -> SheetFrame(stringResource(R.string.action_song_options), onClose = { sheet = Sheet.None }) {
+                    OptionsPanel(
+                        state,
+                        actions,
+                        onTimer = { sheet = Sheet.Timer },
+                        onShare = current?.takeIf { it.shareUrl != null }?.let { track -> { shareTrack(context, track) } },
+                        onClose = { sheet = Sheet.None },
+                    )
                 }
                 Sheet.Timer -> SheetFrame(stringResource(R.string.timer), onClose = { sheet = Sheet.None }) {
                     TimerList(state.sleepTimer) {
@@ -269,13 +282,13 @@ fun PlayerScreen(
     }
 }
 
-/** 380 dp artwork with the obsidian fade (the blur source of the glass buttons). */
+/** Tall artwork melting into the moving light (the blur source of the glass buttons). */
 @Composable
-private fun Hero(state: PlayerUiState, swipe: CoverSwipe, open: () -> Float, coverStart: () -> Rect?, heroHaze: HazeState, heroBackdrop: LayerBackdrop?) {
+private fun Hero(height: Dp, state: PlayerUiState, swipe: CoverSwipe, open: () -> Float, coverStart: () -> Rect?, heroHaze: HazeState, heroBackdrop: LayerBackdrop?) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(380.dp)
+            .height(height)
             .then(if (heroBackdrop != null) Modifier.layerBackdrop(heroBackdrop) else Modifier)
             .hazeSource(heroHaze)
             // The cover fades out downwards into the moving light instead of into flat black.
@@ -283,7 +296,15 @@ private fun Hero(state: PlayerUiState, swipe: CoverSwipe, open: () -> Float, cov
             .drawWithContent {
                 drawContent()
                 drawRect(
-                    Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent),
+                    // Eased stops: straight ones leave a visible edge on bright covers.
+                    Brush.verticalGradient(
+                        0.40f to Color.Black,
+                        0.54f to Color.Black.copy(alpha = 0.93f),
+                        0.68f to Color.Black.copy(alpha = 0.68f),
+                        0.80f to Color.Black.copy(alpha = 0.36f),
+                        0.91f to Color.Black.copy(alpha = 0.11f),
+                        1f to Color.Transparent,
+                    ),
                     blendMode = BlendMode.DstIn,
                 )
             },
@@ -293,7 +314,10 @@ private fun Hero(state: PlayerUiState, swipe: CoverSwipe, open: () -> Float, cov
             Modifier.fillMaxSize().graphicsLayer { alpha = open() }.background(
                 Brush.verticalGradient(
                     0f to MyoonColors.Surface.copy(alpha = 0.32f),
-                    0.32f to MyoonColors.Surface.copy(alpha = 0f),
+                    0.12f to MyoonColors.Surface.copy(alpha = 0.17f),
+                    0.24f to MyoonColors.Surface.copy(alpha = 0.06f),
+                    0.38f to MyoonColors.Surface.copy(alpha = 0f),
+                    0.60f to MyoonColors.Surface.copy(alpha = 0.06f),
                     1f to MyoonColors.Surface.copy(alpha = 0.35f),
                 ),
             ),
@@ -364,183 +388,227 @@ private fun Modifier.swipeCover(state: PlayerUiState, swipe: CoverSwipe, onSkip:
 /** Speed that decides a swipe or a pull by itself, per second. */
 internal val FLING = 600.dp
 
-/** Floating glass top bar and the track info at the bottom of the hero. */
+/** Glass close button on the cover; title, artist, heart and the options button where it melts away. */
 @Composable
-private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, heroBackdrop: LayerBackdrop?, reveal: Modifier, options: List<MenuItem>) {
+private fun HeroOverlay(height: Dp, state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, heroBackdrop: LayerBackdrop?, modifier: Modifier, onOptions: () -> Unit) {
     val current = state.current
     val glass = LocalGlass.current
-    Box(Modifier.fillMaxWidth().height(380.dp).then(reveal)) {
+    Box(Modifier.fillMaxWidth().height(height).then(modifier)) {
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = heroHaze, liquid = heroBackdrop, lens = true)) {
+            IconButton48(
+                Symbols.KeyboardArrowDown,
+                stringResource(R.string.action_close_player),
+                actions::close,
+                modifier = Modifier.statusBarsPadding().padding(start = Space.page, top = Space.md),
+                iconSize = 26.dp,
+                tint = MyoonColors.TextPrimary,
+                background = Modifier.silverGlass(CircleShape),
+            )
             Row(
-                Modifier
-                    .statusBarsPadding()
-                    .fillMaxWidth()
-                    .padding(horizontal = Space.page)
-                    .padding(top = Space.lg),
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = Space.page),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
-                IconButton48(
-                    Symbols.KeyboardArrowDown,
-                    stringResource(R.string.action_close_player),
-                    actions::close,
-                    iconSize = 26.dp,
-                    tint = MyoonColors.TextPrimary,
-                    background = Modifier.silverGlass(CircleShape),
-                )
-                Text(
-                    stringResource(R.string.player_now_playing),
-                    style = MyoonType.MetaSm,
-                    color = MyoonColors.TextPrimary.copy(alpha = 0.8f),
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                )
-                // Song options: a glass menu that grows out of this button.
-                var menuOpen by rememberSaveable { mutableStateOf(false) }
-                Box {
+                Column(Modifier.weight(1f)) {
+                    SongName(current?.title.orEmpty())
+                    val artistTap = current != null && current.artist.isNotBlank() && !current.mediaId.startsWith("local:")
+                    OneLine(
+                        current?.subtitle.orEmpty(),
+                        MyoonType.TitleLg,
+                        MyoonColors.TextPrimary.copy(alpha = 0.8f),
+                        if (artistTap) Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = actions::openArtist) else Modifier,
+                    )
+                }
+                if (current != null) {
                     IconButton48(
-                        Symbols.MoreVert,
-                        stringResource(R.string.action_song_options),
-                        { menuOpen = true },
+                        if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
+                        stringResource(if (liked) R.string.action_unlike_a11y else R.string.action_like_a11y, current.title),
+                        actions::toggleLiked,
                         iconSize = 22.dp,
                         tint = MyoonColors.TextPrimary,
                         background = Modifier.silverGlass(CircleShape),
+                        animateIcon = true,
                     )
-                    MyoonMenu(menuOpen, { menuOpen = false }, options)
                 }
-            }
-        }
-        // `absolute bottom-md px-page flex justify-between gap-md`: title block and the heart.
-        Row(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(horizontal = Space.page)
-                .padding(bottom = Space.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                OneLine(current?.title.orEmpty(), MyoonType.SectionHeading, MyoonColors.TextPrimary)
-                val artistTap = current != null && current.artist.isNotBlank() && !current.mediaId.startsWith("local:")
-                OneLine(
-                    current?.subtitle.orEmpty(),
-                    MyoonType.BodyMd,
-                    MyoonColors.TextSecondary,
-                    if (artistTap) Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = actions::openArtist) else Modifier,
-                )
-            }
-            if (current != null) {
-                val title = current.title
                 IconButton48(
-                    if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
-                    stringResource(if (liked) R.string.action_unlike_a11y else R.string.action_like_a11y, title),
-                    actions::toggleLiked,
-                    iconSize = 24.dp,
-                    tint = if (liked) MyoonColors.Primary else MyoonColors.TextSecondary,
-                    animateIcon = true,
+                    Symbols.MoreVert,
+                    stringResource(R.string.action_song_options),
+                    onOptions,
+                    iconSize = 22.dp,
+                    tint = MyoonColors.TextPrimary,
+                    background = Modifier.silverGlass(CircleShape),
                 )
             }
         }
     }
 }
 
+/** The title on one line; a long one passes by twice, then rests. Cut off where animations are turned off. */
 @Composable
-private fun SeekBlock(durationMs: Long, position: State<Long>, actions: PlayerActions) {
+private fun SongName(title: String) {
+    val still = rememberReduceMotion()
+    Text(
+        title,
+        style = MyoonType.PlayerTitle,
+        color = MyoonColors.TextPrimary,
+        maxLines = 1,
+        softWrap = still,
+        overflow = if (still) TextOverflow.Ellipsis else TextOverflow.Clip,
+        modifier = if (still) Modifier else Modifier
+            // Letters fade out at the right edge instead of being cut.
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val edge = 20.dp.toPx()
+                drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), size.width - edge, size.width), blendMode = BlendMode.DstIn)
+            }
+            .basicMarquee(iterations = 2, repeatDelayMillis = 2_500, initialDelayMillis = 2_500, velocity = 36.dp)
+            .padding(end = 20.dp),
+    )
+}
+
+@Composable
+private fun SeekBlock(state: PlayerUiState, position: State<Long>, actions: PlayerActions) {
+    val durationMs = state.durationMs
+    // While the bar is dragged, the time under the finger.
+    var scrub by remember { mutableStateOf<Float?>(null) }
     // The only reader of the 500 ms position tick.
     val positionMs = position.value
-    val elapsed = formatDuration(positionMs)
+    val elapsed = formatDuration(scrub?.let { SeekMath.positionMs(it, durationMs) } ?: positionMs)
     val total = formatDuration(durationMs)
     Column {
-        WavySeekBar(
+        SeekBar(
             progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
             onSeek = actions::seekToFraction,
             description = stringResource(R.string.a11y_seek),
             valueText = stringResource(R.string.a11y_time_of, elapsed, total),
+            onScrub = { scrub = it },
         )
-        Row(Modifier.fillMaxWidth()) {
-            Text(elapsed, style = MyoonType.MetaSmTabular, color = MyoonColors.TextSecondary, modifier = Modifier.weight(1f))
-            Text(total, style = MyoonType.MetaSmTabular, color = MyoonColors.TextSecondary)
+        // Brighter than other small text: it stands on the cover's light, not on black.
+        val time = MyoonColors.TextPrimary.copy(alpha = 0.78f)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(elapsed, style = MyoonType.MetaSmTabular, color = time)
+            ActiveOptions(state, Modifier.weight(1f))
+            Text(total, style = MyoonType.MetaSmTabular, color = time)
         }
     }
 }
 
+/** What is switched on in the options panel, so shuffle, repeat or a timer never runs unseen. */
 @Composable
-private fun PrimaryControls(state: PlayerUiState, actions: PlayerActions, onTimer: () -> Unit) {
+private fun ActiveOptions(state: PlayerUiState, modifier: Modifier) {
+    Row(modifier.height(18.dp), horizontalArrangement = Arrangement.spacedBy(Space.md, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        @Composable
+        fun mark(icon: ImageVector, label: String) = Icon(icon, label, tint = MyoonColors.Primary, modifier = Modifier.size(14.dp))
+        if (state.shuffle) mark(Symbols.Shuffle, stringResource(R.string.shuffle_on))
+        when (state.repeatMode) {
+            Player.REPEAT_MODE_ALL -> mark(Symbols.Repeat, stringResource(R.string.repeat_all))
+            Player.REPEAT_MODE_ONE -> mark(Symbols.RepeatOne, stringResource(R.string.repeat_one))
+            else -> Unit
+        }
+        state.sleepTimer?.let { mark(Symbols.Timer, stringResource(R.string.timer_active, it.label())) }
+    }
+}
+
+/** Previous, play/pause, next: plain large shapes, no discs. */
+@Composable
+private fun PrimaryControls(state: PlayerUiState, actions: PlayerActions) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = Space.xs),
+        Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        val shuffleLabel = stringResource(if (state.shuffle) R.string.shuffle_on else R.string.shuffle_off)
+        IconButton48(Symbols.PreviousRound, stringResource(R.string.action_previous), actions::previous, haptic = true, iconSize = 44.dp, tint = MyoonColors.TextPrimary, size = 76.dp)
         IconButton48(
-            Symbols.Shuffle,
-            shuffleLabel,
-            actions::toggleShuffle,
-            haptic = true,
-            iconSize = 22.dp,
-            tint = if (state.shuffle) MyoonColors.Primary else MyoonColors.TextSecondary,
-        )
-        IconButton48(Symbols.SkipPreviousFilled, stringResource(R.string.action_previous), actions::previous, haptic = true, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
-        IconButton48(
-            if (state.showsPause) Symbols.PauseFilled else Symbols.PlayArrowFilled,
+            if (state.showsPause) Symbols.PauseRound else Symbols.PlayRound,
             stringResource(if (state.showsPause) R.string.action_pause else R.string.action_play),
             actions::togglePlay,
-            iconSize = 32.dp,
-            tint = MyoonColors.OnPrimary,
-            size = 64.dp,
-            background = Modifier.background(MyoonColors.Primary, CircleShape),
+            iconSize = 62.dp,
+            tint = MyoonColors.TextPrimary,
+            size = 88.dp,
             animateIcon = true,
         )
-        IconButton48(Symbols.SkipNextFilled, stringResource(R.string.action_next), actions::next, haptic = true, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
-        val timer = state.sleepTimer
-        IconButton48(
-            Symbols.Timer,
-            if (timer != null) stringResource(R.string.timer_active, timer.label()) else stringResource(R.string.timer_open),
-            onTimer,
-            iconSize = 22.dp,
-            tint = if (timer != null) MyoonColors.Primary else MyoonColors.TextSecondary,
-        )
+        IconButton48(Symbols.NextRound, stringResource(R.string.action_next), actions::next, haptic = true, iconSize = 44.dp, tint = MyoonColors.TextPrimary, size = 76.dp)
     }
 }
 
+/** "Opsi lainnya": shuffle, repeat, timer and output as round switches, then the rest as rows. */
 @Composable
-private fun UtilityRow(state: PlayerUiState, actions: PlayerActions, onShare: () -> Unit, onQueue: () -> Unit) {
+private fun OptionsPanel(state: PlayerUiState, actions: PlayerActions, onTimer: () -> Unit, onShare: (() -> Unit)?, onClose: () -> Unit) {
     val context = LocalContext.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // System output switcher (API 34+). Hidden where Android has none.
-        if (Build.VERSION.SDK_INT >= 34) {
-            IconButton48(Symbols.Devices, stringResource(R.string.output_devices), {
-                android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()
-            })
-        }
-        Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-            val repeatLabel = stringResource(
+    Row(Modifier.fillMaxWidth().padding(vertical = Space.sm)) {
+        val tile = Modifier.weight(1f)
+        OptionTile(
+            Symbols.Shuffle, stringResource(R.string.option_shuffle), stringResource(if (state.shuffle) R.string.shuffle_on else R.string.shuffle_off),
+            state.shuffle, tile, actions::toggleShuffle,
+        )
+        OptionTile(
+            if (state.repeatMode == Player.REPEAT_MODE_ONE) Symbols.RepeatOne else Symbols.Repeat,
+            stringResource(if (state.repeatMode == Player.REPEAT_MODE_ONE) R.string.option_repeat_one else R.string.option_repeat),
+            stringResource(
                 when (state.repeatMode) {
                     Player.REPEAT_MODE_ALL -> R.string.repeat_all
                     Player.REPEAT_MODE_ONE -> R.string.repeat_one
                     else -> R.string.repeat_off
                 },
-            )
-            IconButton48(
-                if (state.repeatMode == Player.REPEAT_MODE_ONE) Symbols.RepeatOne else Symbols.Repeat,
-                repeatLabel,
-                actions::cycleRepeat,
-                haptic = true,
-                tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MyoonColors.TextSecondary else MyoonColors.Primary,
-            )
-            if (state.current != null) IconButton48(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), actions::addToPlaylist)
-            if (state.current?.shareUrl != null) IconButton48(Symbols.Share, stringResource(R.string.share), onShare)
-            IconButton48(Symbols.QueueMusic, stringResource(R.string.queue_open), onQueue)
+            ),
+            state.repeatMode != Player.REPEAT_MODE_OFF, tile, actions::cycleRepeat,
+        )
+        val left = state.sleepTimer?.label()
+        OptionTile(
+            Symbols.Timer, left ?: stringResource(R.string.option_timer),
+            if (left != null) stringResource(R.string.timer_active, left) else stringResource(R.string.timer_open),
+            left != null, tile, onTimer,
+        )
+        // System output switcher (API 34+). Hidden where Android has none.
+        if (Build.VERSION.SDK_INT >= 34) {
+            OptionTile(Symbols.Devices, stringResource(R.string.option_devices), stringResource(R.string.output_devices), false, tile) {
+                onClose()
+                android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()
+            }
         }
+    }
+    Column {
+        fun closing(action: () -> Unit) = { onClose(); action() }
+        if (state.current != null) SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), closing(actions::addToPlaylist))
+        SheetRow(Symbols.Equalizer, stringResource(R.string.eq_title), closing(actions::openEqualizer))
+        if (onShare != null) SheetRow(Symbols.Share, stringResource(R.string.share), closing(onShare))
     }
 }
 
 @Composable
-private fun QueueList(state: PlayerUiState, actions: PlayerActions) {
+private fun OptionTile(icon: ImageVector, label: String, description: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Column(
+        modifier
+            .pressClickable(role = Role.Button) {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                onClick()
+            }
+            .clearAndSetSemantics { contentDescription = description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
+    ) {
+        val fill by animateColorAsState(if (on) MyoonColors.Primary else MyoonColors.SurfaceElevated, label = "optionFill")
+        Box(Modifier.size(56.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (on) MyoonColors.OnPrimary else MyoonColors.TextPrimary, modifier = Modifier.size(24.dp))
+        }
+        Text(label, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center, maxLines = 2)
+    }
+}
+
+/** Height of the card looking in at the bottom, without the navigation bar. */
+internal val CARD_HEIGHT = 104.dp
+
+/** Room the seek bar and the three controls need. */
+private val CONTROLS_HEIGHT = 200.dp
+
+/** The queue, opened at the current song ("Antrean" next to the lyrics). */
+@Composable
+internal fun QueueList(state: PlayerUiState, actions: PlayerActions, modifier: Modifier = Modifier) = Column(modifier) {
     if (state.queue.isEmpty()) {
         Text(stringResource(R.string.queue_empty), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
-        return
+        return@Column
     }
     var naming by rememberSaveable { mutableStateOf(false) }
     SheetRow(Symbols.PlaylistAdd, stringResource(R.string.queue_save), { naming = true })
@@ -548,7 +616,7 @@ private fun QueueList(state: PlayerUiState, actions: PlayerActions) {
         val initial = stringResource(R.string.queue_save_default, java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("id")).format(java.util.Date()))
         PlaylistNameDialog(stringResource(R.string.queue_save), initial, onDismiss = { naming = false }, onSave = actions::saveQueue)
     }
-    LazyColumn(Modifier.heightIn(max = 480.dp)) {
+    LazyColumn(Modifier.weight(1f), rememberLazyListState((state.currentIndex - 1).coerceAtLeast(0))) {
         itemsIndexed(state.queue, key = { i, e -> "$i:${e.mediaId}" }) { i, entry ->
             if (i > 0) RowDivider()
             val isCurrent = i == state.currentIndex

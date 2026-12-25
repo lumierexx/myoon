@@ -97,7 +97,8 @@ Acuan: [design.md](design.md).
   - Penyebab exception tidak menyeberang session. Karena itu `PlaybackService` menaruh alasan gagal dari provider (`myoon.error_reason`) dan status timer tidur di session extras (`SessionContract`).
   - Timer diatur lewat custom command `SLEEP_TIMER`, yang hanya diterima dari paket Myōon sendiri.
   - Timer hidup di service dan memakai `elapsedRealtime`, jadi tetap jalan saat UI ditutup. Mode "akhir lagu ini" memakai `pauseAtEndOfMediaItems`.
-- **Tombol Pemutar:** suka, ⋮ (Opsi Lagu: tambah ke playlist, suka, bagikan), output (API 34+), ulangi, tambah ke playlist, bagikan (tautan teks `music.youtube.com`), timer, dan antrean berfungsi. Pratinjau lirik belum ditampilkan (tahap 6).
+- **Pemutar (1.2):** hanya suka, ⋮, seek bar, dan tiga kontrol yang terlihat. Panel ⋮ memuat acak, ulangi, timer, perangkat (API 34+), tambah ke playlist, Equalizer, dan bagikan (tautan teks `music.youtube.com`).
+- **Kartu lirik (1.2):** Lirik dan antrean satu layar, digerakkan `PlayerMotion` kedua (0 = kartu, 1 = penuh) yang hanya dibaca saat menggambar. `pullCard` membagi satu gerakan: ke atas membuka Lirik, ke bawah menarik Pemutar. Pemutar dan Lirik memakai `screenOver`: sentuhan tidak tembus ke layar di bawahnya, dan TalkBack hanya membaca layar teratas.
 - **Audio uji:** hanya di build debug. `DevFeatures` di `src/debug` dan `src/release`; asetnya di `src/debug/assets`.
 
 ## Data (tahap 4)

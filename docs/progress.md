@@ -548,3 +548,16 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - **Panel media dan headset:** tombol putar melanjutkan antrean terakhir walaupun Myōon tertutup.
 - **Link:** lagu, album, dan playlist publik dari music.youtube.com, atau lewat "Bagikan" dari aplikasi lain. Link artis belum bisa. Android 12+ hanya membuka link langsung di Myōon kalau pengguna mengizinkannya di setelan aplikasi, karena situsnya bukan milik proyek ini; "Bagikan" selalu bisa.
 - Terbukti dari server asli: halaman album dari link mendapat nama, dan sampul perseginya ditemukan lewat pencarian album dengan ID yang sama.
+
+### 1.2 tahap D: Pemutar baru (2026-12-25)
+
+- Pengguna menyetujui penggantian desain final Pemutar. Ukuran dan susunannya di [desain](design.md).
+- **Satu gerakan untuk kartu bawah:** ditarik ke atas jadi Lirik mengikuti jari, ditarik ke bawah menutup Pemutar. Header, baris paling atas, dan antrean bisa ditarik ke bawah untuk kembali.
+- **Ditemukan dan diperbaiki saat pengujian:**
+  - Sentuhan di tempat kosong Lirik tembus ke kartu Pemutar di bawahnya. Tesnya terbukti gagal kalau penahannya dilepas.
+  - TalkBack masih membaca tombol Pemutar yang tertutup Lirik. Tesnya gagal sebelum diperbaiki.
+  - Kontrol tertutup kartu di layar 320 × 568 dp dengan font 1,6×.
+  - Batas gradasi terlihat patah di sampul putih.
+- Tes baru `PlayerCardTest` memakai sentuhan nyata di Robolectric, dengan gambar tiap keadaan.
+- Tes `:core` 86, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 93 lulus. Lint 0 error. APK rilis 1.2.0-alpha6 jadi.
+- **Belum diuji di HP:** kelancaran tarikan, kaca di atas sampul asli, dan TalkBack.

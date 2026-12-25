@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -137,6 +141,26 @@ internal class PullDown(private val motion: PlayerMotion, private val onRelease:
         return available
     }
 }
+
+/**
+ * Dragging the card at the bottom of Pemutar: up opens [lyrics] out of it, down pulls Pemutar
+ * itself away. Whatever has already left its place is moved back first.
+ */
+@Composable
+internal fun Modifier.pullCard(
+    player: PlayerMotion,
+    lyrics: PlayerMotion,
+    onStart: () -> Unit,
+    onPlayerRelease: (velocityY: Float) -> Unit,
+    onLyricsRelease: (velocityY: Float) -> Unit,
+): Modifier = draggable(
+    rememberDraggableState { dy ->
+        if (lyrics.progress == 0f && (dy > 0f || player.progress < 1f)) player.dragBy(dy) else lyrics.dragBy(dy)
+    },
+    Orientation.Vertical,
+    onDragStarted = { onStart() },
+    onDragStopped = { v -> if (player.progress < 1f) onPlayerRelease(v) else onLyricsRelease(v) },
+)
 
 /** Sideways position of Pemutar's cover while it is swiped; one per song, so a new song starts centred. */
 @Stable

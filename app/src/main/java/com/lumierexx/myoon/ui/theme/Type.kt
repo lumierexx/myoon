@@ -32,6 +32,8 @@ private fun style(size: Int, line: Int, weight: Int, tracking: Double) = TextSty
 object MyoonType {
     val PageHeading = style(30, 36, 600, -0.4)
     val LyricActive = style(28, 36, 600, -0.3)
+    /** Song title of Pemutar. */
+    val PlayerTitle = style(28, 34, 700, -0.7)
     val SectionHeading = style(20, 26, 600, -0.2)
     val TitleLg = style(18, 24, 600, -0.1)
     val SongTitle = style(15, 20, 500, 0.0)

@@ -20,3 +20,4 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 A | Gerakan: tarik mini player jadi Pemutar dan kembali, geser sampul untuk ganti lagu, sampul membesar dari mini player, getaran halus | Selesai di laptop; belum diuji di HP |
 | 1.2 B | Halaman album dan playlist, artis dengan foto serta album dan single, Cari album/artis/playlist | Selesai di laptop; belum diuji di HP |
 | 1.2 C | Widget, pintasan ikon, lanjut dari panel media, buka link YouTube Music | Selesai di laptop; belum diuji di HP |
+| 1.2 D | Pemutar baru: sampul tinggi, judul besar, seek bar tebal, satu panel opsi, kartu lirik dan antrean yang ditarik ke atas | Selesai di laptop; menunggu penilaian pengguna di HP |

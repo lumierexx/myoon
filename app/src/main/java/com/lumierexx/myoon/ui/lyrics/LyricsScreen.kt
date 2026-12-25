@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.lyrics
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
+import com.lumierexx.myoon.ui.components.screenOver
+import com.lumierexx.myoon.ui.components.CoverGlow
+import com.lumierexx.myoon.ui.components.FilterChip
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import com.lumierexx.myoon.ui.components.formatDuration
 import com.lumierexx.myoon.ui.components.SeekMath
-import com.lumierexx.myoon.ui.components.WavySeekBar
+import com.lumierexx.myoon.ui.components.SeekBar
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -60,8 +69,6 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,13 +83,10 @@ import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.OneLine
-import com.lumierexx.myoon.ui.components.PillButton
-import com.lumierexx.myoon.ui.components.PillStyle
 import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.SkeletonBlock
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
-import com.lumierexx.myoon.ui.components.rememberCoverAccent
 import com.lumierexx.myoon.ui.components.silverGlass
 import com.lumierexx.myoon.ui.player.QueueEntry
 import com.lumierexx.myoon.ui.theme.MyoonColors
@@ -115,8 +119,13 @@ fun LyricsScreen(
     isPlaying: Boolean,
     actions: LyricsActions,
     modifier: Modifier = Modifier,
+    /** The queue, shown instead of the lyrics while [showQueue]. */
+    queue: (@Composable (Modifier) -> Unit)? = null,
+    showQueue: Boolean = false,
+    onShowQueue: (Boolean) -> Unit = {},
+    /** Pulls the screen back down, on the header. */
+    pull: Modifier = Modifier,
 ) {
-    val accent = rememberCoverAccent(current.artworkUrl)
     // While the bar is dragged (or a seek is on its way), the lines follow that time.
     var scrubMs by remember { mutableStateOf<Long?>(null) }
     val linePosition = remember(position) { derivedStateOf { scrubMs ?: position.value } }
@@ -132,10 +141,14 @@ fun LyricsScreen(
         pendingSeek = ms
         actions.seekTo(ms)
     }
-    Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
+    val name = stringResource(if (showQueue) R.string.card_queue else R.string.card_lyrics)
+    Box(modifier.fillMaxSize().background(MyoonColors.Surface).screenOver(name)) {
+        // The same light as Pemutar, darker, so the card grows into it without a break.
+        CoverGlow(current.artworkUrl, playing = isPlaying, modifier = Modifier.matchParentSize())
         Box(
-            Modifier.fillMaxWidth().height(340.dp)
-                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent))),
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(listOf(MyoonColors.Surface.copy(alpha = 0.55f), MyoonColors.Surface.copy(alpha = 0.78f))),
+            ),
         )
         Column(
             Modifier
@@ -144,17 +157,26 @@ fun LyricsScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = Space.page, vertical = Space.lg),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                IconButton48(Symbols.KeyboardArrowDown, stringResource(R.string.lyrics_back), actions::close, iconSize = 24.dp)
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    Artwork(current.artworkUrl, Modifier.size(36.dp), RoundedCornerShape(Radius.sm))
-                    Column {
-                        OneLine(current.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
-                        OneLine(current.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+            Column(pull) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    IconButton48(Symbols.KeyboardArrowDown, stringResource(R.string.lyrics_back), actions::close, iconSize = 24.dp)
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        Artwork(current.artworkUrl, Modifier.size(36.dp), RoundedCornerShape(Radius.sm))
+                        Column {
+                            OneLine(current.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                            OneLine(current.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                        }
+                    }
+                }
+                if (queue != null) {
+                    Row(Modifier.padding(top = Space.md), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        FilterChip(stringResource(R.string.card_lyrics), !showQueue) { onShowQueue(false) }
+                        FilterChip(stringResource(R.string.card_queue), showQueue) { onShowQueue(true) }
                     }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            if (showQueue && queue != null) queue(Modifier.weight(1f).fillMaxWidth().padding(top = Space.sm))
+            else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                 // Lyrics still belonging to the previous song (right after a skip) count as loading.
                 val forThisSong = when (lyrics) {
                     is LyricsUiState.Ready -> lyrics.trackId == current.mediaId
@@ -173,7 +195,7 @@ fun LyricsScreen(
                     is LyricsUiState.Ready -> when (val l = (lyrics as LyricsUiState.Ready).lyrics) {
                         // Keyed by song: a new song starts with a fresh list and scroll position.
                         is Lyrics.Synced -> key(current.mediaId) {
-                            SyncedLines(l.lines, linePosition, MyoonType.LyricActive, Modifier.fillMaxWidth().fillMaxHeight(), onSeek = ::seekTo)
+                            SyncedLines(l.lines, linePosition, MyoonType.LyricActive, Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(), onSeek = ::seekTo)
                         }
                         is Lyrics.Plain -> PlainLyrics(l.text)
                         Lyrics.None -> StatePanel(Symbols.Lyrics, stringResource(R.string.lyrics_empty_title), stringResource(R.string.lyrics_empty_body))
@@ -190,18 +212,17 @@ fun LyricsScreen(
                     horizontalArrangement = Arrangement.spacedBy(Space.xl, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton48(Symbols.SkipPreviousFilled, stringResource(R.string.action_previous), actions::previous, iconSize = 28.dp, tint = MyoonColors.TextPrimary)
+                    IconButton48(Symbols.PreviousRound, stringResource(R.string.action_previous), actions::previous, haptic = true, iconSize = 32.dp, tint = MyoonColors.TextPrimary, size = 56.dp)
                     IconButton48(
-                        if (isPlaying) Symbols.PauseFilled else Symbols.PlayArrowFilled,
+                        if (isPlaying) Symbols.PauseRound else Symbols.PlayRound,
                         stringResource(if (isPlaying) R.string.action_pause else R.string.action_play),
                         actions::togglePlay,
-                        iconSize = 28.dp,
-                        tint = MyoonColors.OnPrimary,
-                        size = 56.dp,
-                        background = Modifier.background(MyoonColors.Primary, CircleShape),
+                        iconSize = 44.dp,
+                        tint = MyoonColors.TextPrimary,
+                        size = 64.dp,
                         animateIcon = true,
                     )
-                    IconButton48(Symbols.SkipNextFilled, stringResource(R.string.action_next), actions::next, iconSize = 28.dp, tint = MyoonColors.TextPrimary)
+                    IconButton48(Symbols.NextRound, stringResource(R.string.action_next), actions::next, haptic = true, iconSize = 32.dp, tint = MyoonColors.TextPrimary, size = 56.dp)
                 }
             }
         }
@@ -212,7 +233,7 @@ fun LyricsScreen(
 @Composable
 private fun LyricsSeek(position: State<Long>, durationMs: Long, onSeek: (Long) -> Unit, onScrub: (Float?) -> Unit) {
     val positionMs = position.value
-    WavySeekBar(
+    SeekBar(
         progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
         onSeek = { onSeek(SeekMath.positionMs(it, durationMs)) },
         description = stringResource(R.string.a11y_seek),
@@ -243,8 +264,8 @@ private fun PlainLyrics(text: String) {
 }
 
 /**
- * Synced lines, shared by Lirik and the "Pratinjau lirik" card. The sung line is held at
- * [anchor] px from the top of the list (Lirik: a third down; the card: the second slot).
+ * Synced lines, shared by Lirik and the card in Pemutar. The sung line is held at
+ * [anchor] px from the top of the list (Lirik: a third down; the card shows only that line).
  *
  * The list glides to each new line over [GLIDE_MS]. The sung line brightens (40 % to full)
  * and grows a little over [LINE_MS] while the one before fades back, all in the draw
@@ -330,7 +351,8 @@ internal fun SyncedLines(
                 maxLines = if (singleLine) 1 else Int.MAX_VALUE,
                 overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    // Room for the sung line to grow into.
+                    .fillMaxWidth(if (singleLine) 1f else 1f / ACTIVE_SCALE)
                     .then(if (singleLine) Modifier.height(rowHeight) else Modifier)
                     .then(
                         if (onSeek == null) Modifier else Modifier.pressClickable(role = Role.Button, pressedScale = PressScale.Wide) {
@@ -339,7 +361,7 @@ internal fun SyncedLines(
                         },
                     )
                     .graphicsLayer {
-                        val grow = 1f + (ACTIVE_SCALE - 1f) * lit.value
+                        val grow = if (singleLine) 1f else 1f + (ACTIVE_SCALE - 1f) * lit.value
                         scaleX = grow
                         scaleY = grow
                         transformOrigin = TransformOrigin(0f, 0.5f)
@@ -348,6 +370,18 @@ internal fun SyncedLines(
         }
     }
 }
+
+/** Lines fade out at the top and bottom edge instead of being cut. */
+private fun Modifier.fadingEdges(edge: Dp = 32.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val e = edge.toPx().coerceAtMost(size.height / 2)
+        val band = Size(size.width, e)
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, e), size = band, blendMode = BlendMode.DstIn)
+        val bottom = size.height - e
+        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), bottom, size.height), Offset(0f, bottom), band, blendMode = BlendMode.DstIn)
+    }
 
 /** True when line [index] is on screen and less than a viewport away from [anchor]: close enough to glide. */
 private fun LazyListState.glidable(index: Int, anchor: Int): Boolean {
@@ -369,85 +403,75 @@ private const val FADE_IN_MS = 220
 private const val LINE_MS = 380
 private const val GLIDE_MS = 460
 private const val RESUME_MS = 3_000L
-private const val ACTIVE_SCALE = 1.03f
-private const val PREVIEW_ROWS = 4
+private const val ACTIVE_SCALE = 1.14f
 
 /**
- * "Pratinjau lirik" card in Pemutar, always shown: four lines around the sung one
- * (or the first four) with "Tampilkan lirik"; while loading, skeleton lines; without
- * lyrics, a short note; after a failure, the note and "Coba lagi".
+ * The card looking in at the bottom of Pemutar: the sung line (or what there is to say about
+ * the lyrics) and the queue button. A tap or a pull opens Lirik; a second edge behind it
+ * hints at the queue. It keeps its height whatever it shows.
  */
 @Composable
-fun LyricsPreviewCard(state: LyricsUiState, position: State<Long>, onOpen: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().silverGlass(RoundedCornerShape(Radius.x2l)).padding(Space.lg),
-        verticalArrangement = Arrangement.spacedBy(Space.md),
-    ) {
-        Text(stringResource(R.string.lyrics_preview), style = MyoonType.TitleLg, color = MyoonColors.TextPrimary)
+fun LyricsPeek(state: LyricsUiState, position: State<Long>, height: Dp, onOpen: () -> Unit, onQueue: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(topStart = Radius.x2l, topEnd = Radius.x2l)
+    Box(modifier.fillMaxWidth().padding(horizontal = PEEK_MARGIN)) {
+        Box(
+            Modifier.matchParentSize().padding(horizontal = Space.lg)
+                .background(MyoonColors.TextPrimary.copy(alpha = 0.07f), shape),
+        )
+        Column(
+            Modifier
+                .padding(top = PEEK_EDGE)
+                .fillMaxWidth()
+                .silverGlass(shape)
+                .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClickLabel = stringResource(R.string.card_open), onClick = onOpen)
+                .navigationBarsPadding()
+                .height(height - PEEK_EDGE)
+                .padding(start = Space.lg, end = Space.sm),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = Space.sm).size(32.dp, 4.dp).background(MyoonColors.TextPrimary.copy(alpha = 0.3f), CircleShape))
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Text(stringResource(R.string.card_lyrics), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
+                    PeekLine(state, position)
+                }
+                IconButton48(Symbols.QueueMusic, stringResource(R.string.queue_open), onQueue, iconSize = 24.dp, tint = MyoonColors.TextPrimary)
+            }
+        }
+    }
+}
+
+private val PEEK_MARGIN = Space.md
+
+/** How far the edge behind the card looks out above it. */
+private val PEEK_EDGE = 7.dp
+
+/** The card itself inside the [slot] it was given: what Lirik grows out of. */
+internal fun Density.peekCard(slot: Rect): Rect =
+    Rect(slot.left + PEEK_MARGIN.toPx(), slot.top + PEEK_EDGE.toPx(), slot.right - PEEK_MARGIN.toPx(), slot.bottom)
+
+@Composable
+private fun PeekLine(state: LyricsUiState, position: State<Long>) {
+    val style = MyoonType.TitleLg
+    val row = with(LocalDensity.current) { style.lineHeight.toDp() }
+    val synced = ((state as? LyricsUiState.Ready)?.lyrics as? Lyrics.Synced)
+    if (synced != null) {
+        // Same lines as Lirik; a new song starts a fresh list (fades in).
+        key((state as LyricsUiState.Ready).trackId) {
+            SyncedLines(
+                synced.lines, position, style, Modifier.fillMaxWidth().height(row),
+                spacing = Space.sm, contentPadding = PaddingValues(0.dp), singleLine = true, anchor = { _, _ -> 0 },
+            )
+        }
+        return
+    }
+    Box(Modifier.fillMaxWidth().height(row), contentAlignment = Alignment.CenterStart) {
         when (state) {
-            is LyricsUiState.Ready -> when (val lyrics = state.lyrics) {
-                is Lyrics.Synced -> {
-                    // Four fixed one-line rows, the sung line in the second: the card keeps its
-                    // height. Same lines as Lirik; a new song starts a fresh list (fades in).
-                    val style = MyoonType.SectionHeading
-                    val rows = with(LocalDensity.current) { style.lineHeight.toDp() } * PREVIEW_ROWS + Space.sm * (PREVIEW_ROWS - 1)
-                    key(state.trackId) {
-                        SyncedLines(
-                            lyrics.lines,
-                            position,
-                            style,
-                            Modifier.fillMaxWidth().height(rows),
-                            spacing = Space.sm,
-                            contentPadding = PaddingValues(0.dp),
-                            singleLine = true,
-                            anchor = { _, row -> row },
-                        )
-                    }
-                    PillButton(stringResource(R.string.lyrics_show), onOpen, style = PillStyle.Primary, horizontalPadding = Space.lg, minHeight = 44.dp)
-                }
-                is Lyrics.Plain -> {
-                    PreviewLines(remember(lyrics) { lyrics.text.lines().filter { it.isNotBlank() }.take(PREVIEW_ROWS) })
-                    PillButton(stringResource(R.string.lyrics_show), onOpen, style = PillStyle.Primary, horizontalPadding = Space.lg, minHeight = 44.dp)
-                }
-                Lyrics.None -> CardNote(Symbols.Lyrics, stringResource(R.string.lyrics_empty_title), stringResource(R.string.lyrics_empty_body))
+            is LyricsUiState.Loading, LyricsUiState.Idle -> SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(16.dp), RoundedCornerShape(Radius.sm))
+            is LyricsUiState.Failed -> OneLine(stringResource(R.string.lyrics_failed_title), style, MyoonColors.TextSecondary)
+            is LyricsUiState.Ready -> when (val l = state.lyrics) {
+                is Lyrics.Plain -> OneLine(remember(l) { l.text.lines().firstOrNull { it.isNotBlank() }.orEmpty() }, style, MyoonColors.TextPrimary)
+                else -> OneLine(stringResource(R.string.lyrics_empty_title), style, MyoonColors.TextSecondary)
             }
-            is LyricsUiState.Failed -> {
-                CardNote(Symbols.Error, stringResource(R.string.lyrics_failed_title), stringResource(R.string.lyrics_failed_body), MyoonColors.Error)
-                PillButton(stringResource(R.string.action_retry), onRetry, style = PillStyle.Secondary, horizontalPadding = Space.lg, minHeight = 44.dp)
-            }
-            is LyricsUiState.Loading, LyricsUiState.Idle -> {
-                // Same height as the lines and the button, so a song change does not move Pemutar.
-                val row = with(LocalDensity.current) { MyoonType.SectionHeading.lineHeight.toDp() }
-                Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    listOf(0.8f, 0.6f, 0.7f, 0.5f).forEach {
-                        Box(Modifier.height(row), contentAlignment = Alignment.CenterStart) {
-                            SkeletonBlock(Modifier.fillMaxWidth(it).height(20.dp), RoundedCornerShape(Radius.sm))
-                        }
-                    }
-                }
-                Box(Modifier.height(44.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreviewLines(lines: List<String>) {
-    // Unsynced lyrics: the first lines, one row each, like the synced card.
-    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        lines.forEach { l ->
-            Text(l, style = MyoonType.SectionHeading, color = MyoonColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun CardNote(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, body: String, tint: Color = MyoonColors.TextSecondary) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.Top) {
-        androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
-            Text(body, style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
         }
     }
 }

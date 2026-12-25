@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.ui.util.lerp
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,9 +21,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -33,27 +33,24 @@ import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.ui.theme.MyoonColors
 
 /**
- * The Pemutar seek bar ("Material 3 Expressive wavy"): a straight 3 dp
- * #242427 track, the played part drawn as a wave (period 18 units, ±4) in
- * silver, and a 4 × 20 dp pill thumb with a 2 dp surface ring.
- *
- * The design's 32 dp scrubber sits in a 48 dp touch band (the extra 8 dp
- * above and below replace the design's `pt-sm` and `gap-sm`).
+ * Seek bar of Pemutar and Lirik: a thick rounded track without a thumb, filled in silver up to
+ * the position. It swells under the finger, inside a 48 dp touch band.
  */
 @Composable
-fun WavySeekBar(
+fun SeekBar(
     progress: Float,
     onSeek: (Float) -> Unit,
     description: String,
     valueText: String,
     modifier: Modifier = Modifier,
-    playedColor: Color = MyoonColors.Primary,
+    playedColor: Color = MyoonColors.TextPrimary,
     /** The fraction under the finger while dragging, null when the drag ends. */
     onScrub: (Float?) -> Unit = {},
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val shown = if (dragging) dragValue else progress.coerceIn(0f, 1f)
+    val swell = animateFloatAsState(if (dragging) 1f else 0f, spring(0.7f, 500f), label = "seekSwell")
     val seek by rememberUpdatedState(onSeek)
     val scrub by rememberUpdatedState(onScrub)
 
@@ -95,59 +92,20 @@ fun WavySeekBar(
                 }
             },
     ) {
-        val cy = size.height / 2f
-        val unit = size.width / 353f
-        val stroke = 3.dp.toPx()
-
-        // The wave runs from the left edge to the thumb, the straight track from the thumb to the
-        // right edge: both meet at the thumb, nothing is drawn twice (flat ends there).
-        val split = SeekMath.split(size.width, shown)
-        if (split.lineEnd > split.lineStart) {
-            drawLine(MyoonColors.SurfaceElevated, Offset(split.lineStart, cy), Offset(split.lineEnd, cy), stroke, StrokeCap.Butt)
-        }
-
-        // Played wave: M0 14 Q9 6 18 14 T36 14 …, clipped at the progress.
-        val wave = Path().apply {
-            moveTo(0f, cy)
-            var x = 0f
-            var up = true
-            while (x < 353f) {
-                val ctrlY = if (up) -8f else 8f
-                quadraticTo((x + 9f) * unit, cy + ctrlY * unit, (x + 18f) * unit, cy)
-                x += 18f
-                up = !up
-            }
-        }
-        val playedX = split.waveEnd
-        if (playedX > 0f) {
-            clipRect(left = 0f, right = playedX) {
-                drawPath(wave, playedColor, style = Stroke(width = stroke, cap = StrokeCap.Butt))
-            }
-        }
-
-        // Pill thumb 4 × 20 with a 2 dp ring in the surface colour.
-        val w = 4.dp.toPx()
-        val h = 20.dp.toPx()
-        val ring = 2.dp.toPx()
-        drawRoundRect(
-            MyoonColors.Surface,
-            topLeft = Offset(playedX - w / 2 - ring, cy - h / 2 - ring),
-            size = Size(w + ring * 2, h + ring * 2),
-            cornerRadius = CornerRadius(w / 2 + ring),
-        )
-        drawRoundRect(
-            playedColor,
-            topLeft = Offset(playedX - w / 2, cy - h / 2),
-            size = Size(w, h),
-            cornerRadius = CornerRadius(w / 2),
-        )
+        val h = lerp(8.dp.toPx(), 16.dp.toPx(), swell.value)
+        val top = (size.height - h) / 2f
+        val corner = CornerRadius(h / 2f)
+        drawRoundRect(MyoonColors.TextPrimary.copy(alpha = 0.18f), Offset(0f, top), Size(size.width, h), corner)
+        // Clipped, so the first seconds keep the round end of the track instead of a squeezed pill.
+        val played = SeekMath.split(size.width, shown).playedEnd
+        clipRect(right = played) { drawRoundRect(playedColor, Offset(0f, top), Size(size.width, h), corner) }
     }
 }
 
 /** Pure seek-bar geometry, shared by Pemutar and Lirik (tested on the laptop). */
 internal object SeekMath {
-    /** Where the wave stops and the straight track starts and ends, in px. */
-    data class Split(val waveEnd: Float, val lineStart: Float, val lineEnd: Float)
+    /** Where the played part stops and the straight track starts and ends, in px. */
+    data class Split(val playedEnd: Float, val lineStart: Float, val lineEnd: Float)
 
     /** Fraction of the bar under [x] px of a [width] px bar, clamped to 0..1. */
     fun fraction(x: Float, width: Float): Float = if (width <= 0f) 0f else (x / width).coerceIn(0f, 1f)
@@ -158,6 +116,6 @@ internal object SeekMath {
 
     fun split(width: Float, fraction: Float): Split {
         val x = width * fraction.coerceIn(0f, 1f)
-        return Split(waveEnd = x, lineStart = x, lineEnd = width)
+        return Split(playedEnd = x, lineStart = x, lineEnd = width)
     }
 }

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.nav
 
+import androidx.compose.runtime.derivedStateOf
+import com.lumierexx.myoon.ui.lyrics.peekCard
+import com.lumierexx.myoon.ui.player.pullCard
+import com.lumierexx.myoon.ui.player.PullDown
+import com.lumierexx.myoon.ui.player.QueueList
+import com.lumierexx.myoon.ui.player.CARD_HEIGHT
 import com.lumierexx.myoon.ui.components.animateMenuTint
 import com.lumierexx.myoon.ui.components.TopTint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.lumierexx.myoon.ui.lyrics.expandFromCard
 import com.lumierexx.myoon.ui.theme.Radius
@@ -118,7 +118,7 @@ import com.lumierexx.myoon.ui.library.ProfileScreen
 import com.lumierexx.myoon.ui.library.TrackActions
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.ui.lyrics.LyricsActions
-import com.lumierexx.myoon.ui.lyrics.LyricsPreviewCard
+import com.lumierexx.myoon.ui.lyrics.LyricsPeek
 import com.lumierexx.myoon.ui.lyrics.LyricsScreen
 import com.lumierexx.myoon.ui.lyrics.LyricsUiState
 import com.lumierexx.myoon.ui.lyrics.LyricsViewModel
@@ -211,8 +211,18 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     // Restored open: its songs were never asked for in this process.
     LaunchedEffect(recapShown) { if (recapShown && account.recapTracks == null) accountVm.loadRecap() }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
-    // Where the "Pratinjau lirik" card sits (window), for Lirik to open out of it. Read only in draw.
-    val lyricsCardBounds = remember { mutableStateOf<Rect?>(null) }
+    // Lirik (or the queue next to it) is pulled up out of the card at the bottom of Pemutar.
+    var queueShown by rememberSaveable { mutableStateOf(false) }
+    val lyricsMotion = remember { PlayerMotion(lyricsOpen, motionScope) }
+    LaunchedEffect(lyricsOpen) { lyricsMotion.show(lyricsOpen) }
+    fun releaseLyrics(velocityY: Float) {
+        val open = lyricsMotion.settle(lyricsOpen, velocityY, fling)
+        if (open != lyricsOpen) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        lyricsOpen = open
+    }
+    val onLyricsRelease by rememberUpdatedState(::releaseLyrics)
+    val pullLyrics = remember(lyricsMotion) { PullDown(lyricsMotion) { onLyricsRelease(it) } }
+    val lyricsCovers by remember { derivedStateOf { lyricsMotion.progress == 1f } }
     val lyricsVm: LyricsViewModel = viewModel()
     val lyricsState by lyricsVm.state.collectAsStateWithLifecycle()
     var collectionFilter by rememberSaveable { mutableStateOf(CollectionFilter.All) }
@@ -696,7 +706,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     position = position,
                     liked = current?.mediaId in libraryState.likedIds,
                     actions = actions,
-                    lyricsCard = {
+                    onCardPlaced = { lyricsMotion.mini = with(density) { peekCard(it) } },
+                    covered = lyricsCovers,
+                    bottomCard = {
                         // Lyrics still of the previous song count as loading.
                         val shown = when (val l = lyricsState) {
                             is LyricsUiState.Ready -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
@@ -706,40 +718,55 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         // Pemutar covers the tabs: blurring them would show their ghost through
                         // the card, so the card uses the solid glass surface here.
                         CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(hazeState = null)) {
-                            LyricsPreviewCard(
+                            LyricsPeek(
                                 shown,
                                 position,
-                                onOpen = { lyricsOpen = true },
-                                onRetry = lyricsVm::retry,
+                                CARD_HEIGHT,
+                                onOpen = {
+                                    queueShown = false
+                                    lyricsOpen = true
+                                },
+                                onQueue = {
+                                    queueShown = true
+                                    lyricsOpen = true
+                                },
                                 modifier = Modifier
-                                    .padding(top = Space.xs)
-                                    .onGloballyPositioned { lyricsCardBounds.value = it.boundsInWindow() },
+                                    .pullCard(
+                                        motion,
+                                        lyricsMotion,
+                                        onStart = { if (!lyricsOpen) queueShown = false },
+                                        onPlayerRelease = ::releasePlayer,
+                                        onLyricsRelease = ::releaseLyrics,
+                                    )
+                                    .handOver(lyricsMotion),
                             )
                         }
                     },
                 )
             }
 
-            AnimatedVisibility(
-                visible = lyricsOpen && current != null,
-                // The motion is the card growing into the screen (expandFromCard), driven by
-                // this one value; AnimatedVisibility keeps Lirik until it has shrunk back.
-                enter = EnterTransition.None,
-                exit = ExitTransition.None,
-            ) {
-                val open = transition.animateFloat(
-                    transitionSpec = { tween(if (targetState == EnterExitState.Visible) 340 else 300, easing = FastOutSlowInEasing) },
-                    label = "lyricsOpen",
-                ) { if (it == EnterExitState.Visible) 1f else 0f }
-                current?.let { entry ->
+            if ((lyricsOpen || lyricsMotion.visible) && current != null) {
+                // Not part of the recorded page: plain glass, not a lens of what lies under it.
+                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(hazeState = null, liquid = null, lens = false)) {
                     LyricsScreen(
-                        modifier = Modifier.expandFromCard({ open.value }, { lyricsCardBounds.value }, Radius.x2l),
-                        current = entry,
+                        modifier = Modifier
+                            .expandFromCard({ lyricsMotion.progress }, { lyricsMotion.mini }, Radius.x2l, fadeSpeed = HAND_OVER)
+                            // Lines or queue already at their top: pulling on moves the screen.
+                            .nestedScroll(pullLyrics),
+                        current = current,
                         lyrics = lyricsState,
                         position = position,
                         durationMs = state.durationMs,
                         isPlaying = state.showsPause,
                         actions = lyricsActions,
+                        queue = { QueueList(state, actions, it) },
+                        showQueue = queueShown,
+                        onShowQueue = { queueShown = it },
+                        pull = Modifier.draggable(
+                            rememberDraggableState { lyricsMotion.dragBy(it) },
+                            Orientation.Vertical,
+                            onDragStopped = { releaseLyrics(it) },
+                        ),
                     )
                 }
             }

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -159,3 +162,9 @@ private class PressScaleNode(var source: InteractionSource, var pressedScale: Fl
         }
     }
 }
+
+/**
+ * For a full screen drawn over another one. Empty places do not pass taps and drags on to what
+ * lies under it, and TalkBack announces [name] and no longer reads the screen below.
+ */
+fun Modifier.screenOver(name: String): Modifier = semantics { paneTitle = name }.pointerInput(Unit) { }

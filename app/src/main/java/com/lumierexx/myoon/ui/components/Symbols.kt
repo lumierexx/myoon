@@ -4,6 +4,9 @@
 // Path data is unmodified; regenerate instead of editing by hand.
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,6 +56,11 @@ object Symbols {
     val MusicNote: ImageVector by lazy { symbol("MusicNote", "M400-120q-66 0-113-47t-47-113q0-66 47-113t113-47q23 0 42.5 5.5T480-418v-422h240v160H560v400q0 66-47 113t-113 47Z") }
     val PauseFilled: ImageVector by lazy { symbol("PauseFilled", "M560-200v-560h160v560H560Zm-320 0v-560h160v560H240Z") }
     val Person: ImageVector by lazy { symbol("Person", "M480-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Zm80-80h480v-32q0-11-5.5-20T700-306q-54-27-109-40.5T480-360q-56 0-111 13.5T260-306q-9 5-14.5 14t-5.5 20v32Zm240-320q33 0 56.5-23.5T560-640q0-33-23.5-56.5T480-720q-33 0-56.5 23.5T400-640q0 33 23.5 56.5T480-560Zm0-80Zm0 400Z") }
+    /** Pemutar's large controls: the same shapes with soft corners (fill and round outline). */
+    val PlayRound: ImageVector by lazy { rounded("PlayRound", "M7.5,5.5L18,12L7.5,18.5Z") }
+    val PauseRound: ImageVector by lazy { rounded("PauseRound", "M7,5.5H8.6V18.5H7ZM15.4,5.5H17V18.5H15.4Z") }
+    val NextRound: ImageVector by lazy { rounded("NextRound", "M5.5,6.5L14.5,12L5.5,17.5ZM18.4,6.5V17.5") }
+    val PreviousRound: ImageVector by lazy { rounded("PreviousRound", "M18.5,6.5L9.5,12L18.5,17.5ZM5.6,6.5V17.5") }
     val PlayArrowFilled: ImageVector by lazy { symbol("PlayArrowFilled", "M320-200v-560l440 280-440 280Z") }
     val PlaylistAdd: ImageVector by lazy { symbol("PlaylistAdd", "M120-320v-80h280v80H120Zm0-160v-80h440v80H120Zm0-160v-80h440v80H120Zm520 480v-160H480v-80h160v-160h80v160h160v80H720v160h-80Z") }
     val QueueMusic: ImageVector by lazy { symbol("QueueMusic", "M640-160q-50 0-85-35t-35-85q0-50 35-85t85-35q11 0 21 1.5t19 6.5v-328h200v80H760v360q0 50-35 85t-85 35ZM120-320v-80h320v80H120Zm0-160v-80h480v80H120Zm0-160v-80h480v80H120Z") }
@@ -65,8 +73,6 @@ object Symbols {
     val Share: ImageVector by lazy { symbol("Share", "M720-80q-50 0-85-35t-35-85q0-7 1-14.5t3-13.5L322-392q-17 15-38 23.5t-44 8.5q-50 0-85-35t-35-85q0-50 35-85t85-35q23 0 44 8.5t38 23.5l282-164q-2-6-3-13.5t-1-14.5q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35q-23 0-44-8.5T638-672L356-508q2 6 3 13.5t1 14.5q0 7-1 14.5t-3 13.5l282 164q17-15 38-23.5t44-8.5q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-640q17 0 28.5-11.5T760-760q0-17-11.5-28.5T720-800q-17 0-28.5 11.5T680-760q0 17 11.5 28.5T720-720ZM240-440q17 0 28.5-11.5T280-480q0-17-11.5-28.5T240-520q-17 0-28.5 11.5T200-480q0 17 11.5 28.5T240-440Zm480 280q17 0 28.5-11.5T760-200q0-17-11.5-28.5T720-240q-17 0-28.5 11.5T680-200q0 17 11.5 28.5T720-160Zm0-600ZM240-480Zm480 280Z") }
     val Shuffle: ImageVector by lazy { symbol("Shuffle", "M560-160v-80h104L537-367l57-57 126 126v-102h80v240H560Zm-344 0-56-56 504-504H560v-80h240v240h-80v-104L216-160Zm151-377L160-744l56-56 207 207-56 56Z") }
     val SkipNext: ImageVector by lazy { symbol("SkipNext", "M660-240v-480h80v480h-80Zm-440 0v-480l360 240-360 240Zm80-240Zm0 90 136-90-136-90v180Z") }
-    val SkipNextFilled: ImageVector by lazy { symbol("SkipNextFilled", "M660-240v-480h80v480h-80Zm-440 0v-480l360 240-360 240Z") }
-    val SkipPreviousFilled: ImageVector by lazy { symbol("SkipPreviousFilled", "M220-240v-480h80v480h-80Zm520 0L380-480l360-240v480Z") }
     val VolumeUp: ImageVector by lazy { symbol("VolumeUp", "M560-131v-82q90-26 145-100t55-168q0-94-55-168T560-749v-82q124 28 202 125.5T840-481q0 127-78 224.5T560-131ZM120-360v-240h160l200-200v640L280-360H120Zm440 40v-322q47 22 73.5 66t26.5 96q0 51-26.5 94.5T560-320ZM400-606l-86 86H200v80h114l86 86v-252ZM300-480Z") }
     val Tune: ImageVector by lazy { symbol("Tune", "M440-120v-240h80v80h320v80H520v80h-80Zm-320-80v-80h240v80H120Zm160-160v-80H120v-80h160v-80h80v240h-80Zm160-80v-80h400v80H440Zm160-160v-240h80v80h160v80H680v80h-80Zm-480-80v-80h400v80H120Z") }
     val Speed: ImageVector by lazy { symbol("Speed", "M418-340q24 24 62 23.5t56-27.5l224-336-336 224q-27 18-28.5 55t22.5 61Zm62-460q59 0 113.5 16.5T696-734l-76 48q-33-17-68.5-25.5T480-720q-133 0-226.5 93.5T160-400q0 42 11.5 83t32.5 77h552q23-38 33.5-79t10.5-85q0-36-8.5-70T766-540l48-76q30 47 47.5 100T880-406q1 57-13 109t-41 99q-11 18-30 28t-40 10H204q-21 0-40-10t-30-28q-26-45-40-95.5T80-400q0-83 31.5-155.5t86-127Q252-737 325-768.5T480-800Zm7 313Z") }
@@ -84,3 +90,15 @@ private fun symbol(name: String, pathData: String): ImageVector =
             addPath(addPathNodes(pathData), fill = SolidColor(Color.Black))
         }
     }.build()
+
+private fun rounded(name: String, path: String): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            PathParser().parsePathString(path).toNodes(),
+            fill = SolidColor(Color.Black),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 2.6f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+        .build()

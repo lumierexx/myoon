@@ -258,7 +258,6 @@
     <string name="home_see_all">Lihat semua</string>
 
     <!-- Player -->
-    <string name="player_now_playing">Sedang Diputar</string>
     <string name="action_play">Putar lagu</string>
     <string name="action_pause">Jeda lagu</string>
     <string name="action_next">Lagu berikutnya</string>
@@ -266,6 +265,15 @@
     <string name="action_close_player">Tutup pemutar</string>
     <string name="a11y_seek">Posisi pemutaran</string>
     <string name="a11y_time_of">%1$s dari %2$s</string>
+    <string name="option_shuffle">Acak</string>
+    <string name="option_repeat">Ulangi</string>
+    <string name="option_repeat_one">Ulangi satu</string>
+    <string name="option_timer">Timer</string>
+    <string name="option_devices">Perangkat</string>
+    <string name="player_screen">Pemutar</string>
+    <string name="card_lyrics">Lirik</string>
+    <string name="card_open">Buka lirik penuh</string>
+    <string name="card_queue">Antrean</string>
     <string name="shuffle_on">Putar acak: aktif</string>
     <string name="shuffle_off">Putar acak: mati</string>
     <string name="repeat_off">Ulangi: mati</string>
@@ -274,7 +282,6 @@
     <string name="output_devices">Perangkat pemutaran</string>
     <string name="share">Bagikan lagu</string>
     <string name="share_chooser">Bagikan lagu</string>
-    <string name="queue">Antrean Putar</string>
     <string name="queue_open">Antrean putar</string>
     <string name="queue_empty">Antrean kosong.</string>
     <string name="queue_remove">Hapus %1$s dari antrean</string>
@@ -347,8 +354,6 @@
     <string name="dock_expand">Tampilkan menu</string>
     <!-- Lirik -->
     <string name="lyrics_back">Kembali ke pemutar</string>
-    <string name="lyrics_preview">Pratinjau lirik</string>
-    <string name="lyrics_show">Tampilkan lirik</string>
     <string name="lyrics_unsynced">Lirik tidak tersinkronisasi</string>
     <string name="lyrics_empty_title">Lirik belum tersedia</string>
     <string name="lyrics_empty_body">Lagu ini belum memiliki data lirik.</string>
