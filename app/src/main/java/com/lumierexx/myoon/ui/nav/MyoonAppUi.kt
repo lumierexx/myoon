@@ -358,7 +358,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val liquidOn = LiquidGlass.available(lightMode)
     val tabsBackdrop = rememberPageBackdrop()
     val profileBackdrop = rememberPageBackdrop()
-    val browseBackdrop = rememberPageBackdrop()
+    // Without a surface of its own: this layer is always there, and with no page open it must
+    // stay see-through or the dock would refract plain black instead of the menus.
+    val browseBackdrop = rememberLayerBackdrop()
     val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop, browseBackdrop)
     val tintBackdrop = rememberPageBackdrop()
     val wavesBackdrop = rememberLayerBackdrop()
