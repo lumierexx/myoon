@@ -496,3 +496,12 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Halaman artis**: ketuk nama artis di Pemutar, di baris lagu, atau di Artis Favorit; baris lagu juga punya menu "Lihat artis". Isinya pencarian lagu untuk nama itu, disaring ke artis tersebut, dengan tombol Putar semua dan Acak. Artis Favorit melewati kanal kompilasi seperti "Vibe Music".
 - **Equalizer** (Profil dan ⋮ Pemutar): band dari perangkat, preset, Kustom yang tersimpan, penguat bass, headroom otomatis, dan tombol Equalizer sistem kalau panelnya ada. Default mati.
 - **Musik di perangkat** (chip Koleksi): MediaStore Audio dengan izin audio saja, diminta saat chip dibuka pertama kali. File di bawah 30 detik dilewati. Bisa dikelompokkan per artis, album, atau folder. File yang hilang ditandai "Tidak tersedia di perangkat". Lirik dari `.lrc` di sebelah file kalau bisa dibaca; di Android 11+ izin audio biasanya tidak mencakup file `.lrc`, jadi lirik jatuh ke LRCLIB berdasarkan tag.
+
+### 1.1.1: lagu lebih cepat mulai (2026-12-25)
+
+- **Laporan:** lagu lama mulai setelah aplikasi dipasang ulang, datanya dihapus, atau lama tidak dipakai.
+- **Penyebab:** setiap resolve juga mengunduh `next` (475–487 KB, 717–819 ms di laptop) yang tidak dipakai untuk memutar. Lagu pertama juga menunggu DNS dan TLS. Selain itu, lagu berkategori selain Music tidak mendapat jawaban tersimpan di `MusicCheck`, jadi bisa diperiksa lagi saat aplikasi dibuka, bersamaan dengan lagu yang mau diputar.
+- **Perbaikan:** `next` dilewati, koneksi disiapkan saat aplikasi dibuka, dan setiap kategori yang diketahui mendapat jawaban yang disimpan.
+- **Ukuran di laptop** (`ResolveTimingLiveTest`, 2 lagu, tanpa memutar): lagu pertama 1.315–2.252 ms tanpa persiapan koneksi, 568–777 ms dengan persiapan (masing-masing 3 kali). Resolve berikutnya 1.167 ms sebelum dan 416–710 ms sesudah perubahan.
+- **Tes laptop:** `:core`, `:provider-youtube`, dan `:app` lulus. `lintDebug` lulus (sebelumnya 27 error anotasi Media3 di `Crossfader`).
+- **Belum diuji di HP.**

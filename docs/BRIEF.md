@@ -34,7 +34,7 @@ Desain final "Obsidian & Silver Glass" (diterapkan 2026-12-16) ada di `.myoon-in
 - Keadaan layar (hasil, riwayat, saran, memuat, kosong, gagal; lirik sinkron, biasa, dan seterusnya) dipilih otomatis menurut kondisi, tanpa tab demo.
 - Layar yang datanya belum ada cukup dibuat sebagai `@Preview` dan belum masuk navigasi.
 - Jangan tampilkan tombol atau menu yang belum berfungsi. Menu Auto-DJ baru muncul di tahap 6, setelah fiturnya berfungsi.
-- Disclaimer aplikasi tidak resmi ada di halaman Tentang, yang dibuka dari tombol akun.
+- Bagian "Catatan" pendek (proyek independen) ada di halaman Tentang, yang dibuka dari tombol akun, sama dengan README.
 
 ## Layar
 

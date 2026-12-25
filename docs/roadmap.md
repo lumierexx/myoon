@@ -14,5 +14,6 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 5 | **Beranda** dari suka, riwayat, dan lagu terkait (tanpa login, di-cache) dan **warna dari sampul** | Selesai |
 | 6 | **Auto-DJ** sebagai menu keempat dock (antrean dari lagu terkait, dipengaruhi suasana) | Selesai |
 | 7 | **Lirik** LRCLIB: sinkron, biasa, memuat, kosong, error, cache; tanpa Terjemahan | Selesai |
-| 8 | **Rilis 1.0.0**: rapikan beda dari desain, Tentang, lisensi, README, APK rilis bertanda tangan, suite instrumentasi | Sedang berjalan |
-| 1.1 | Login YouTube Music opsional (WebView, cookie AES-GCM + Keystore) | Sedang diuji |
+| 8 | **Rilis 1.0.0**: rapikan beda dari desain, Tentang, lisensi, README, APK rilis bertanda tangan, suite instrumentasi | Selesai (2026-12-17) |
+| 1.1 | Login YouTube Music opsional (WebView, cookie AES-GCM + Keystore), crossfade, normalisasi volume, equalizer, halaman artis, Recap, musik di perangkat | Beta, dirilis 2026-12-21 sebagai `v1.1.0-beta` |
+| 1.1.1 | Lagu lebih cepat mulai, pemeriksaan kategori tidak berulang, lint bersih | Siap diuji di HP; fitur dikunci |

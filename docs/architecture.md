@@ -34,6 +34,8 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 - **URL di-resolve saat diputar.** `TrackDataSource` membuka URI sintetis, meminta URL ke `StreamUrlCache`, lalu membuka upstream.
 - **Cache URL sampai kedaluwarsa.** `StreamUrlCache` (`:core`) memakai ulang `ResolvedStream` selama `expiresAtMs` belum lewat, dengan margin keamanan, dan menggabungkan permintaan paralel untuk ID yang sama.
 - **Retry 403 satu kali.** Jika upstream membalas HTTP 403, entri cache dibuang, URL di-resolve ulang, dan pembukaan dicoba sekali lagi. Jika 403 terulang, error diteruskan ke pemutar.
+- **Resolve hanya mengambil yang perlu.** Permintaan `next` milik extractor (video terkait dan komentar, sekitar 480 KB) dijawab lokal dengan JSON kosong lewat `OkHttpDownloader.withoutNext`, karena stream, durasi, dan kategori berasal dari respons `player`. Daftar terkait dan playlist tetap memakai jawaban asli.
+- **Koneksi disiapkan saat aplikasi dibuka.** `MainActivity.onStart` memanggil `YouTubeMusicProvider.warmUp()`: dua permintaan `generate_204` tanpa data lagu, akun, atau perangkat, paling sering sekali per 4 menit.
 - **Layar mati dan aplikasi lain.** `PlaybackService` adalah foreground service bertipe `mediaPlayback`. Notifikasi media dibuat otomatis oleh Media3. ExoPlayer memakai `WAKE_MODE_NETWORK`, audio focus, dan berhenti saat headset dicabut.
 - **Tanpa cache audio (1.0.1, keputusan pengguna).** `MediaCache`/`SimpleCache` dihapus. Setiap pemutaran langsung di-stream lewat `TrackDataSource`, dan lompat posisi memakai range request ke URL yang sudah di-resolve. Folder `cache/media` dan `exoplayer_internal.db` sisa versi lama dihapus saat aplikasi dibuka. Cache yang tersisa: sampul (Coil, 32 MB), lirik (300 lagu), daftar terkait (7 hari).
   - Kunci cache adalah ID lagu, bukan URL stream yang kedaluwarsa.
@@ -123,15 +125,15 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 1). Skem
 
 ## Keamanan
 
-- `android:allowBackup="false"` sampai aturan backup granular dibuat di tahap 7. Cookie login tidak boleh ikut backup.
+- `android:allowBackup="false"`: tidak ada data yang ikut backup Android. Cadangan dibuat pengguna sendiri dari Profil dan tidak berisi sesi login.
 - Signing key, keystore, dan cookie tidak pernah masuk Git (lihat `.gitignore`).
 - **Kelancaran:** posisi lagu (`PlayerViewModel.position`) terpisah dari `state` dan hanya dibaca seek bar. `BackgroundWaves` dijeda saat scroll dan saat tab tertutup (`LocalBackdropVisible`). Penanda dock (`NavPill`) digambar di `drawBehind` dari `Animatable`, bisa digeser setelah tekan lama, dan item tetap `selectable` untuk TalkBack.
 - **Auto-DJ (tahap 6):** stasiun dari satu lagu dasar.
   - `AutoDj` dan `MoodRanker` di `:core`:
     - Batch awal 8 lagu terkait.
     - Lagu yang pernah masuk stasiun tidak diulang, termasuk unggahan lain dari lagu yang sama (`Mixer.songKey`).
-    - Satu artis paling banyak sekali dalam 6 lagu terakhir. Artis dibaca dari awalan "Artis - " di judul kanal label (`Mixer.artistOf`), dan batas dilonggarkan jadi 2 hanya kalau kandidat kurang.
-    - Suasana meranking ulang lagu terkait berdasarkan kata di judul dan durasi. Ini cara paling sederhana yang bisa jalan tanpa login.
+    - Urutan lagu: artis atau kanal yang sama dengan lagu dasar, lalu gaya judul yang sama (`TitleStyle`: slowed, DJ, remix, phonk, koplo, dll.), lalu lagu lain. Satu artis paling banyak 2 lagu berturut-turut. Kalau lagu yang cocok kurang, dicari sekali dengan nama artis dan kata gayanya (bukan untuk lagu di perangkat).
+    - Suasana mengurutkan lagu yang sama cocoknya, berdasarkan kata di judul dan durasi.
   - `AutoDjController` (satu untuk seluruh proses) menyimpan sesi.
   - `PlaybackService` menambah lagu saat sisa antrean kurang dari 3, sehingga tetap jalan saat layar mati. Lagu baru diambil dari lagu terkait 2 lagu terakhir stasiun ditambah lagu dasarnya.
   - "Mulai Stasiun" meminta konfirmasi bila ada antrean manual. "Ganti" membuat antrean baru tanpa lagu dari stasiun sebelumnya.
