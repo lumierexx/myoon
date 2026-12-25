@@ -14,7 +14,26 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
  */
 internal class OkHttpDownloader(private val client: OkHttpClient) : Downloader() {
 
+    private val skipNext = ThreadLocal<Boolean>()
+
+    /**
+     * Runs [block] without the watch page's "next" request (related videos and comments,
+     * about 480 KB). The extractor always asks for it, but streams, length, uploader and
+     * category come from the player response. Covers requests made on this thread only.
+     */
+    fun <T> withoutNext(block: () -> T): T {
+        skipNext.set(true)
+        try {
+            return block()
+        } finally {
+            skipNext.remove()
+        }
+    }
+
     override fun execute(request: Request): Response {
+        if (skipNext.get() == true && NEXT_PATH in request.url()) {
+            return Response(200, "OK", mapOf("Content-Type" to listOf("application/json")), EMPTY_NEXT, request.url())
+        }
         val body = request.dataToSend()?.toRequestBody()
         val builder = okhttp3.Request.Builder()
             .url(request.url())
@@ -40,6 +59,10 @@ internal class OkHttpDownloader(private val client: OkHttpClient) : Downloader()
     }
 
     internal companion object {
+        private const val NEXT_PATH = "/youtubei/v1/next?"
+        // The extractor rejects JSON answers shorter than 50 characters.
+        private const val EMPTY_NEXT = """{"responseContext":{},"contents":{},"skipped":"related videos and comments"}"""
+
         // Generic desktop browser UA, as expected by YouTube's web endpoints.
         const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
     }

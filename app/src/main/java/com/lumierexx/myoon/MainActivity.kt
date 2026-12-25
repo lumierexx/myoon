@@ -19,6 +19,7 @@ import com.lumierexx.myoon.ui.nav.MyoonAppUi
 import com.lumierexx.myoon.ui.player.PlayerViewModel
 import com.lumierexx.myoon.ui.search.SearchViewModel
 import com.lumierexx.myoon.ui.theme.MyoonTheme
+import kotlinx.coroutines.launch
 
 @UnstableApi
 class MainActivity : ComponentActivity() {
@@ -41,6 +42,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             MyoonTheme { MyoonAppUi(player, search, library, appGraph.prefs) }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The first song after opening the app starts sooner with the connections already open.
+        appGraph.appScope.launch { appGraph.youTubeMusic.warmUp() }
     }
 
     private fun requestNotificationPermissionIfNeeded() {

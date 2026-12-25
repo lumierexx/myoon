@@ -16,6 +16,7 @@ import com.lumierexx.myoon.core.search.SearchScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,12 +44,14 @@ import org.schabi.newpipe.extractor.stream.StreamType
  * YouTube results; see [search].
  */
 class YouTubeMusicProvider(
-    client: OkHttpClient = defaultClient(),
+    private val client: OkHttpClient = defaultClient(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : CatalogProvider, StreamResolver {
 
     private val service = ServiceList.YouTube
+    private val downloader = OkHttpDownloader(client)
+    @Volatile private var warmedAt = 0L
     private val known = object : LinkedHashMap<TrackId, Track>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TrackId, Track>) = size > 1_000
     }
@@ -64,8 +67,32 @@ class YouTubeMusicProvider(
     }
 
     init {
-        NewPipe.init(OkHttpDownloader(client), LOCALIZATION, COUNTRY)
+        NewPipe.init(downloader, LOCALIZATION, COUNTRY)
     }
+
+    /**
+     * Opens the connections a song needs (DNS, TLS) before one is tapped, so the first play
+     * after opening the app does not wait for them. Sends no song, account or device data;
+     * failures are ignored. At most once per [WARM_MS], the time idle connections are kept.
+     */
+    suspend fun warmUp() {
+        val now = clock()
+        if (now - warmedAt < WARM_MS) return
+        warmedAt = now
+        withContext(io) {
+            WARM_HOSTS.map { host ->
+                async {
+                    runCatching {
+                        client.newCall(okhttp3.Request.Builder().url("https://$host/generate_204").build()).execute().close()
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    /** The song's page without related videos and comments: all that playing or checking it needs. */
+    private fun fetchSong(id: TrackId): StreamExtractor =
+        service.getStreamExtractor(watchUrl(id)).also { downloader.withoutNext { it.fetchPage() } }
 
     override suspend fun search(query: String): List<Track> = search(query, SearchScope.Songs)
 
@@ -117,8 +144,7 @@ class YouTubeMusicProvider(
         synchronized(known) { known[id] }?.let { return it }
         return withContext(io) {
             try {
-                val extractor = service.getStreamExtractor(watchUrl(id))
-                extractor.fetchPage()
+                val extractor = fetchSong(id)
                 Track(
                     id = id,
                     title = extractor.name,
@@ -158,17 +184,15 @@ class YouTubeMusicProvider(
     }
 
     /**
-     * Whether [id] is music: its category is "Music" or it comes from an auto-generated
-     * "- Topic" song channel. Free for songs resolved in this session; otherwise one page fetch.
+     * Whether [id] is music, from its category or an auto-generated "- Topic" song channel
+     * (see [musicFrom]). Free for songs resolved in this session; otherwise one page fetch.
      * Null when the page cannot be read.
      */
     override suspend fun isMusic(id: TrackId): Boolean? {
         synchronized(musicVerdicts) { musicVerdicts[id] }?.let { return it }
         return withContext(io) {
             runCatching {
-                val extractor = service.getStreamExtractor(watchUrl(id))
-                extractor.fetchPage()
-                noteCategory(id, extractor)
+                noteCategory(id, fetchSong(id))
             }.getOrNull()
         }
     }
@@ -176,13 +200,7 @@ class YouTubeMusicProvider(
     private fun noteCategory(id: TrackId, extractor: StreamExtractor): Boolean? {
         val category = runCatching { extractor.category }.getOrNull().orEmpty()
         val topic = runCatching { extractor.uploaderName }.getOrNull().orEmpty().endsWith(TOPIC_SUFFIX)
-        // DJ remixes and covers are often filed under Entertainment or People & Blogs: only
-        // categories that are clearly something else count as "not music".
-        val music = when {
-            topic || category.equals(MUSIC_CATEGORY, ignoreCase = true) -> true
-            NON_MUSIC_CATEGORIES.any { it.equals(category, ignoreCase = true) } -> false
-            else -> return null
-        }
+        val music = musicFrom(category, topic) ?: return null
         synchronized(musicVerdicts) { musicVerdicts[id] = music }
         return music
     }
@@ -222,8 +240,7 @@ class YouTubeMusicProvider(
     override suspend fun resolve(id: TrackId): ResolvedStream = withContext(io) {
         var loudness: Float? = null
         val audio = try {
-            val extractor = service.getStreamExtractor(watchUrl(id))
-            extractor.fetchPage()
+            val extractor = fetchSong(id)
             noteCategory(id, extractor)
             loudness = loudnessOf(extractor)
             extractor.audioStreams
@@ -304,14 +321,28 @@ class YouTubeMusicProvider(
         /** Songs only: skips shorts, mixes and hour-long compilations among related videos. */
         /** YouTube Music radio of one song. */
         private const val MUSIC_RADIO = "RDAMVM"
-        private const val MUSIC_CATEGORY = "Music"
+        /** Just under OkHttp's five minutes for idle connections. */
+        private const val WARM_MS = 4 * 60 * 1000L
+        private val WARM_HOSTS = listOf("www.youtube.com", "youtubei.googleapis.com")
         private val NON_MUSIC_CATEGORIES = listOf(
             "Gaming", "News & Politics", "Education", "Howto & Style", "Science & Technology", "Sports",
             "Autos & Vehicles", "Pets & Animals", "Travel & Events", "Nonprofits & Activism",
         )
+
+        /**
+         * DJ remixes and covers are often filed under Entertainment or People & Blogs, so only
+         * categories that are clearly something else are "not music". Null (ask again later)
+         * only when the page gave no category.
+         */
+        internal fun musicFrom(category: String, topicChannel: Boolean): Boolean? = when {
+            topicChannel -> true
+            category.isBlank() -> null
+            else -> NON_MUSIC_CATEGORIES.none { it.equals(category, ignoreCase = true) }
+        }
+
         private val LIVE_TYPES = setOf(StreamType.LIVE_STREAM, StreamType.AUDIO_LIVE_STREAM, StreamType.POST_LIVE_STREAM, StreamType.POST_LIVE_AUDIO_STREAM)
 
-        /** "Sal Priadi - Gala bunga matahari" by Sal Priadi → "Gala bunga matahari". */
+        /** "Bayu Selatan - Pesta bunga melati" by Bayu Selatan → "Pesta bunga melati". */
         private const val MAX_PLAYLIST_PAGES = 20
         private const val MAX_PLAYLIST_SONGS = 1_000
 
