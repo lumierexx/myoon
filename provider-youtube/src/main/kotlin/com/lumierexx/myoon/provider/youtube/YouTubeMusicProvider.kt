@@ -23,6 +23,12 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.NewPipe
+import com.lumierexx.myoon.core.model.CatalogArtist
+import com.lumierexx.myoon.core.model.CatalogCollection
+import com.lumierexx.myoon.core.model.CatalogItem
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
@@ -115,12 +121,42 @@ class YouTubeMusicProvider(
                     if (s.isFailure && u.isFailure) throw s.exceptionOrNull()!!
                     SearchMerge.merge(s.getOrDefault(emptyList()), u.getOrDefault(emptyList()), query)
                 }
+                SearchScope.Albums, SearchScope.Artists, SearchScope.Playlists -> emptyList()
             }.also(::remember)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             throw CatalogException(failureReason(e), "Search failed: ${e.message}", e)
         }
+    }
+
+    override suspend fun browse(query: String, scope: SearchScope): List<CatalogItem> = withContext(io) {
+        val filter = when (scope) {
+            SearchScope.Albums -> YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS
+            SearchScope.Artists -> YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS
+            SearchScope.Playlists -> YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS
+            else -> return@withContext emptyList()
+        }
+        try {
+            val extractor = service.getSearchExtractor(query, listOf(filter), "")
+            extractor.fetchPage()
+            extractor.initialPage.items.mapNotNull { toItem(it, isAlbum = scope == SearchScope.Albums) }
+                .distinctBy { if (it is CatalogCollection) it.id else it.name.lowercase() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw CatalogException(failureReason(e), "Search failed: ${e.message}", e)
+        }
+    }
+
+    private fun toItem(item: InfoItem, isAlbum: Boolean): CatalogItem? = when (item) {
+        is PlaylistInfoItem -> LIST_ID.find(item.url)?.groupValues?.get(1)?.let { id ->
+            // Some playlists carry a link where the maker's name should be.
+            val owner = item.uploaderName.orEmpty().takeUnless { it.startsWith("http") }.orEmpty()
+            CatalogCollection(id, item.name, owner, bestImage(item.thumbnails), isAlbum)
+        }
+        is ChannelInfoItem -> CatalogArtist(item.name.removeSuffix(TOPIC_SUFFIX), bestImage(item.thumbnails))
+        else -> null
     }
 
     /** First page of one search filter, as tracks of the kind [kind] gives each item. */
@@ -312,6 +348,7 @@ class YouTubeMusicProvider(
         private const val TOPIC_SUFFIX = " - Topic"
         private const val MAX_SUGGESTIONS = 6
         private const val FALLBACK_TTL_MS = 60 * 60 * 1000L
+        private val LIST_ID = Regex("[?&]list=([A-Za-z0-9_-]+)")
         private val EXPIRE = Regex("[?&]expire=(\\d+)")
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()

@@ -4,8 +4,11 @@ package com.lumierexx.myoon.core.search
 import com.lumierexx.myoon.core.discover.AutoPickFilter
 import com.lumierexx.myoon.core.model.Track
 
-/** Which results Cari shows: everything, YouTube Music songs, or YouTube Music videos. */
-enum class SearchScope { All, Songs, Videos }
+/**
+ * Which results Cari shows: everything, YouTube Music songs or videos, or (not [playable])
+ * albums, artists and playlists, which open a page.
+ */
+enum class SearchScope(val playable: Boolean = true) { All, Songs, Videos, Albums(false), Artists(false), Playlists(false) }
 
 /**
  * "Semua" in Cari: YouTube Music songs together with regular YouTube results, so remixes,

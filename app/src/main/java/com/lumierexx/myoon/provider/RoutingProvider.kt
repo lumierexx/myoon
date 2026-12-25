@@ -27,6 +27,8 @@ class RoutingProvider(
 
     override suspend fun search(query: String, scope: SearchScope): List<Track> = catalog.search(query, scope)
 
+    override suspend fun browse(query: String, scope: SearchScope) = catalog.browse(query, scope)
+
     override suspend fun suggestions(query: String): List<String> = catalog.suggestions(query)
 
     override suspend fun track(id: TrackId): Track? = when {

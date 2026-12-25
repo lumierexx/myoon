@@ -5,6 +5,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.core.model.CatalogItem
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.CatalogException
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
@@ -31,6 +32,9 @@ sealed interface SearchContent {
 
     data class Results(val tracks: List<Track>) : SearchContent
 
+    /** Albums, artists or playlists. */
+    data class Items(val items: List<CatalogItem>) : SearchContent
+
     data object Empty : SearchContent
 
     data class Failed(val reason: Reason) : SearchContent
@@ -56,8 +60,8 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     private val query = MutableStateFlow("")
     private val request = MutableStateFlow<SearchContent?>(null)
     private val scope = MutableStateFlow(SearchScope.All)
-    private val cache = object : LinkedHashMap<Pair<String, SearchScope>, List<Track>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, SearchScope>, List<Track>>) = size > 12
+    private val cache = object : LinkedHashMap<Pair<String, SearchScope>, SearchContent>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, SearchScope>, SearchContent>) = size > 12
     }
     private var job: Job? = null
     private var lastSubmitted: String? = null
@@ -105,15 +109,19 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         val sc = scope.value
         job?.cancel()
         synchronized(cache) { cache[q to sc] }?.let {
-            request.value = if (it.isEmpty()) SearchContent.Empty else SearchContent.Results(it)
+            request.value = it
             return
         }
         request.value = SearchContent.Loading
         job = viewModelScope.launch {
             request.value = try {
-                val tracks = catalog.search(q, sc)
-                synchronized(cache) { cache[q to sc] = tracks }
-                if (tracks.isEmpty()) SearchContent.Empty else SearchContent.Results(tracks)
+                val found = if (sc.playable) {
+                    catalog.search(q, sc).let { if (it.isEmpty()) SearchContent.Empty else SearchContent.Results(it) }
+                } else {
+                    catalog.browse(q, sc).let { if (it.isEmpty()) SearchContent.Empty else SearchContent.Items(it) }
+                }
+                synchronized(cache) { cache[q to sc] = found }
+                found
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CatalogException) {

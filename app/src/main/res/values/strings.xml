@@ -51,6 +51,9 @@
     <string name="search_scope_all">Semua</string>
     <string name="search_scope_songs">Lagu</string>
     <string name="search_scope_videos">Video</string>
+    <string name="search_scope_albums">Album</string>
+    <string name="search_scope_artists">Artis</string>
+    <string name="search_scope_playlists">Playlist</string>
     <string name="search_loading">Memuat hasil pencarian</string>
     <string name="search_empty_title">Tidak ada hasil</string>
     <string name="search_empty_body">Periksa ejaan atau coba kata kunci lain.</string>
@@ -83,6 +86,17 @@
     <string name="add_to_playlist_row">%1$s (%2$d lagu)</string>
     <string name="playlist_new">Buat playlist baru</string>
     <string name="action_open_artist">Lihat artis</string>
+    <string name="artist_albums">Album dan single</string>
+    <string name="artist_more">Tampilkan semua lagu</string>
+    <string name="browse_album">Album</string>
+    <string name="browse_playlist">Playlist</string>
+    <string name="browse_by">%1$s · %2$s</string>
+    <string name="browse_count">%1$d lagu · %2$s</string>
+    <string name="browse_loading">Memuat lagu…</string>
+    <string name="browse_empty_title">Tidak ada lagu</string>
+    <string name="browse_empty_body">Tidak ada lagu yang bisa diputar di sini.</string>
+    <string name="browse_save">Simpan</string>
+    <string name="browse_save_a11y">Simpan sebagai playlist di HP ini</string>
     <string name="artist_label">Artis</string>
     <string name="artist_play_all">Putar semua</string>
     <string name="artist_shuffle">Acak</string>

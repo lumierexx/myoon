@@ -71,6 +71,7 @@ fun RecapScreen(
     onPlay: (List<Track>, Int) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomPadding: androidx.compose.ui.unit.Dp = Space.xl,
 ) {
     val context = LocalContext.current
     LaunchedEffect(load) {
@@ -82,7 +83,7 @@ fun RecapScreen(
     val tracks = (load as? Load.Ready)?.value.orEmpty()
     LazyColumn(
         modifier.fillMaxSize().background(MyoonColors.Surface).statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = Space.xl),
+        contentPadding = PaddingValues(bottom = bottomPadding),
     ) {
         item(key = "top") {
             Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {

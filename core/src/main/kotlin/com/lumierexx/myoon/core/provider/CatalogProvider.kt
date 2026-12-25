@@ -3,9 +3,14 @@ package com.lumierexx.myoon.core.provider
 
 import com.lumierexx.myoon.core.discover.Artists
 import com.lumierexx.myoon.core.importing.RemotePlaylist
+import com.lumierexx.myoon.core.model.CatalogCollection
+import com.lumierexx.myoon.core.model.CatalogItem
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.search.SearchScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /** Source of track metadata: search, lookup and related tracks. */
 interface CatalogProvider {
@@ -20,6 +25,23 @@ interface CatalogProvider {
 
     /** Popular songs of an artist (no login): a song search for the name, kept to that artist. */
     suspend fun artistSongs(name: String): List<Track> = Artists.songsOf(name, search(name, SearchScope.Songs))
+
+    /** Albums, artists or playlists for [query]; empty for the scopes that give songs. */
+    suspend fun browse(query: String, scope: SearchScope): List<CatalogItem> = emptyList()
+
+    /**
+     * Albums and singles of an artist: album searches kept to that artist. One search gives
+     * about 20 results, other artists included, and the word "album" brings up others.
+     */
+    suspend fun artistAlbums(name: String): List<CatalogCollection> = coroutineScope {
+        val found = listOf("$name album", name).map { q -> async { runCatching { browse(q, SearchScope.Albums) } } }.awaitAll()
+        if (found.all { it.isFailure }) throw found.first().exceptionOrNull()!!
+        Artists.albumsOf(name, found.flatMap { it.getOrDefault(emptyList()) }.filterIsInstance<CatalogCollection>())
+    }
+
+    /** The artist's own picture, when the catalog knows exactly this name. */
+    suspend fun artistPhoto(name: String): String? =
+        browse(name, SearchScope.Artists).firstOrNull { Artists.sameName(it.name, name) }?.artworkUrl
 
     suspend fun related(id: TrackId): List<Track> = emptyList()
 

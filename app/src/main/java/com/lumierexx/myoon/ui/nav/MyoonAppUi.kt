@@ -56,6 +56,13 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.DeviceSongProblem
 import com.lumierexx.myoon.ui.library.rememberDeviceAccess
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import com.lumierexx.myoon.core.model.CatalogArtist
+import com.lumierexx.myoon.core.model.CatalogItem
+import com.lumierexx.myoon.ui.browse.BrowseActions
+import com.lumierexx.myoon.ui.browse.BrowsePage
+import com.lumierexx.myoon.ui.browse.BrowseScreen
+import com.lumierexx.myoon.ui.browse.BrowseViewModel
 import com.lumierexx.myoon.ui.player.FLING
 import com.lumierexx.myoon.ui.player.HAND_OVER
 import com.lumierexx.myoon.ui.player.handOver
@@ -70,9 +77,7 @@ import androidx.media3.common.util.UnstableApi
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.ui.about.AboutScreen
 import com.lumierexx.myoon.ui.account.RecapScreen
-import com.lumierexx.myoon.ui.artist.ArtistScreen
 import com.lumierexx.myoon.ui.equalizer.EqualizerScreen
-import com.lumierexx.myoon.ui.artist.ArtistViewModel
 import com.lumierexx.myoon.ui.components.LocalOpenArtist
 import com.lumierexx.myoon.ui.components.LocalTrackMissing
 import com.lumierexx.myoon.core.model.TrackId
@@ -177,19 +182,24 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     // One menu colour for the shell and Profil, so switching menus or opening Profil blends it.
     val menuTint = animateMenuTint(tab, profileOpen)
     val accountVm: AccountViewModel = viewModel()
-    val artistVm: ArtistViewModel = viewModel()
-    val artistUi by artistVm.ui.collectAsStateWithLifecycle()
-    var artistOpen by rememberSaveable { mutableStateOf(false) }
-    // Kept with the saved state, so the page comes back after Android ended the process.
-    var artistName by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { if (artistOpen && artistUi.name == null) artistName?.let(artistVm::open) }
-    fun openArtist(name: String) {
-        artistName = Mixer.primaryArtist(name).also(artistVm::open)
+    // Artist, album and playlist pages, stacked over the menus and under the dock.
+    val browseVm: BrowseViewModel = viewModel()
+    val pages by browseVm.pages.collectAsStateWithLifecycle()
+    fun openPage(item: CatalogItem) {
+        browseVm.open(item)
         playerOpen = false
-        artistOpen = true
+    }
+    fun openArtist(name: String) = openPage(CatalogArtist(Mixer.primaryArtist(name), null))
+    val browseActions = remember(vm, browseVm, library) {
+        BrowseActions(
+            play = { tracks, i, collection -> vm.playTracks(tracks, i, collection) },
+            open = browseVm::open,
+            save = library::saveAsPlaylist,
+            retry = browseVm::retry,
+            back = browseVm::back,
+        )
     }
     val account by accountVm.ui.collectAsStateWithLifecycle()
-    val artistShown = artistOpen && artistUi.name != null
     val recapShown = recapOpen && account.recap != null
     // Restored open: its songs were never asked for in this process.
     LaunchedEffect(recapShown) { if (recapShown && account.recapTracks == null) accountVm.loadRecap() }
@@ -243,17 +253,18 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     }
     LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
 
-    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapShown || artistShown || eqOpen
+    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapShown || pages.isNotEmpty() || eqOpen
     // Another screen or list always starts with the full dock.
-    LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen) { dockScroll.expand() }
+    LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen, pages.size, recapShown) { dockScroll.expand() }
     BackHandler(enabled = signInOpen) { signInOpen = false }
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
-    BackHandler(enabled = recapShown && !playerOpen) { recapOpen = false }
-    BackHandler(enabled = artistShown && !playerOpen) { artistOpen = false }
     BackHandler(enabled = eqOpen) { eqOpen = false }
     BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
+    // Above Profil: Recap, then the pages opened from it or from anywhere else.
+    BackHandler(enabled = recapShown && !playerOpen) { recapOpen = false }
+    BackHandler(enabled = pages.isNotEmpty() && !playerOpen) { browseVm.back() }
     BackHandler(enabled = !overlay && tab == DockTab.Collection && openPlaylistId != null) { openPlaylistId = null }
     BackHandler(enabled = !overlay && tab != DockTab.Home && !(tab == DockTab.Collection && openPlaylistId != null)) { tab = DockTab.Home }
 
@@ -347,7 +358,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val liquidOn = LiquidGlass.available(lightMode)
     val tabsBackdrop = rememberPageBackdrop()
     val profileBackdrop = rememberPageBackdrop()
-    val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop)
+    val browseBackdrop = rememberPageBackdrop()
+    val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop, browseBackdrop)
     val tintBackdrop = rememberPageBackdrop()
     val wavesBackdrop = rememberLayerBackdrop()
     val backgroundBackdrop = rememberCombinedBackdrop(tintBackdrop, wavesBackdrop)
@@ -424,6 +436,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onRetry = search::retry,
                             onRemoveHistory = search::removeHistory,
                             onClearHistory = search::clearHistory,
+                            onOpen = ::openPage,
                             onScope = search::setScope,
                             onPlay = vm::playTracks,
                             onAccount = { profileOpen = true },
@@ -504,6 +517,36 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 )
             }
 
+            // Recap and the artist, album and playlist pages; the dock stays above them.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (liquidOn) Modifier.layerBackdrop(browseBackdrop) else Modifier)
+                    .hazeSource(haze, zIndex = 2f)
+                    .nestedScroll(dockScroll.connection),
+            ) {
+                // Not part of the page's own background: plain glass, not a lens of what lies under them.
+                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
+                    AnimatedVisibility(
+                        visible = recapShown,
+                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                        exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+                    ) {
+                        account.recap?.let { recap ->
+                            RecapScreen(
+                                playlist = recap,
+                                load = account.recapTracks,
+                                currentTrackId = current?.mediaId,
+                                onPlay = { tracks, i -> collectionActions.play(tracks, i, collection = true) },
+                                onClose = { recapOpen = false },
+                                bottomPadding = bottomPadding,
+                            )
+                        }
+                    }
+                    BrowseStack(pages, current?.mediaId, browseActions, bottomPadding)
+                }
+            }
+
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -524,6 +567,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         // Tapping Koleksi again returns from a playlist to the overview.
                         if (it == DockTab.Collection && tab == DockTab.Collection && !profileOpen) openPlaylistId = null
                         profileOpen = false
+                        recapOpen = false
+                        browseVm.closeAll()
                         tab = it
                     },
                     miniPlayer = current?.let {
@@ -563,43 +608,6 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         openCollection(CollectionFilter.Account)
                     },
                 )
-            }
-
-            AnimatedVisibility(
-                visible = recapShown,
-                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-            ) {
-                // Overlays are not part of the recorded page: plain glass, not a lens of what lies under them.
-                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
-                    account.recap?.let { recap ->
-                        RecapScreen(
-                            playlist = recap,
-                            load = account.recapTracks,
-                            currentTrackId = current?.mediaId,
-                            onPlay = { tracks, i -> collectionActions.play(tracks, i, collection = true) },
-                            onClose = { recapOpen = false },
-                        )
-                    }
-                }
-            }
-
-            // Above Recap: an artist can be opened from its songs.
-            AnimatedVisibility(
-                visible = artistShown,
-                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-            ) {
-                // Overlays are not part of the recorded page: plain glass, not a lens of what lies under them.
-                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
-                    ArtistScreen(
-                        ui = artistUi,
-                        currentTrackId = current?.mediaId,
-                        onPlay = { tracks, i -> vm.playTracks(tracks, i) },
-                        onRetry = artistVm::retry,
-                        onClose = { artistOpen = false },
-                    )
-                }
             }
 
             AnimatedVisibility(
@@ -700,5 +708,35 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             }
         }
         }
+    }
+}
+
+/** The topmost page; opening one slides it in from the right, going back slides it out. */
+@Composable
+private fun BrowseStack(pages: List<BrowsePage>, currentTrackId: String?, actions: BrowseActions, bottomPadding: androidx.compose.ui.unit.Dp) {
+    val saved = rememberSaveableStateHolder()
+    AnimatedContent(
+        targetState = pages,
+        contentKey = { it.lastOrNull()?.key },
+        transitionSpec = {
+            if (targetState.size > initialState.size) {
+                (slideInHorizontally(tween(240)) { it } + fadeIn(tween(200))) togetherWith fadeOut(tween(240), targetAlpha = 0.6f)
+            } else {
+                (fadeIn(tween(200), initialAlpha = 0.6f) togetherWith (slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))))
+                    .apply { targetContentZIndex = -1f - (12 - targetState.size) }
+            }
+        },
+        label = "browse",
+        modifier = Modifier.fillMaxSize(),
+    ) { stack ->
+        val page = stack.lastOrNull()
+        // Its scroll position waits while another page lies on top.
+        if (page != null) saved.SaveableStateProvider(page.key) { BrowseScreen(page, currentTrackId, actions, bottomPadding) }
+    }
+    val keys = pages.map { it.key }
+    val known = remember { HashSet<String>() }
+    LaunchedEffect(keys) {
+        (known - keys.toSet()).forEach { saved.removeState(it); known.remove(it) }
+        known += keys
     }
 }

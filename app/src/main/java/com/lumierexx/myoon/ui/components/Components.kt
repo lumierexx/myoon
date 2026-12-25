@@ -216,6 +216,8 @@ fun TrackRow(
     menu: List<Pair<String, () -> Unit>> = emptyList(),
     artShape: Shape = RoundedCornerShape(Radius.default),
     showDuration: Boolean = false,
+    /** Place on an album, shown instead of the cover every song there shares. */
+    number: Int? = null,
 ) {
     Row(
         modifier
@@ -234,7 +236,13 @@ fun TrackRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            Artwork(track.artworkUrl, Modifier.size(48.dp), artShape)
+            if (number == null) {
+                Artwork(track.artworkUrl, Modifier.size(48.dp), artShape)
+            } else {
+                Box(Modifier.size(width = 32.dp, height = 48.dp), contentAlignment = Alignment.Center) {
+                    Text("$number", style = MyoonType.MetaSmTabular, color = if (isCurrent) MyoonColors.Primary else MyoonColors.TextSecondary)
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     track.title,

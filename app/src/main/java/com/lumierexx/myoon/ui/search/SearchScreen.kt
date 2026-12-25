@@ -66,6 +66,10 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.search.SearchScope
 import com.lumierexx.myoon.ui.components.FilterChip
 import com.lumierexx.myoon.ui.components.glassControl
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.lumierexx.myoon.core.model.CatalogItem
+import com.lumierexx.myoon.ui.browse.catalogItems
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.ui.components.AccountButton
@@ -101,6 +105,7 @@ fun SearchScreen(
     bottomPadding: Dp,
     modifier: Modifier = Modifier,
     onScope: (SearchScope) -> Unit = {},
+    onOpen: (CatalogItem) -> Unit = {},
 ) {
     val field = rememberTextFieldState(state.query)
     val focus = LocalFocusManager.current
@@ -127,12 +132,12 @@ fun SearchScreen(
                 SearchField(field, onSubmit = { submit(field.text.toString()) }, onVoice = submit)
                 Spacer(Modifier.height(Space.lg))
             }
-            // Chips once a search ran: Semua (songs and uploads), Lagu, Video.
+            // Chips once a search ran: Semua (songs and uploads), one kind of song, or pages.
             val c0 = state.content
             if (c0 !is SearchContent.History && c0 !is SearchContent.Suggestions) {
                 item(key = "scopes") {
                     Row(
-                        Modifier.padding(horizontal = Space.page).padding(bottom = Space.md),
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.page).padding(bottom = Space.md),
                         horizontalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
                         SearchScopes.forEach { (sc, label) -> FilterChip(stringResource(label), sc == state.scope) { onScope(sc) } }
@@ -144,6 +149,7 @@ fun SearchScreen(
                 is SearchContent.Suggestions -> suggestions(c.items, submit)
                 SearchContent.Loading -> item(key = "loading") { LoadingSkeleton() }
                 is SearchContent.Results -> results(c.tracks, currentTrackId, onPlay)
+                is SearchContent.Items -> catalogItems(c.items, onOpen)
                 SearchContent.Empty -> item(key = "empty") {
                     StatePanel(
                         Symbols.SearchOff,
@@ -162,6 +168,9 @@ private val SearchScopes = listOf(
     SearchScope.All to R.string.search_scope_all,
     SearchScope.Songs to R.string.search_scope_songs,
     SearchScope.Videos to R.string.search_scope_videos,
+    SearchScope.Albums to R.string.search_scope_albums,
+    SearchScope.Artists to R.string.search_scope_artists,
+    SearchScope.Playlists to R.string.search_scope_playlists,
 )
 
 private fun Modifier.liveRegionPolite() = semantics { liveRegion = LiveRegionMode.Polite }

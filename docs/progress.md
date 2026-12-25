@@ -532,3 +532,11 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - Tes: `PlayerMotionTest` dan `PlayerGestureTest` (sentuhan nyata di Robolectric, dengan gambar tiap posisi). **Kelancaran, getaran, dan kaca di HP belum diuji.**
 - **HP uji (Android 16), 1.2.0-alpha1:** terpasang di atas 1.1.1 tanpa kehilangan data; 47 dari 4.094 frame terlambat (1,15%), tanpa crash. Getaran belum bisa dinilai.
 - **Ditemukan di HP:** lagu lokal gagal dengan "Terjadi kesalahan" karena izin audio belum diberikan. Sejak alpha2 kartu errornya menyebutkan izin dan menawarkan tombolnya; lagu diputar lagi dan sampul dimuat setelah diizinkan. File yang hilang juga disebutkan.
+
+### 1.2 tahap B: album, artis, playlist (2026-12-25)
+
+- **Terbukti dari server asli tanpa login** (`CollectionsLiveTest`): album artis, foto artis, dan playlist 236 lagu terbuka. Pencarian album memberi sekitar 20 hasil tanpa halaman kedua, jadi daftar album artis menggabungkan pencarian "nama album" dan "nama". Daftarnya bisa tidak lengkap.
+- **Tidak tersedia dari extractor:** tahun rilis, jenis album atau single, dan album dari sebuah lagu. Karena itu tidak ada tombol "Lihat album" di Pemutar.
+- `BrowseViewModel` menyimpan tumpukan halaman (kembali satu per satu, tetap ada setelah proses dimatikan sistem). Halaman ini dan Recap sekarang di bawah dock, jadi mini player tetap terlihat.
+- Lagu album memakai sampul album yang persegi. "Simpan" membuat playlist lokal.
+- Layar album belum ada di desain final; disusun dari komponen yang ada.
