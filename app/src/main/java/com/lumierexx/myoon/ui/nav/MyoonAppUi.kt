@@ -481,6 +481,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 exit = slideOutVertically(tween(220)) { it },
             ) {
                 SignInScreen(
+                    prepare = accountVm::prepareLogin,
+                    onLeft = accountVm::leaveLogin,
                     onCookies = accountVm::completeLogin,
                     onClose = { signInOpen = false },
                     onSignedIn = {

@@ -138,3 +138,11 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 1). Skem
   - Pemutaran manual (`playTracks`, Lanjutkan) mengakhiri stasiun. Sesi tidak disimpan setelah proses mati; antreannya tetap kembali lewat `QueueStore`.
   - Saat stasiun aktif, tombol utama menjadi Jeda/Putar, supaya tidak ada tombol yang mengulang hal yang sama dengan "Ganti".
 
+## Keamanan (audit 2026-12-25)
+
+- **Halaman login:** data WebView dihapus sebelum halaman dibuka, saat ditutup, ditolak, atau selesai, dan saat aplikasi dibuka lagi kalau proses mati di tengah login (`WebLoginData`). Hanya situs Google dan YouTube yang dibuka (`isGoogleHost`), alamatnya ditampilkan, dan layar ditandai `FLAG_SECURE`.
+- **Keluar akun** menghapus sesi di HP. Sesi di Google dicabut pengguna sendiri dari akun Google; dialog keluar menjelaskannya.
+- **File cadangan dianggap tidak tepercaya:** ID lagu diperiksa, teks dipotong di 500 karakter, dan sampul hanya dari server gambar katalog atau MediaStore.
+- **MediaSession:** UI Myōon dikenali dari UID. Sistem, pendengar notifikasi, dan mobil mendapat kontrol normal. Aplikasi lain hanya bisa menekan tombol transport, tanpa membaca antrean atau metadata dan tanpa menambah lagu.
+- **Jaringan:** cleartext dimatikan secara eksplisit, termasuk untuk Android 8.
+- **Dependensi:** `gradle/verification-metadata.xml` memuat SHA-256 tiap artefak. Checksum dicatat dari unduhan pertama, jadi menjaga dari perubahan sesudahnya. Setelah mengubah versi, jalankan ulang tugas build dan tes dengan `--write-verification-metadata sha256`, tambahkan `aapt2` untuk Windows dan macOS, lalu periksa diff-nya.

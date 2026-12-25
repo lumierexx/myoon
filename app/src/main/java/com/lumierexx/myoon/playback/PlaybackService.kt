@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Bundle
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.AudioAttributes
@@ -25,6 +26,7 @@ import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -175,7 +177,7 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             // Square covers through Coil for the notification and lock screen.
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
-            .setCallback(SessionCallback(graph, scope, packageName, ::setSleepTimer))
+            .setCallback(SessionCallback(graph, scope, ::setSleepTimer))
             .setSessionActivity(
                 PendingIntent.getActivity(
                     this,
@@ -340,12 +342,24 @@ class PlaybackService : MediaSessionService() {
     private class SessionCallback(
         private val graph: AppGraph,
         private val scope: CoroutineScope,
-        private val ownPackage: String,
         private val setSleepTimer: (minutes: Int, endOfTrack: Boolean) -> Unit,
     ) : MediaSession.Callback {
-        /** Only Myōon's own UI may set the sleep timer. */
+        /**
+         * Only Myōon's own UI may set the sleep timer. The system, notification listeners and
+         * cars get the normal controls. Any other app may only press the transport buttons: it
+         * cannot read what is playing or put songs in the queue.
+         */
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            if (controller.packageName != ownPackage) return super.onConnect(session, controller)
+            if (controller.uid != Process.myUid()) {
+                // Cars are told apart by package name, so that name must be verified.
+                val known = controller.isTrusted || session.isMediaNotificationController(controller) ||
+                    controller.isPackageNameVerified && (session.isAutoCompanionController(controller) || session.isAutomotiveController(controller))
+                if (known) return super.onConnect(session, controller)
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                    .setAvailableSessionCommands(SessionCommands.EMPTY)
+                    .setAvailablePlayerCommands(TRANSPORT_ONLY)
+                    .build()
+            }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionContract.SLEEP_TIMER)
                 .build()
@@ -396,6 +410,12 @@ class PlaybackService : MediaSessionService() {
 
     private companion object {
         const val TAG = "MyoonPlayback"
+        val TRANSPORT_ONLY: Player.Commands = Player.Commands.Builder().addAll(
+            Player.COMMAND_PLAY_PAUSE, Player.COMMAND_STOP,
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
+        ).build()
         const val POSITION_SAVE_INTERVAL_MS = 15_000L
 
         /** A dropped or missing connection: the only failure Myōon may retry by itself. */

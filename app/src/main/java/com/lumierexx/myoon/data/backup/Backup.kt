@@ -43,6 +43,26 @@ object BackupCodec {
     const val VERSION = 1
     const val MAX_BYTES = 20L * 1024 * 1024
     private const val MAX_ITEMS = 100_000
+    /** Longer texts are cut: one oversized row would make its whole list unreadable. */
+    private const val MAX_TEXT = 500
+    private val ID = Regex("[A-Za-z0-9:_-]{1,64}")
+    private val COVER_HOSTS = listOf("ytimg.com", "ggpht.com", "googleusercontent.com")
+
+    /**
+     * Covers come from the catalog's image servers or the phone's own music. Anything else in a
+     * file (it may come from someone else) is dropped, so opening a list never contacts it.
+     */
+    internal fun safeCover(url: String?): String? {
+        if (url == null || url.length > 2_000) return null
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        val ok = when (uri.scheme) {
+            "https" -> COVER_HOSTS.any { host == it || host.endsWith(".$it") }
+            "content" -> host == "media"
+            else -> false
+        }
+        return url.takeIf { ok }
+    }
 
     fun encode(data: BackupData): String = JSONObject().apply {
         put("format", FORMAT)
@@ -84,18 +104,18 @@ object BackupCodec {
         try {
             val tracks = root.list("tracks") { o ->
                 BackupTrack(
-                    id = o.text("id"),
-                    title = o.text("title"),
-                    artist = o.getString("artist"),
-                    album = o.optText("album"),
+                    id = o.text("id").also { require(ID.matches(it)) { "bad song id" } },
+                    title = o.text("title").take(MAX_TEXT),
+                    artist = o.getString("artist").take(MAX_TEXT),
+                    album = o.optText("album")?.take(MAX_TEXT),
                     durationMs = if (o.has("durationMs")) o.getLong("durationMs").also { require(it >= 0) } else null,
-                    artworkUrl = o.optText("artworkUrl"),
+                    artworkUrl = safeCover(o.optText("artworkUrl")),
                 )
             }
             val known = tracks.mapTo(HashSet()) { it.id }
             require(known.size == tracks.size) { "duplicate songs" }
             fun ref(id: String): String {
-                require(id in known) { "unknown song $id" }
+                require(id in known) { "unknown song" }
                 return id
             }
             val liked = root.list("liked") { o -> BackupLiked(ref(o.text("trackId")), o.getLong("likedAt")) }

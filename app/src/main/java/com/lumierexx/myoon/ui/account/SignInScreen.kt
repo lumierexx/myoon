@@ -8,6 +8,8 @@ import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,9 +26,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +57,7 @@ import com.lumierexx.myoon.ui.theme.Space
 private const val SIGN_IN_URL =
     "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
 
-private enum class Stage { Page, Checking, Rejected, Failed }
+private enum class Stage { Preparing, Page, Checking, Rejected, Failed }
 
 /**
  * Sign-in in a WebView showing Google's real page. Myōon does not read, fill or keep the
@@ -64,22 +68,45 @@ private enum class Stage { Page, Checking, Rejected, Failed }
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SignInScreen(
+    /** Wipes the WebView before the page opens. */
+    prepare: suspend () -> Unit,
+    /** The page is gone, whatever the outcome: what it stored must be wiped. */
+    onLeft: () -> Unit,
     onCookies: (String, (AccountProblem?) -> Unit) -> Unit,
     onClose: () -> Unit,
     onSignedIn: () -> Unit,
 ) {
-    var stage by remember { mutableStateOf(Stage.Page) }
+    var stage by remember { mutableStateOf(Stage.Preparing) }
+    var host by remember { mutableStateOf<String?>(null) }
+    val left by rememberUpdatedState(onLeft)
+    val activity = LocalActivity.current
+    // No screenshots, recordings or recent-apps preview of the account being signed in to.
+    DisposableEffect(activity) {
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+    DisposableEffect(Unit) { onDispose { left() } }
+    LaunchedEffect(Unit) {
+        prepare()
+        stage = Stage.Page
+    }
     var problem by remember { mutableStateOf<AccountProblem?>(null) }
     Column(Modifier.fillMaxSize().background(MyoonColors.Surface).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.md), verticalAlignment = Alignment.CenterVertically) {
             IconButton48(Symbols.Close, stringResource(R.string.account_sign_in_close), onClose, iconSize = 24.dp)
-            Text(
-                stringResource(R.string.account_sign_in),
-                style = MyoonType.LabelMd,
-                color = MyoonColors.TextSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).androidxHeading(),
-            )
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    stringResource(R.string.account_sign_in),
+                    style = MyoonType.LabelMd,
+                    color = MyoonColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.androidxHeading(),
+                )
+                // The site really shown, like a browser's address bar.
+                host?.takeIf { stage == Stage.Page }?.let {
+                    Text("https://$it", style = MyoonType.ArtistName, color = MyoonColors.TextPrimary, textAlign = TextAlign.Center)
+                }
+            }
             Spacer(Modifier.width(48.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -94,12 +121,16 @@ fun SignInScreen(
                             }
                         }
                     },
-                    onRejected = { stage = Stage.Rejected },
+                    onRejected = {
+                        stage = Stage.Rejected
+                        left()
+                    },
+                    onHost = { host = it },
                 )
                 else -> Unit
             }
             when (stage) {
-                Stage.Checking -> Box(Modifier.fillMaxSize().background(MyoonColors.Surface), contentAlignment = Alignment.Center) {
+                Stage.Preparing, Stage.Checking -> Box(Modifier.fillMaxSize().background(MyoonColors.Surface), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = MyoonColors.Primary)
                 }
                 Stage.Rejected -> Message(R.string.account_rejected_title, R.string.account_rejected_body, onClose)
@@ -129,7 +160,7 @@ private fun Message(title: Int, body: Int, onClose: () -> Unit) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit) {
+private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onHost: (String?) -> Unit) {
     var done by remember { mutableStateOf(false) }
     var web by remember { mutableStateOf<WebView?>(null) }
     DisposableEffect(Unit) {
@@ -167,6 +198,7 @@ private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit) {
                     private fun check(url: String) {
                         if (done) return
                         val uri = Uri.parse(url)
+                        onHost(uri.host)
                         if (isRejection(uri)) {
                             done = true
                             onRejected()
@@ -189,10 +221,15 @@ private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit) {
 
 private fun isAllowed(uri: Uri): Boolean {
     if (uri.scheme != "https") return false
-    val host = uri.host ?: return false
-    return host == "google.com" || host.endsWith(".google.com") || host.matches(Regex("""([a-z0-9-]+\.)*google\.[a-z.]{2,6}""")) ||
-        host == "youtube.com" || host.endsWith(".youtube.com") || host.endsWith(".gstatic.com")
+    return isGoogleHost(uri.host ?: return false)
 }
+
+/** Google's country sites: google.co.id, google.com.sg, google.de. Never google.<name>.<tld>. */
+private val COUNTRY_GOOGLE = Regex("""([a-z0-9-]+\.)*google\.((co|com)\.)?[a-z]{2}""")
+
+/** Sites the sign-in may move through; everything else is not opened. */
+internal fun isGoogleHost(host: String): Boolean =
+    listOf("google.com", "youtube.com", "gstatic.com").any { host == it || host.endsWith(".$it") } || COUNTRY_GOOGLE.matches(host)
 
 /** Google's "this browser or app may not be secure" page. */
 private fun isRejection(uri: Uri): Boolean {
