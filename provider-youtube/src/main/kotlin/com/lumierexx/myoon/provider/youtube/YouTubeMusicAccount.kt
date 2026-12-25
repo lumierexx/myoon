@@ -19,6 +19,10 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import kotlinx.coroutines.withContext
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -112,7 +116,7 @@ class YouTubeMusicAccount(
             .post(JsonWriter.string(body).toRequestBody(JSON))
             .build()
         val response = try {
-            http.newCall(request).execute()
+            http.newCall(request).await()
         } catch (e: IOException) {
             throw AccountException(AccountProblem.Network, "Request failed: ${e.javaClass.simpleName}", e)
         }
@@ -132,6 +136,17 @@ class YouTubeMusicAccount(
         }
     }
 
+    /** Like execute(), but a cancelled caller (a closed sign-in page) stops the request. */
+    private suspend fun Call.await(): okhttp3.Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(e)
+
+            override fun onResponse(call: Call, response: okhttp3.Response) =
+                cont.resume(response) { _, unused, _ -> unused.close() }
+        })
+    }
+
     /** Refuses any request that carries cookies or a SAPISID hash to a host other than music.youtube.com. */
     private object HostGuard : Interceptor {
         override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
@@ -147,6 +162,7 @@ class YouTubeMusicAccount(
         const val HOST = "music.youtube.com"
         private const val ORIGIN = "https://$HOST"
         private const val MAX_PAGES = 10
+        private val PLAYLIST_PARTS = listOf("musicPlaylistShelfRenderer", "musicPlaylistShelfContinuation", "appendContinuationItemsAction")
         private const val MAX_TRACKS = 1000
         private const val MAX_SHELVES = 3
         private val JSON = "application/json".toMediaType()
@@ -214,7 +230,12 @@ class YouTubeMusicAccount(
                 AccountShelf(title, tracks).takeIf { tracks.size >= 3 }
             }.take(MAX_SHELVES)
 
-        internal fun continuation(json: JsonObject): String? {
+        /**
+         * Token of the next page of the playlist's own songs. Taken only from the song list
+         * when the page has one: the suggestions below it have a token of their own.
+         */
+        internal fun continuation(page: JsonObject): String? {
+            val json = PLAYLIST_PARTS.firstNotNullOfOrNull { findAll(page, it).firstOrNull() } ?: page
             findAll(json, "continuationCommand").firstNotNullOfOrNull { it.getString("token") }?.let { return it }
             return findAll(json, "nextContinuationData").firstNotNullOfOrNull { it.getString("continuation") }
         }

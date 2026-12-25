@@ -10,9 +10,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricsTest {
-    private val bertaut = Track(TrackId("x"), "Bertaut", "Nadin Amizah", durationMs = 316_000)
+    private val terikat = Track(TrackId("x"), "Terikat", "Nadin Amizah", durationMs = 316_000)
 
-    private fun cand(title: String = "Bertaut", artist: String = "Nadin Amizah", sec: Double? = 316.0, synced: String? = "[00:01.00]a", plain: String? = "a", instrumental: Boolean = false) =
+    private fun cand(title: String = "Terikat", artist: String = "Nadin Amizah", sec: Double? = 316.0, synced: String? = "[00:01.00]a", plain: String? = "a", instrumental: Boolean = false) =
         LyricsCandidate(title, artist, sec, instrumental, plain, synced)
 
     @Test
@@ -42,20 +42,20 @@ class LyricsTest {
 
     @Test
     fun acceptsTheSameSongWithinThreeSeconds() {
-        assertTrue(LyricsMatch.accepts(bertaut, cand(sec = 318.5)))
-        assertTrue(LyricsMatch.accepts(bertaut, cand(title = "Bertaut", artist = "Nadin Amizah, Someone")))
-        val upload = Track(TrackId("y"), "Hindia - Membasuh ft. Rara Sekar (Official Music Video)", "Sun Eater", durationMs = 397_000)
-        assertTrue(LyricsMatch.accepts(upload, cand("Membasuh", "Hindia", 396.0)))
+        assertTrue(LyricsMatch.accepts(terikat, cand(sec = 318.5)))
+        assertTrue(LyricsMatch.accepts(terikat, cand(title = "Terikat", artist = "Nadin Amizah, Someone")))
+        val upload = Track(TrackId("y"), "Hindia - Merawat ft. Rara Sekar (Official Music Video)", "Sun Eater", durationMs = 397_000)
+        assertTrue(LyricsMatch.accepts(upload, cand("Merawat", "Hindia", 396.0)))
     }
 
     @Test
     fun doubtfulMatchesAreRejected() {
-        assertFalse("length", LyricsMatch.accepts(bertaut, cand(sec = 330.0)))
-        assertFalse("artist", LyricsMatch.accepts(bertaut, cand(artist = "Somebody Else")))
-        assertFalse("title", LyricsMatch.accepts(bertaut, cand(title = "Bertaut (Remix by DJ Panjang Sekali)")))
+        assertFalse("length", LyricsMatch.accepts(terikat, cand(sec = 330.0)))
+        assertFalse("artist", LyricsMatch.accepts(terikat, cand(artist = "Somebody Else")))
+        assertFalse("title", LyricsMatch.accepts(terikat, cand(title = "Terikat (Remix by DJ Panjang Sekali)")))
         // Without a length on either side only an exact title counts.
-        assertFalse(LyricsMatch.accepts(bertaut, cand(title = "Bertaut Live", sec = null)))
-        assertTrue(LyricsMatch.accepts(bertaut, cand(sec = null)))
+        assertFalse(LyricsMatch.accepts(terikat, cand(title = "Terikat Live", sec = null)))
+        assertTrue(LyricsMatch.accepts(terikat, cand(sec = null)))
     }
 
     @Test
@@ -63,8 +63,8 @@ class LyricsTest {
         val far = cand(sec = 318.9)
         val near = cand(sec = 316.2)
         val wrong = cand(artist = "X", sec = 316.0)
-        assertEquals(near, LyricsMatch.best(bertaut, listOf(far, wrong, near)))
-        assertNull(LyricsMatch.best(bertaut, listOf(wrong)))
+        assertEquals(near, LyricsMatch.best(terikat, listOf(far, wrong, near)))
+        assertNull(LyricsMatch.best(terikat, listOf(wrong)))
     }
 
     @Test
@@ -77,8 +77,48 @@ class LyricsTest {
 
     @Test
     fun queryCleansUploadTitles() {
-        val upload = Track(TrackId("y"), "Hindia - Membasuh ft. Rara Sekar (Official Music Video)", "Sun Eater")
-        assertEquals("Membasuh" to "Hindia", LyricsMatch.query(upload))
-        assertEquals("Bertaut" to "Nadin Amizah", LyricsMatch.query(bertaut))
+        val upload = Track(TrackId("y"), "Hindia - Merawat ft. Rara Sekar (Official Music Video)", "Sun Eater")
+        assertEquals("Merawat" to "Hindia", LyricsMatch.query(upload))
+        assertEquals("Terikat" to "Nadin Amizah", LyricsMatch.query(terikat))
+    }
+
+    @Test
+    fun uploadDecorationsAreNotPartOfTheTitle() {
+        fun q(title: String, artist: String = "Channel") = LyricsMatch.query(Track(TrackId("z"), title, artist))
+        assertEquals("Shape of You" to "Ed Sheeran", q("Ed Sheeran - Shape of You | Official Lyric Video"))
+        assertEquals("Hello" to "Adele", q("Adele - Hello Official Music Video"))
+        assertEquals("99 Problems" to "Jay-Z", q("Jay-Z - 99 Problems"))
+        assertEquals("Bohemian Rhapsody" to "Queen", q("Bohemian Rhapsody - Remastered 2011", "Queen"))
+        assertEquals("Merawat" to "Hindia", q("Hindia - Merawat ft Rara Sekar"))
+        // Ordinary titles stay whole.
+        assertEquals("Video Lama" to "Laras Senja", q("Video Lama", "Laras Senja"))
+        assertEquals("6 ft Under" to "Anak", q("6 ft Under", "Anak"))
+        assertEquals("Official" to "Anak", q("Official", "Anak"))
+    }
+
+    @Test
+    fun anArtistNamedWithAndIsOneArtist() {
+        val t = Track(TrackId("b"), "Piazza", "Belle and Sebastian", durationMs = 200_000)
+        assertTrue(LyricsMatch.accepts(t, cand(title = "Piazza", artist = "Belle and Sebastian", sec = 200.0)))
+        assertTrue(LyricsMatch.accepts(t, cand(title = "Piazza", artist = "Belle & Sebastian", sec = 200.0)))
+        assertFalse(LyricsMatch.accepts(t, cand(title = "Piazza", artist = "Orang Lain", sec = 200.0)))
+    }
+
+    @Test
+    fun timedLyricsComeBeforeACloserPlainText() {
+        val plain = cand(sec = 316.0, synced = null)
+        val timed = cand(sec = 317.5)
+        assertEquals(timed, LyricsMatch.best(terikat, listOf(plain, timed)))
+    }
+
+    @Test
+    fun lrcFilesAreDecodedByTheirMark() {
+        val text = "[00:01.00]Café"
+        val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+        assertEquals(text, LrcParser.decode(text.toByteArray()))
+        assertEquals(text, LrcParser.decode(bom + text.toByteArray()))
+        assertEquals(text, LrcParser.decode(byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)))
+        assertEquals(text, LrcParser.decode(text.toByteArray(Charsets.ISO_8859_1)))
+        assertNull(LrcParser.decode(bom))
     }
 }

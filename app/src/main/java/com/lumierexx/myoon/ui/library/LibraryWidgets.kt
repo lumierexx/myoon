@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -362,7 +364,11 @@ internal fun MyoonDialog(
             verticalArrangement = Arrangement.spacedBy(Space.lg),
         ) {
             Text(title, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary)
-            content()
+            // Scrolls when it does not fit (landscape, large text); the buttons stay visible.
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Space.lg),
+            ) { content() }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.End)) {
                 DialogButton(stringResource(R.string.action_cancel), onDismiss, primary = false)
                 DialogButton(confirm.first, confirm.second, primary = true, enabled = confirmEnabled)

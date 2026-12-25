@@ -28,6 +28,8 @@ class LyricsRepository(
     private val source: LyricsSource,
     /** A device song's own ".lrc" file next to it, when there is one. */
     private val sidecar: (Track) -> String? = { null },
+    /** "None" and plain text stored before this moment came from older matching rules: asked again. */
+    private val rulesSince: Long = 0L,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val dao = db.lyrics()
@@ -40,18 +42,45 @@ class LyricsRepository(
                 return if (lines.isNotEmpty()) Lyrics.Synced(lines) else Lyrics.Plain(text.trim())
             }
         }
-        dao.get(track.id.value)?.let { cached ->
-            val fresh = cached.kind != KIND_NONE || now() - cached.fetchedAt < NONE_TTL_MS
-            if (fresh) return cached.toLyrics()
+        val stored = dao.get(track.id.value)
+        if (stored != null) {
+            val fresh = when (stored.kind) {
+                KIND_SYNCED -> true
+                KIND_NONE -> stored.fetchedAt >= rulesSince && now() - stored.fetchedAt < NONE_TTL_MS
+                else -> stored.fetchedAt >= rulesSince
+            }
+            if (fresh) return stored.toLyrics()
         }
-        val (title, artist) = LyricsMatch.query(track)
-        val seconds = track.durationMs?.div(1000)
-        val exact = source.get(title, artist, seconds)?.takeIf { LyricsMatch.accepts(track, it) }
-        val chosen = exact ?: LyricsMatch.best(track, source.search(title, artist))
-        val lyrics = chosen?.let(LyricsMatch::toLyrics) ?: Lyrics.None
+        val lyrics = try {
+            fetch(track)
+        } catch (e: IOException) {
+            // Older plain text is still better than an error.
+            if (stored?.kind == KIND_PLAIN) return stored.toLyrics()
+            throw e
+        } ?: return Lyrics.None
+        if (track.durationMs == null) {
+            // Which version this is, is unknown: its timing would be a guess. Not stored either.
+            return if (lyrics is Lyrics.Synced) Lyrics.Plain(lyrics.lines.joinToString("\n") { it.text }.trim()) else lyrics
+        }
         dao.put(lyrics.toEntity(track.id.value, now()))
         dao.trim(MAX_CACHED)
         return lyrics
+    }
+
+    /** Null when there is nothing to ask for (a file without an artist). */
+    private suspend fun fetch(track: Track): Lyrics? {
+        val (title, artist) = LyricsMatch.query(track)
+        if (title.isBlank() || artist.isBlank()) return null
+        val exact = source.get(title, artist, track.durationMs?.div(1000))?.takeIf { LyricsMatch.accepts(track, it) }
+        if (exact != null && !exact.instrumental && !exact.synced.isNullOrBlank()) return LyricsMatch.toLyrics(exact)
+        // Only plain text or nothing: another record of the song may be timed.
+        val found = try {
+            source.search(title, artist)
+        } catch (e: IOException) {
+            if (exact == null) throw e
+            emptyList()
+        }
+        return LyricsMatch.best(track, listOfNotNull(exact) + found)?.let(LyricsMatch::toLyrics) ?: Lyrics.None
     }
 
     private fun LyricsEntity.toLyrics(): Lyrics = when (kind) {

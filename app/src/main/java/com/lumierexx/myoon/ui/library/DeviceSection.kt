@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.model.Track
@@ -77,12 +78,20 @@ fun rememberDeviceAccess(asked: Boolean, onAsked: () -> Unit): DeviceAccess {
         tick++
         if (ok) device.refresh()
     }
+    // Allowed (or taken back) in the system settings meanwhile.
+    LifecycleResumeEffect(device) {
+        val now = device.hasPermission()
+        if (now && !granted) device.refresh()
+        granted = now
+        tick++
+        onPauseOrDispose { }
+    }
     val activity = context.activity()
     val canAsk = remember(tick, asked) {
         !asked || activity?.shouldShowRequestPermissionRationale(DeviceMusic.PERMISSION) == true
     }
     return DeviceAccess(
-        granted = granted || device.hasPermission(),
+        granted = granted,
         canAsk = canAsk,
         request = {
             onAsked()

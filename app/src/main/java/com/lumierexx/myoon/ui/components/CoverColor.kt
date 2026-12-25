@@ -17,6 +17,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lumierexx.myoon.core.discover.CoverAccent
+import com.lumierexx.myoon.core.model.Covers
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,20 +34,30 @@ private val accents = LruCache<String, Int>(128)
 @Composable
 fun rememberCoverAccent(artworkUrl: String?): Color {
     val context = LocalContext.current
+    val online = LocalOnline.current
     val target by produceState(initialValue = cachedAccent(artworkUrl) ?: MyoonColors.Primary, artworkUrl) {
         if (artworkUrl == null) {
             value = MyoonColors.Primary
             return@produceState
         }
         cachedAccent(artworkUrl)?.let { value = it; return@produceState }
-        val request = ImageRequest.Builder(context)
-            .data(artworkUrl)
-            .size(SAMPLE, SAMPLE)
-            .allowHardware(false)
-            .build()
-        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@produceState
+        val candidates = Covers.candidates(artworkUrl)
+        var result: SuccessResult? = null
+        var round = 0
+        while (true) {
+            for (url in candidates) {
+                val request = ImageRequest.Builder(context).data(url).size(SAMPLE, SAMPLE).allowHardware(false).build()
+                result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
+                if (result != null) break
+            }
+            if (result != null) break
+            value = MyoonColors.Primary
+            if (candidates.none { it.startsWith("http") }) return@produceState
+            awaitCoverRetry(online, round++)
+        }
+        val image = checkNotNull(result).image
         val argb = withContext(Dispatchers.Default) {
-            val bitmap = result.image.toBitmap()
+            val bitmap = image.toBitmap()
             val small = if (bitmap.width > SAMPLE || bitmap.height > SAMPLE) Bitmap.createScaledBitmap(bitmap, SAMPLE, SAMPLE, true) else bitmap
             val pixels = IntArray(small.width * small.height)
             small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)

@@ -60,9 +60,9 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setLiked(track: Track, liked: Boolean) {
         viewModelScope.launch {
             repo.setLiked(track, liked)
-            // Signed in: the like also goes to the account, once. A failure is shown, not retried.
+            // Signed in: the like also goes to the account, once (never for a file on the device). A failure is shown, not retried.
             val account = app.appGraph.account
-            if (account.signedIn) {
+            if (account.signedIn && !track.id.isLocal) {
                 val ok = runCatching { account.setLiked(track, liked) }.onFailure { if (it is CancellationException) throw it }.isSuccess
                 if (!ok) toast(app.getString(if (liked) R.string.account_like_failed else R.string.account_unlike_failed), long = true)
             }
@@ -208,8 +208,9 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val data = withContext(Dispatchers.Default) { BackupCodec.decode(text) }
-                val r = backup.restore(data)
-                app.getString(R.string.restore_done, r.liked, r.playlistsNew, r.playlistsMerged, r.history)
+                val r = backup.restore(data, app.appGraph.deviceMusic.scan())
+                val done = app.getString(R.string.restore_done, r.liked, r.playlistsNew, r.playlistsMerged, r.history)
+                if (r.deviceSkipped == 0) done else done + " " + app.getString(R.string.restore_device_skipped, r.deviceSkipped)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupFormatException) {

@@ -75,6 +75,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.core.model.Covers
 import com.lumierexx.myoon.ui.components.MenuItem
 import com.lumierexx.myoon.ui.components.MyoonMenu
 import com.lumierexx.myoon.ui.components.Artwork
@@ -253,7 +254,7 @@ private fun Hero(state: PlayerUiState, heroHaze: HazeState, heroBackdrop: LayerB
                 )
             },
     ) {
-        Artwork(state.current?.artworkUrl?.let(::largeArtwork), Modifier.fillMaxSize(), RectangleShape)
+        Artwork(state.current?.artworkUrl, Modifier.fillMaxSize(), RectangleShape, px = Covers.HERO_PX)
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
@@ -525,9 +526,6 @@ private fun shareTrack(context: Context, entry: QueueEntry) {
     context.startActivity(Intent.createChooser(send, context.getString(R.string.share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** YouTube Music artwork URLs carry their size (`=w120-h120`); ask for a hero-sized one. */
-internal fun largeArtwork(url: String): String =
-    url.replace(Regex("=w\\d+-h\\d+"), "=w1080-h1080")
 
 /** Remaining time ("12:04") of a minute timer, ticking each second; "akhir lagu" otherwise. */
 @Composable

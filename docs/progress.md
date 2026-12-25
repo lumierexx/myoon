@@ -512,3 +512,13 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - Terbukti sebelum perbaikan: judul 3 juta karakter di file cadangan membuat Lagu Disukai gagal dibaca (`SQLiteBlobTooBigException`), dan `accounts.google.x.com` lolos penyaring.
 - **HP uji (Android 16), 1.1.1 sebelum audit:** setelah pasang baru, lagu pertama bersuara sekitar 1,3 detik sesudah perintah putar (satu lagu).
 - Tes `:core`, `:provider-youtube`, `:app`, dan `lintDebug` lulus. Build dengan checksum yang diubah ditolak. Login, tombol headset, dan notifikasi belum diuji di HP.
+
+### 1.1.1: audit bug (2026-12-25)
+
+Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
+
+- **Pemutaran:** putus jaringan sebentar saat lagu berikutnya disiapkan dicoba lagi. Berikutnya/Sebelumnya setelah error langsung memutar. HTTP 403 mencari ulang URL tepat satu kali. Stasiun Auto-DJ lama tidak mengisi yang baru, dan mode acak menghitung sisa lagu menurut urutan acaknya. Crossfade berhenti saat ada telepon.
+- **Sampul:** ada alamat cadangan dan percobaan ulang saat kembali online. Pemutar memakai sampul 1080 px (`hq720` untuk video).
+- **Lirik:** hiasan judul ("| Official Lyric Video", "- Remastered 2011") dibersihkan, artis dengan "and" diterima, lirik berwaktu didahulukan, dan `.lrc` UTF-16/BOM terbaca. Jawaban "tidak ada" dari aturan lama ditanyakan ulang.
+- **Koleksi dan akun:** menyukai file lokal tidak lagi mengirim ID-nya ke akun. "Di perangkat" memindai setelah izin diberikan dari Pengaturan. Cadangan mencocokkan lagu lokal menurut judul, artis, dan durasi; yang tidak ada dilewati dan disebutkan. Login yang ditutup di tengah pemeriksaan dibatalkan. Rotasi tidak lagi memulai ulang layar.
+- Tes `:core` 80, `:provider-youtube` 8 (4 uji jaringan dilewati), `:app` 64 lulus. **Belum diuji di HP.**

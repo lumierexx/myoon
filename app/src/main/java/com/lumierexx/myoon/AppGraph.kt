@@ -12,6 +12,7 @@ import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
 import com.lumierexx.myoon.data.MusicCheck
+import com.lumierexx.myoon.data.OnlineSignal
 import com.lumierexx.myoon.data.account.AccountRepository
 import com.lumierexx.myoon.data.account.KeystoreCipher
 import com.lumierexx.myoon.data.account.SessionStore
@@ -66,6 +67,7 @@ class AppGraph(private val app: Context) {
     }
     /** Music already on the phone (MediaStore), read only after the person allows it. */
     val deviceMusic by lazy { DeviceMusic(app, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
+    val online by lazy { OnlineSignal(app) }
     val musicCheck by lazy { MusicCheck(database, catalog, { discover.blocked }) }
     val autoDj by lazy {
         AutoDjController(
@@ -87,7 +89,7 @@ class AppGraph(private val app: Context) {
     private val http by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
     val lyrics by lazy {
         val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"
-        LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"), sidecar = { deviceMusic.lrcFor(it.id) })
+        LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"), sidecar = { deviceMusic.lrcFor(it.id) }, rulesSince = LYRICS_RULES_SINCE)
     }
 
     /** Audio is not cached (1.0.1): removes what older versions stored, once, off the main thread. */
@@ -99,6 +101,8 @@ class AppGraph(private val app: Context) {
     }
 
     private companion object {
+        /** 2026-12-25: titles with "| Official Lyric Video" and artists with "and" are matched since. */
+        const val LYRICS_RULES_SINCE = 1_798_207_200_000L
         /** Index database of the removed Media3 SimpleCache. */
         const val OLD_CACHE_DB = "exoplayer_internal.db"
     }

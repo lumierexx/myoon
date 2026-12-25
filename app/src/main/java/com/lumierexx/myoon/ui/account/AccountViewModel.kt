@@ -18,6 +18,7 @@ import com.lumierexx.myoon.core.provider.AccountState
 import com.lumierexx.myoon.core.discover.AutoPickFilter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +56,10 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(AccountUi())
     val ui: StateFlow<AccountUi> = _ui.asStateFlow()
     private var openJob: Job? = null
+    private var refreshJob: Job? = null
+    private var recapJob: Job? = null
+    private var loginJob: Job? = null
+    private var wipeJob: Job? = null
 
     init {
         viewModelScope.launch { app.appGraph.webLogin.clearLeftovers() }
@@ -62,7 +67,13 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
             account.load()
             account.state.collect { s ->
                 _ui.update { it.copy(state = s) }
-                if (s is AccountState.SignedIn) refresh() else _ui.update { AccountUi(state = s) }
+                if (s is AccountState.SignedIn) {
+                    refresh()
+                } else {
+                    // Reads still running must not put the old account's lists back.
+                    listOf(refreshJob, openJob, recapJob).forEach { it?.cancel() }
+                    _ui.update { AccountUi(state = s, signingIn = it.signingIn) }
+                }
             }
         }
     }
@@ -70,8 +81,9 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Reads playlists and home recommendations again. */
     fun refresh() {
         if (!account.signedIn) return
+        refreshJob?.cancel()
         _ui.update { it.copy(playlists = Load.Loading) }
-        viewModelScope.launch {
+        refreshJob = viewModelScope.launch {
             val playlists = attempt { account.playlists() }
             _ui.update { it.copy(playlists = playlists) }
             val home = attempt { account.home() }
@@ -94,8 +106,9 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
     fun loadRecap() {
         val recap = _ui.value.recap ?: return
         if (_ui.value.recapTracks is Load.Ready) return
+        recapJob?.cancel()
         _ui.update { it.copy(recapTracks = Load.Loading) }
-        viewModelScope.launch {
+        recapJob = viewModelScope.launch {
             val tracks = attempt { account.playlistTracks(recap.id) }
             Log.i(TAG, "recap songs: " + when (tracks) {
                 is Load.Ready -> "${tracks.value.size}"
@@ -120,19 +133,29 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** Before the sign-in page: no earlier session is left in the WebView. */
-    suspend fun prepareLogin() = app.appGraph.webLogin.begin()
+    suspend fun prepareLogin() {
+        // An earlier page's check and wipe finish first, so they cannot wipe this page.
+        loginJob?.cancelAndJoin()
+        wipeJob?.join()
+        app.appGraph.webLogin.begin()
+    }
 
     /** The sign-in page is gone (closed, refused or finished): nothing of it stays, even if this screen does not. */
     fun leaveLogin() {
-        app.appGraph.appScope.launch { app.appGraph.webLogin.clear() }
+        // Closed while the account was being checked: that sign-in does not go through.
+        loginJob?.cancel()
+        wipeJob = app.appGraph.appScope.launch { app.appGraph.webLogin.clear() }
     }
 
     /** Called by the sign-in screen with the cookies its page left; [onDone] gets null on success. */
     fun completeLogin(cookies: String, onDone: (AccountProblem?) -> Unit) {
         _ui.update { it.copy(signingIn = true) }
-        viewModelScope.launch {
-            val problem = account.completeLogin(cookies)
-            _ui.update { it.copy(signingIn = false) }
+        loginJob = viewModelScope.launch {
+            val problem = try {
+                account.completeLogin(cookies)
+            } finally {
+                _ui.update { it.copy(signingIn = false) }
+            }
             onDone(problem)
         }
     }

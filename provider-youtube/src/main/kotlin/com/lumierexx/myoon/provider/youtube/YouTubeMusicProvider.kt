@@ -130,11 +130,12 @@ class YouTubeMusicProvider(
         return extractor.initialPage.items
             .filterIsInstance<StreamInfoItem>()
             .mapNotNull { toTrack(it, kind(it)) }
+            .distinctBy { it.id }
     }
 
     override suspend fun suggestions(query: String): List<String> = withContext(io) {
         try {
-            service.suggestionExtractor.suggestionList(query).take(MAX_SUGGESTIONS)
+            service.suggestionExtractor.suggestionList(query).distinct().take(MAX_SUGGESTIONS)
         } catch (e: Exception) {
             emptyList()
         }

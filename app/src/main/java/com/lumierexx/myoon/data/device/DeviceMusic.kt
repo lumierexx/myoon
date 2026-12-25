@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
+import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.model.TrackKind
@@ -57,6 +58,12 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
         }
     }
 
+    /** The songs on this device right now; null without permission or when they cannot be read. */
+    suspend fun scan(): List<Track>? {
+        if (!hasPermission()) return null
+        return withContext(Dispatchers.IO) { runCatching { query() }.getOrNull() }?.map { it.track }
+    }
+
     /** A device song that is gone (deleted, or its storage removed); false while not scanned. */
     fun isMissing(id: TrackId): Boolean {
         val list = _songs.value ?: return false
@@ -67,7 +74,7 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
     fun lrcFor(id: TrackId): String? {
         val path = _songs.value?.firstOrNull { it.track.id == id }?.path ?: return null
         val lrc = File(path.substringBeforeLast('.') + ".lrc")
-        return runCatching { lrc.takeIf { it.isFile && it.canRead() }?.readText() }.getOrNull()
+        return runCatching { lrc.takeIf { it.isFile && it.canRead() && it.length() <= MAX_LRC_BYTES }?.readBytes()?.let(LrcParser::decode) }.getOrNull()
     }
 
     private fun observe() {
@@ -135,6 +142,7 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
     companion object {
         private const val TAG = "MyoonDevice"
         const val MIN_DURATION_MS = 30_000L
+        private const val MAX_LRC_BYTES = 1_000_000L
 
         val PERMISSION: String =
             if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE

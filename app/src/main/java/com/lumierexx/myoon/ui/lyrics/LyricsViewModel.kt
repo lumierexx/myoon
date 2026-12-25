@@ -10,6 +10,7 @@ import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.model.Track
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,16 +31,20 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var track: Track? = null
 
-    /** Loads lyrics for [current] when the song changes. */
+    /**
+     * Loads lyrics for [current] when the song changes. Without its length (some lists carry
+     * none) this waits a moment for the player to report it: the length tells versions apart.
+     */
     fun follow(current: Track?) {
-        if (current?.id == track?.id) return
+        val same = current?.id == track?.id
+        if (same && (track?.durationMs != null || current?.durationMs == null)) return
         track = current
-        load()
+        load(wait = current != null && current.durationMs == null)
     }
 
     fun retry() = load()
 
-    private fun load() {
+    private fun load(wait: Boolean = false) {
         job?.cancel()
         val t = track ?: run {
             _state.value = LyricsUiState.Idle
@@ -48,6 +53,7 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
         val id = t.id.value
         _state.value = LyricsUiState.Loading(id)
         job = viewModelScope.launch {
+            if (wait) delay(LENGTH_WAIT_MS)
             _state.value = try {
                 LyricsUiState.Ready(id, repo.lyrics(t))
             } catch (e: CancellationException) {
@@ -61,5 +67,6 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "MyoonLyrics"
+        const val LENGTH_WAIT_MS = 6_000L
     }
 }

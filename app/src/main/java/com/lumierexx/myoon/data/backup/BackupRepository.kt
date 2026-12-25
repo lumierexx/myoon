@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.data.backup
 
 import androidx.room.withTransaction
+import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.db.LikedEntity
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.db.PlayHistoryEntity
@@ -9,14 +10,24 @@ import com.lumierexx.myoon.data.db.PlaylistEntity
 import com.lumierexx.myoon.data.db.PlaylistTrackEntity
 import com.lumierexx.myoon.data.db.TrackEntity
 
-/** What a restore added. */
-data class RestoreResult(val liked: Int, val playlistsNew: Int, val playlistsMerged: Int, val playlistSongs: Int, val history: Int)
+/** What a restore added. [deviceSkipped]: songs from the phone's own files that are not (visibly) on this phone. */
+data class RestoreResult(
+    val liked: Int,
+    val playlistsNew: Int,
+    val playlistsMerged: Int,
+    val playlistSongs: Int,
+    val history: Int,
+    val deviceSkipped: Int = 0,
+)
 
 /**
  * Writes and merges backups. Restoring never removes or replaces anything:
  * likes and history entries are added when missing (history keeps the later
  * time and the higher count), a playlist with the same name gets the songs it
  * lacks appended, other playlists are created. All of it is one transaction.
+ *
+ * Songs from the phone's own files are numbered by each phone, so the same number can be
+ * another file here: they are looked up among this phone's songs and otherwise left out.
  */
 class BackupRepository(private val db: MyoonDatabase, private val now: () -> Long = System::currentTimeMillis) {
     private val dao = db.backup()
@@ -35,7 +46,13 @@ class BackupRepository(private val db: MyoonDatabase, private val now: () -> Lon
         )
     }
 
-    suspend fun restore(data: BackupData): RestoreResult = db.withTransaction {
+    /** [device]: the songs on this phone, null when they cannot be read. Restoring again later adds what was left out. */
+    suspend fun restore(data: BackupData, device: List<Track>? = null): RestoreResult {
+        val matched = DeviceMatch.match(data, device.orEmpty())
+        return merge(matched).copy(deviceSkipped = data.tracks.size - matched.tracks.size)
+    }
+
+    private suspend fun merge(data: BackupData): RestoreResult = db.withTransaction {
         dao.insertTracksIfAbsent(data.tracks.map { TrackEntity(it.id, it.title, it.artist, it.album, it.durationMs, it.artworkUrl) })
         var liked = 0
         data.liked.forEach { if (dao.insertLikedIfAbsent(LikedEntity(it.trackId, it.likedAt)) != -1L) liked++ }

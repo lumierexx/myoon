@@ -58,4 +58,4 @@ fun MediaItem.toTrack(): Track {
 
 /** A catalog song without a cover URL still has the video's own thumbnail. */
 private fun fallbackCover(id: TrackId): String? =
-    if (id.isLocal || id.value.startsWith("uji-")) null else "https://i.ytimg.com/vi/${id.value}/hqdefault.jpg"
+    if (id.isLocal || id.value.startsWith("uji-")) null else "https://i.ytimg.com/vi/${id.value}/mqdefault.jpg"

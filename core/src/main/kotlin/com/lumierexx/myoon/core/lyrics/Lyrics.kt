@@ -28,6 +28,19 @@ data class LyricsCandidate(
 )
 
 object LrcParser {
+    /** Text of an .lrc file: by its byte-order mark, else UTF-8, else Windows-1252. Null when there is no text. */
+    fun decode(bytes: ByteArray): String? {
+        fun starts(vararg mark: Int) = bytes.size >= mark.size && mark.indices.all { bytes[it] == mark[it].toByte() }
+        val text = when {
+            starts(0xEF, 0xBB, 0xBF) -> String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+            starts(0xFF, 0xFE) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+            starts(0xFE, 0xFF) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+            else -> runCatching { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString() }
+                .getOrElse { String(bytes, java.nio.charset.Charset.forName("windows-1252")) }
+        }
+        return text.takeIf { it.isNotBlank() }
+    }
+
     private val STAMP = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
     private val OFFSET = Regex("""^\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
 
@@ -95,30 +108,34 @@ object LyricsMatch {
         val titleOk = if (strict) wantTitle == gotTitle else wantTitle == gotTitle || closeEnough(wantTitle, gotTitle)
         if (!titleOk) return false
         val wantArtist = normalize(Mixer.artistOf(track))
+        val whole = wholeName(c.artist)
         val gotArtists = c.artist.split(Regex("""\s*(?:,|&|\bfeat\.?|\bft\.|\bx\b|\band\b)\s*""", RegexOption.IGNORE_CASE)).map(::normalize)
         val uploader = normalize(track.artist)
+        // The whole name first: "Belle and Sebastian" is one artist, not two.
+        if (whole.isNotEmpty() && (whole == wholeName(Mixer.titleArtist(track.title) ?: track.artist) || whole == wholeName(track.artist))) return true
         return gotArtists.any { it.isNotEmpty() && (it == wantArtist || it == uploader) }
     }
 
     /** The cleaned query for a source: title without uploads' decorations, and the artist. */
     fun query(track: Track): Pair<String, String> {
-        val title = track.title
-            .replaceFirst(Regex("""^\s*[^\-–—(\[]{1,60}?\s+[-–—]\s+"""), "")
-            .replace(Regex("""[(\[【][^)\]】]*[)\]】]"""), " ")
-            .replace(Regex("""\s(feat\.?|ft\.|featuring)\s.*$""", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("""\s+"""), " ")
-            .trim()
-            .ifEmpty { track.title }
-        val prefix = Regex("""^\s*([^\-–—(\[]{1,60}?)\s+[-–—]\s+""").find(track.title)?.groupValues?.get(1)?.trim()
-        val artist = Mixer.primaryArtist(prefix ?: track.artist)
+        val title = Mixer.songTitle(track.title).ifEmpty { track.title }
+        val artist = Mixer.primaryArtist(Mixer.titleArtist(track.title) ?: track.artist)
         return title to artist
     }
 
-    /** Pick from search results: the closest length among the accepted ones. */
+    /** Pick among the accepted ones: timed lyrics before plain text, then the closest length. */
     fun best(track: Track, candidates: List<LyricsCandidate>): LyricsCandidate? {
         val ok = candidates.filter { accepts(track, it) && (it.instrumental || !it.synced.isNullOrBlank() || !it.plain.isNullOrBlank()) }
-        val sec = track.durationMs?.div(1000.0) ?: return ok.firstOrNull()
-        return ok.minByOrNull { c -> c.durationSec?.let { abs(it - sec) } ?: Double.MAX_VALUE }
+        val sec = track.durationMs?.div(1000.0)
+        return ok.minWithOrNull(
+            compareBy<LyricsCandidate> { c ->
+                when {
+                    c.instrumental -> 2
+                    c.synced.isNullOrBlank() -> 1
+                    else -> 0
+                }
+            }.thenBy { c -> if (sec == null) 0.0 else c.durationSec?.let { abs(it - sec) } ?: Double.MAX_VALUE },
+        )
     }
 
     /** What to show for an accepted record. */
@@ -132,6 +149,9 @@ object LyricsMatch {
         return Lyrics.None
     }
 
+    /** "Belle & Sebastian" and "Belle and Sebastian" alike. */
+    private fun wholeName(s: String) = normalize(s.replace("&", " and "))
+
     private fun normalize(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
     private val VERSION_MARKERS = Regex(
@@ -142,7 +162,7 @@ object LyricsMatch {
     private fun markers(title: String): Set<String> =
         VERSION_MARKERS.findAll(title).map { it.value.lowercase().replace("akustik", "acoustic").replace("speed up", "sped up") }.toSet()
 
-    /** One title contains the other ("Bertaut" vs "Bertaut Live Session" is not enough: needs most of it). */
+    /** One title contains the other ("Terikat" vs "Terikat Live Session" is not enough: needs most of it). */
     private fun closeEnough(a: String, b: String): Boolean {
         if (a.isEmpty() || b.isEmpty()) return false
         val (short, long) = if (a.length <= b.length) a to b else b to a

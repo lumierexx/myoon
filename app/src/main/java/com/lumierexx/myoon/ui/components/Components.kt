@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -161,7 +162,8 @@ fun SectionHeading(text: String, modifier: Modifier = Modifier) {
 
 /** Album art from the provider, or a graphite tile with a note while loading/missing. */
 @Composable
-fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.default)) {
+fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.default), px: Int = Covers.DEFAULT_PX) {
+    val source = rememberCoverSource(url, px)
     Box(
         modifier
             .clip(shape)
@@ -170,13 +172,16 @@ fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedC
         contentAlignment = Alignment.Center,
     ) {
         Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(20.dp))
-        if (url != null) {
-            AsyncImage(
-                model = Covers.sized(url),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
+        source.url?.let { address ->
+            key(source.round) {
+                AsyncImage(
+                    model = address,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onError = { source.onError() },
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
         }
     }
 }

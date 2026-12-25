@@ -25,7 +25,7 @@ import java.io.IOException
 class LyricsRepositoryTest {
     private lateinit var db: MyoonDatabase
     private val clock = FakeClock()
-    private val song = Track(TrackId("s"), "Bertaut", "Nadin Amizah", durationMs = 316_000)
+    private val song = Track(TrackId("s"), "Terikat", "Nadin Amizah", durationMs = 316_000)
 
     private class FakeSource : LyricsSource {
         var exact: LyricsCandidate? = null
@@ -45,7 +45,7 @@ class LyricsRepositoryTest {
     }
 
     private fun cand(sec: Double = 316.0, artist: String = "Nadin Amizah", synced: String? = "[00:01.50]Satu\n[00:04.00]Dua", plain: String? = "Satu\nDua") =
-        LyricsCandidate("Bertaut", artist, sec, false, plain, synced)
+        LyricsCandidate("Terikat", artist, sec, false, plain, synced)
 
     @Before
     fun open() {
@@ -58,13 +58,13 @@ class LyricsRepositoryTest {
     @Test
     fun deviceSongUsesItsLrcFileWithoutTheService() = runTest {
         val source = FakeSource().apply { exact = cand() }
-        val local = Track(TrackId("local:7"), "Bertaut", "Nadin Amizah", durationMs = 316_000)
+        val local = Track(TrackId("local:7"), "Terikat", "Nadin Amizah", durationMs = 316_000)
         val repo = LyricsRepository(db, source, sidecar = { if (it.id == local.id) "[00:02.00]Dari file" else null }) { clock.now }
         val lyrics = repo.lyrics(local) as Lyrics.Synced
         assertEquals("Dari file", lyrics.lines.single().text)
         assertEquals(0, source.calls)
         // No file next to it: the tags go to the lyrics service as for any song.
-        val other = Track(TrackId("local:8"), "Bertaut", "Nadin Amizah", durationMs = 316_000)
+        val other = Track(TrackId("local:8"), "Terikat", "Nadin Amizah", durationMs = 316_000)
         repo.lyrics(other) as Lyrics.Synced
         assertEquals(1, source.calls)
     }
@@ -113,13 +113,42 @@ class LyricsRepositoryTest {
     @Test
     fun parsesLrclibJson() {
         val list = LrclibSource.parseList(
-            """[{"id":1,"trackName":"Bertaut","artistName":"Nadin Amizah","albumName":"Selamat Ulang Tahun","duration":316.0,
+            """[{"id":1,"trackName":"Terikat","artistName":"Nadin Amizah","albumName":"Selamat Ulang Tahun","duration":316.0,
                "instrumental":false,"plainLyrics":"Satu","syncedLyrics":null},
               {"id":2,"trackName":"Intro","artistName":"X","duration":60,"instrumental":true,"plainLyrics":null,"syncedLyrics":null}]""",
         )
         assertEquals(2, list.size)
-        assertEquals(LyricsCandidate("Bertaut", "Nadin Amizah", 316.0, false, "Satu", null), list[0])
+        assertEquals(LyricsCandidate("Terikat", "Nadin Amizah", 316.0, false, "Satu", null), list[0])
         assertTrue(list[1].instrumental)
         assertNull(list[1].plain)
+    }
+
+    @Test
+    fun timedLyricsFromSearchBeatAnExactPlainText() = runTest {
+        val source = FakeSource().apply {
+            exact = cand(synced = null)
+            results = listOf(cand(sec = 317.0))
+        }
+        assertTrue(LyricsRepository(db, source) { clock.now }.lyrics(song) is Lyrics.Synced)
+    }
+
+    @Test
+    fun fileWithoutArtistAsksNothingAndUnknownLengthGivesNoTiming() = runTest {
+        val source = FakeSource().apply { exact = cand() }
+        val repo = LyricsRepository(db, source) { clock.now }
+        assertEquals(Lyrics.None, repo.lyrics(Track(TrackId("local:3"), "Rekaman 3", "", durationMs = 60_000)))
+        assertEquals(0, source.calls)
+        assertEquals(Lyrics.Plain("Satu\nDua"), repo.lyrics(song.copy(durationMs = null)))
+        // Not stored: with the length known the timed lyrics come.
+        assertTrue(repo.lyrics(song) is Lyrics.Synced)
+    }
+
+    @Test
+    fun noneFromOlderRulesIsAskedAgain() = runTest {
+        val source = FakeSource()
+        assertEquals(Lyrics.None, LyricsRepository(db, source) { clock.now }.lyrics(song))
+        source.exact = cand()
+        val later = LyricsRepository(db, source, now = { clock.now }, rulesSince = clock.now + 1)
+        assertTrue(later.lyrics(song) is Lyrics.Synced)
     }
 }

@@ -17,6 +17,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -117,5 +119,24 @@ class BackupTest {
         // Nothing reached the database.
         assertTrue(target.backup().allLiked().isEmpty())
         assertTrue(target.backup().referencedTracks().isEmpty())
+    }
+
+    @Test
+    fun deviceSongsFollowTheFileNotItsNumber() = runTest {
+        fun local(n: Int, title: String) = Track(TrackId("local:$n"), title, "Artis", durationMs = 200_000)
+        val lib = source.library()
+        lib.upsertTracks(listOf(local(1, "Satu").toEntity(), local(2, "Dua").toEntity(), track("a").toEntity()))
+        listOf("local:1", "local:2", "a").forEach { lib.insertLiked(LikedEntity(it, 10)) }
+        val data = BackupCodec.decode(BackupCodec.encode(BackupRepository(source).export()))
+        val repo = BackupRepository(target)
+
+        // Not readable: nothing is guessed, the catalog song still comes back.
+        assertEquals(2, repo.restore(data, null).deviceSkipped)
+        assertEquals(listOf("a"), target.backup().allLiked().map { it.trackId })
+
+        // On this phone "Satu" has another number, and its old number is another song.
+        val r = repo.restore(data, listOf(local(1, "Lain"), local(9, "Satu")))
+        assertEquals(1, r.deviceSkipped)
+        assertEquals(setOf("a", "local:9"), target.backup().allLiked().map { it.trackId }.toSet())
     }
 }

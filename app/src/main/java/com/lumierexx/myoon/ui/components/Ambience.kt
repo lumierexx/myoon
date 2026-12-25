@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -62,13 +63,16 @@ fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, alp
             turn.animateTo(from + 360f, tween(48_000, easing = LinearEasing))
         }
     }
-    val request = remember(url) { url?.let { ImageRequest.Builder(context).data(it).size(64).build() } }
+    val source = rememberCoverSource(url)
+    val address = source.url
+    val request = remember(address, source.round) { address?.let { ImageRequest.Builder(context).data(it).size(64).build() } }
     Box(modifier.clipToBounds().clearAndSetSemantics { }) {
-        if (request != null) {
+        if (request != null) key(source.round) {
             AsyncImage(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = { source.onError() },
                 filterQuality = FilterQuality.Low,
                 modifier = Modifier
                     .fillMaxSize()

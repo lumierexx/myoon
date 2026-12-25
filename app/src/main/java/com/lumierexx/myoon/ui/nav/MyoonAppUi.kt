@@ -65,6 +65,7 @@ import com.lumierexx.myoon.ui.components.DockTab
 import com.lumierexx.myoon.ui.components.FloatingDock
 import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
+import com.lumierexx.myoon.ui.components.LocalOnline
 import com.lumierexx.myoon.ui.components.LiquidGlass
 import com.lumierexx.myoon.ui.components.MenuHost
 import com.lumierexx.myoon.ui.components.rememberPageBackdrop
@@ -131,6 +132,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val eq by prefs.eq.collectAsStateWithLifecycle()
     var eqOpen by rememberSaveable { mutableStateOf(false) }
     val deviceMusic = LocalContext.current.appGraph.deviceMusic
+    val online = LocalContext.current.appGraph.online.count
     val deviceSongs by deviceMusic.songs.collectAsStateWithLifecycle()
     val deviceAsked by prefs.deviceAsked.collectAsStateWithLifecycle()
     // Already allowed: read the files once, so songs that are gone can be marked.
@@ -150,12 +152,19 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val artistVm: ArtistViewModel = viewModel()
     val artistUi by artistVm.ui.collectAsStateWithLifecycle()
     var artistOpen by rememberSaveable { mutableStateOf(false) }
+    // Kept with the saved state, so the page comes back after Android ended the process.
+    var artistName by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { if (artistOpen && artistUi.name == null) artistName?.let(artistVm::open) }
     fun openArtist(name: String) {
-        artistVm.open(Mixer.primaryArtist(name))
+        artistName = Mixer.primaryArtist(name).also(artistVm::open)
         playerOpen = false
         artistOpen = true
     }
     val account by accountVm.ui.collectAsStateWithLifecycle()
+    val artistShown = artistOpen && artistUi.name != null
+    val recapShown = recapOpen && account.recap != null
+    // Restored open: its songs were never asked for in this process.
+    LaunchedEffect(recapShown) { if (recapShown && account.recapTracks == null) accountVm.loadRecap() }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     // Where the "Pratinjau lirik" card sits (window), for Lirik to open out of it. Read only in draw.
     val lyricsCardBounds = remember { mutableStateOf<Rect?>(null) }
@@ -180,18 +189,21 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     }
     // Lyrics are asked for only while Pemutar or Lirik is open, one song at a time.
     val lyricsWanted = playerOpen || lyricsOpen
-    LaunchedEffect(current?.mediaId, lyricsWanted) { if (lyricsWanted) lyricsVm.follow(current?.toTrack()) }
+    val songLength = current?.durationMs ?: state.durationMs.takeIf { it > 0 }
+    LaunchedEffect(current?.mediaId, songLength != null, lyricsWanted) {
+        if (lyricsWanted) lyricsVm.follow(current?.toTrack()?.copy(durationMs = songLength))
+    }
     LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
 
-    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapOpen || artistOpen || eqOpen
+    val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapShown || artistShown || eqOpen
     // Another screen or list always starts with the full dock.
     LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen) { dockScroll.expand() }
     BackHandler(enabled = signInOpen) { signInOpen = false }
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
-    BackHandler(enabled = recapOpen && !playerOpen) { recapOpen = false }
-    BackHandler(enabled = artistOpen && !playerOpen) { artistOpen = false }
+    BackHandler(enabled = recapShown && !playerOpen) { recapOpen = false }
+    BackHandler(enabled = artistShown && !playerOpen) { artistOpen = false }
     BackHandler(enabled = eqOpen) { eqOpen = false }
     BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
     BackHandler(enabled = !overlay && tab == DockTab.Collection && openPlaylistId != null) { openPlaylistId = null }
@@ -294,6 +306,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     CompositionLocalProvider(
         LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null, lens = true),
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
+        LocalOnline provides online,
         LocalOpenArtist provides { name: String -> openArtist(name) },
         LocalTrackMissing provides { id: String -> id.startsWith(TrackId.LOCAL_PREFIX) && missingIds != null && id !in missingIds },
     ) {
@@ -347,7 +360,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onAccount = { profileOpen = true },
                             onSearch = { tab = DockTab.Search },
                             bottomPadding = bottomPadding,
-                            accountShelves = account.shelves,
+                            accountShelves = if (account.signedIn) account.shelves else emptyList(),
                             recap = account.recap.takeIf { account.signedIn },
                             onOpenRecap = {
                                 recapOpen = true
@@ -494,24 +507,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             }
 
             AnimatedVisibility(
-                visible = artistOpen && artistUi.name != null,
-                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-            ) {
-                // Overlays are not part of the recorded page: plain glass, not a lens of what lies under them.
-                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
-                    ArtistScreen(
-                        ui = artistUi,
-                        currentTrackId = current?.mediaId,
-                        onPlay = { tracks, i -> vm.playTracks(tracks, i) },
-                        onRetry = artistVm::retry,
-                        onClose = { artistOpen = false },
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = recapOpen && account.recap != null,
+                visible = recapShown,
                 enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
             ) {
@@ -526,6 +522,24 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onClose = { recapOpen = false },
                         )
                     }
+                }
+            }
+
+            // Above Recap: an artist can be opened from its songs.
+            AnimatedVisibility(
+                visible = artistShown,
+                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+            ) {
+                // Overlays are not part of the recorded page: plain glass, not a lens of what lies under them.
+                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
+                    ArtistScreen(
+                        ui = artistUi,
+                        currentTrackId = current?.mediaId,
+                        onPlay = { tracks, i -> vm.playTracks(tracks, i) },
+                        onRetry = artistVm::retry,
+                        onClose = { artistOpen = false },
+                    )
                 }
             }
 
