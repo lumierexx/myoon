@@ -8,6 +8,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.PlayerMessage
@@ -34,6 +35,7 @@ import kotlinx.coroutines.launch
  * Every song change logs one line under [TAG]: the fade started and finished, the
  * reason it was cancelled, or why that song ended without one.
  */
+@UnstableApi
 class Crossfader(
     private val context: Context,
     private val main: ExoPlayer,
