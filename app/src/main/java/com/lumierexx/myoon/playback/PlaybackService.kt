@@ -24,7 +24,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionResult
@@ -39,6 +39,8 @@ import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.playback.NetworkResume
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
+import com.lumierexx.myoon.widget.NowPlayingState
+import com.lumierexx.myoon.widget.isActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,12 +56,15 @@ import kotlinx.coroutines.withContext
 /**
  * Foreground media service: keeps playing with the screen off or another app
  * in front, and publishes the media notification and lock-screen controls.
+ *
+ * A library service only so that the system media panel can offer the last song after a
+ * restart ([SessionCallback.onPlaybackResumption]); it has no browsable catalog.
  */
 @UnstableApi
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private lateinit var exo: ExoPlayer
 
     // Session extras: provider failure reason and sleep timer (see SessionContract).
@@ -75,6 +80,9 @@ class PlaybackService : MediaSessionService() {
     private val networkResume = NetworkResume(now = SystemClock::elapsedRealtime)
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var recordedItemId: String? = null
+
+    /** Song continued by [SessionCallback.onPlaybackResumption]: already in the history. */
+    private var continuedItemId: String? = null
     private var resumeCheck: Job? = null
     private var resumeWaitMs = RESUME_CHECK_MS
     private var positionJob: Job? = null
@@ -140,6 +148,14 @@ class PlaybackService : MediaSessionService() {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && player.playerError != null && player.playWhenReady) player.prepare()
             }
 
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_MEDIA_METADATA_CHANGED,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    )
+                ) publishNowPlaying()
+            }
+
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = maybeRefillAutoDj()
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -161,7 +177,8 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // Each start of a song counts, including repeats.
-                recordedItemId = null
+                recordedItemId = continuedItemId?.takeIf { it == mediaItem?.mediaId && reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED }
+                continuedItemId = null
                 if (player.isPlaying) recordCurrentPlay()
                 savePosition()
                 maybeRefillAutoDj()
@@ -185,10 +202,9 @@ class PlaybackService : MediaSessionService() {
             },
         )
 
-        session = MediaSession.Builder(this, player)
+        session = MediaLibrarySession.Builder(this, player, SessionCallback(graph, scope, ::setSleepTimer) { continuedItemId = it })
             // Square covers through Coil for the notification and lock screen.
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
-            .setCallback(SessionCallback(graph, scope, ::setSleepTimer))
             .setSessionActivity(
                 PendingIntent.getActivity(
                     this,
@@ -229,7 +245,19 @@ class PlaybackService : MediaSessionService() {
                 Log.i(TAG, "queue restored: ${saved.tracks.size} items, index=${saved.index}, position=${saved.positionMs}")
             }
             restoring = false
+            if (exo.mediaItemCount == 0) publishNowPlaying()
         }
+    }
+
+    /** For the home-screen widget. */
+    private fun publishNowPlaying(stopping: Boolean = false) {
+        val item = exo.currentMediaItem
+        if (item == null) {
+            if (!restoring) appGraph.nowPlaying.publish(null)
+            return
+        }
+        val track = item.toTrack()
+        appGraph.nowPlaying.publish(NowPlayingState(track.title, track.artist, track.artworkUrl, playing = exo.isActive && !stopping))
     }
 
     private fun saveQueue() {
@@ -348,7 +376,7 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Keep playing when swiped away from recents; stop only if idle.
@@ -356,7 +384,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        if (exo.mediaItemCount > 0) saveQueue()
+        if (exo.mediaItemCount > 0) {
+            saveQueue()
+            publishNowPlaying(stopping = true)
+        }
         dbWrites.close()
         networkCallback?.let { cb ->
             runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
@@ -384,7 +415,20 @@ class PlaybackService : MediaSessionService() {
         private val graph: AppGraph,
         private val scope: CoroutineScope,
         private val setSleepTimer: (minutes: Int, endOfTrack: Boolean) -> Unit,
-    ) : MediaSession.Callback {
+        private val onContinue: (mediaId: String) -> Unit,
+    ) : MediaLibrarySession.Callback {
+        /** "Play" from the system media panel, a headset or the widget while nothing is loaded: the last queue. */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            val saved = withContext(Dispatchers.IO) { graph.queueStore.load() } ?: error("Nothing to resume")
+            Log.i(TAG, "resumption: ${saved.tracks.size} items, index=${saved.index}, play=$isForPlayback")
+            if (isForPlayback && saved.positionMs > 0) onContinue(saved.tracks[saved.index].id.value)
+            MediaSession.MediaItemsWithStartPosition(saved.tracks.map(Track::toMediaItem), saved.index, saved.positionMs)
+        }
+
         /**
          * Only Myōon's own UI may set the sleep timer. The system, notification listeners and
          * cars get the normal controls. Any other app may only press the transport buttons: it

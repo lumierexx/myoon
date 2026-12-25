@@ -29,7 +29,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class QueueEntry(
     val mediaId: String,
@@ -177,6 +181,43 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             c.play()
         }
     }
+
+    /** Plays the last queue again; false when there is nothing to continue. */
+    suspend fun resumeLast(): Boolean {
+        awaitSong { true } ?: return false
+        if (!_state.value.showsPause) togglePlay()
+        return true
+    }
+
+    /**
+     * A song opened from a link. Songs this phone knows keep their stored details. When the
+     * details cannot be read in time it is still tried, so the error card can say why (login,
+     * bot check, connection), and they are filled in once it plays.
+     */
+    suspend fun playLinked(id: TrackId) {
+        val app = getApplication<Application>()
+        val graph = app.appGraph
+        val placeholder = app.getString(R.string.link_song)
+        val stored = runCatching { graph.library.knownTrack(id) }.getOrNull()?.takeIf { it.title != placeholder }
+        // Apart from this coroutine: the page read cannot be cancelled, only no longer waited for.
+        val track = stored ?: withTimeoutOrNull(LINK_WAIT_MS) { viewModelScope.async { graph.catalog.track(id) }.await() }
+        playTracks(listOf(track ?: Track(id, placeholder, "")), 0)
+        awaitSong { it == id.value }
+        if (track == null) viewModelScope.launch { completeLinked(id) }
+    }
+
+    private suspend fun completeLinked(id: TrackId) {
+        state.first { it.current?.mediaId != id.value || it.isPlaying }
+        val track = getApplication<Application>().appGraph.catalog.track(id) ?: return
+        withController { c ->
+            val at = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == id.value }
+            if (at != null) c.replaceMediaItem(at, track.toMediaItem())
+        }
+    }
+
+    /** Waits until a song accepted by [match] is loaded (the last queue comes back after the start). */
+    suspend fun awaitSong(match: (String) -> Boolean): QueueEntry? =
+        withTimeoutOrNull(4_000) { state.mapNotNull { it.current }.first { match(it.mediaId) } }
 
     /** Plays an Auto-DJ station's opening queue (built by [com.lumierexx.myoon.data.AutoDjController]). */
     fun playStation(tracks: List<Track>) = withController { c ->
@@ -333,6 +374,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "MyoonPlayback"
+
+        /** How long a link waits for the song's details before it plays without them. */
+        const val LINK_WAIT_MS = 6_000L
 
         /** The provider's reason (from the service) or, failing that, the player's error code. */
         fun reasonOf(error: PlaybackException, extras: Bundle): Reason {

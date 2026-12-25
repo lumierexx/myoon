@@ -57,7 +57,14 @@ import com.lumierexx.myoon.ui.components.DeviceSongProblem
 import com.lumierexx.myoon.ui.library.rememberDeviceAccess
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import android.widget.Toast
+import com.lumierexx.myoon.AppRequest
+import com.lumierexx.myoon.core.importing.MusicLink
 import com.lumierexx.myoon.core.model.CatalogArtist
+import com.lumierexx.myoon.core.model.CatalogCollection
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emptyFlow
 import com.lumierexx.myoon.core.model.CatalogItem
 import com.lumierexx.myoon.ui.browse.BrowseActions
 import com.lumierexx.myoon.ui.browse.BrowsePage
@@ -135,7 +142,7 @@ import dev.chrisbanes.haze.rememberHazeState
 /** App shell: Beranda, Cari and Koleksi under the floating dock; Pemutar, Profil and Tentang on top. */
 @UnstableApi
 @Composable
-fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryViewModel, prefs: LocalPrefs) {
+fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryViewModel, prefs: LocalPrefs, requests: Flow<AppRequest> = emptyFlow()) {
     val state by vm.state.collectAsStateWithLifecycle()
     // Read only by the seek bar (and Lanjutkan on tap), so the tick does not recompose the shell.
     val position = vm.position.collectAsStateWithLifecycle()
@@ -273,6 +280,62 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         openPlaylistId = playlist
         profileOpen = false
         tab = DockTab.Collection
+    }
+
+    // Opened by a shortcut, the widget or a link: go there from whatever was open.
+    var focusSearch by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    LaunchedEffect(requests) {
+        fun say(text: Int) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        fun leaveTo(target: DockTab?) {
+            signInOpen = false
+            lyricsOpen = false
+            eqOpen = false
+            aboutOpen = false
+            profileOpen = false
+            recapOpen = false
+            playerOpen = false
+            browseVm.closeAll()
+            addTarget = null
+            if (target != null) tab = target
+        }
+        requests.collectLatest { request ->
+            when (request) {
+                AppRequest.Player -> if (vm.awaitSong { true } != null) {
+                    leaveTo(null)
+                    playerOpen = true
+                }
+                AppRequest.Resume -> if (vm.resumeLast()) {
+                    leaveTo(null)
+                    playerOpen = true
+                } else {
+                    say(R.string.shortcut_nothing)
+                }
+                AppRequest.Search -> {
+                    leaveTo(DockTab.Search)
+                    focusSearch = true
+                }
+                AppRequest.Liked -> {
+                    leaveTo(null)
+                    openCollection(CollectionFilter.Liked)
+                }
+                AppRequest.AutoDj -> leaveTo(DockTab.AutoDj)
+                AppRequest.UnknownLink -> say(R.string.link_unknown)
+                is AppRequest.Link -> when (val link = request.link) {
+                    is MusicLink.Song -> {
+                        say(R.string.link_opening)
+                        leaveTo(null)
+                        vm.playLinked(link.id)
+                        // Unless something else was opened while it loaded.
+                        if (!profileOpen && !signInOpen && browseVm.pages.value.isEmpty()) playerOpen = true
+                    }
+                    is MusicLink.Collection -> {
+                        leaveTo(null)
+                        openPage(CatalogCollection(link.listId, "", "", null, link.isAlbum))
+                    }
+                }
+            }
+        }
     }
 
     // Lists scroll under the dock: pad by the dock height plus 12 dp margin and a gap.
@@ -439,6 +502,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onRemoveHistory = search::removeHistory,
                             onClearHistory = search::clearHistory,
                             onOpen = ::openPage,
+                            focusField = focusSearch,
+                            onFieldFocused = { focusSearch = false },
                             onScope = search::setScope,
                             onPlay = vm::playTracks,
                             onAccount = { profileOpen = true },

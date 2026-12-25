@@ -161,7 +161,8 @@ object Mixer {
     private const val LIKE_WEIGHT = 3
     private val TITLE_ARTIST = Regex("""^\s*((?:[^\-–—(\[]|(?<=\S)-(?=\S)){1,60}?)\s+[-–—]\s+""")
     private val BRACKETS = Regex("""[(\[【][^)\]】]*[)\]】]""")
-    private val FEAT_TAIL = Regex("""(?<!\d)\s(feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE)
+    /** A bare "ft" after a number is feet ("6 ft Under"). */
+    private val FEAT_TAIL = Regex("""\s(feat\.?|ft\.|(?<!\d\s)ft|featuring)\s.*$""", RegexOption.IGNORE_CASE)
     private val DECORATIONS = listOf(
         """\s*[|｜][^|｜]*\b(official|lyrics?|lirik|video|audio|visuali[sz]er|mv)\b.*$""",
         """\s+official\s+((music|lyrics?|audio)\s+)?(video|audio|visuali[sz]er|mv|clip)\s*$""",

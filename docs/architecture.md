@@ -148,3 +148,10 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 1). Skem
 - **MediaSession:** UI Myōon dikenali dari UID. Sistem, pendengar notifikasi, dan mobil mendapat kontrol normal. Aplikasi lain hanya bisa menekan tombol transport, tanpa membaca antrean atau metadata dan tanpa menambah lagu.
 - **Jaringan:** cleartext dimatikan secara eksplisit, termasuk untuk Android 8.
 - **Dependensi:** `gradle/verification-metadata.xml` memuat SHA-256 tiap artefak. Checksum dicatat dari unduhan pertama, jadi menjaga dari perubahan sesudahnya. Setelah mengubah versi, jalankan ulang tugas build dan tes dengan `--write-verification-metadata sha256`, tambahkan `aapt2` untuk Windows dan macOS, lalu periksa diff-nya.
+
+## Pintu masuk dari luar aplikasi (1.2 C)
+
+- `AppRequest` menerjemahkan intent (pintasan, widget, `VIEW`, `SEND`) menjadi satu permintaan; `MainActivity` (`singleTask`) meneruskannya ke `MyoonAppUi`. Isi link diperiksa `MusicLink` di `:core`: hanya host YouTube, ID video 11 karakter, dan ID daftar yang sah.
+- `PlaybackService` adalah `MediaLibraryService` tanpa katalog yang bisa dijelajahi. Alasannya hanya supaya panel media sistem bisa menawarkan lagu terakhir setelah HP dinyalakan ulang (`onPlaybackResumption`, isinya dari `QueueStore`).
+- `PlayButtonReceiver` memulai service dari tombol putar saat aplikasi tertutup, hanya kalau ada lagu untuk dilanjutkan; tanpa itu Android menghentikan aplikasi karena service tidak segera memutar.
+- `NowPlaying` menyimpan lagu terakhir di SharedPreferences, supaya widget dan receiver bisa membacanya tanpa service maupun database.

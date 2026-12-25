@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.core.importing.RemotePlaylist
 import com.lumierexx.myoon.core.model.CatalogArtist
 import com.lumierexx.myoon.core.model.CatalogCollection
 import com.lumierexx.myoon.core.model.CatalogItem
@@ -14,6 +15,7 @@ import com.lumierexx.myoon.core.model.TrackKind
 import com.lumierexx.myoon.core.provider.CatalogException
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
+import com.lumierexx.myoon.core.search.SearchScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -92,7 +94,20 @@ class BrowseViewModel(app: Application, private val saved: SavedStateHandle) : A
             val songs = try {
                 val tracks = when (val item = page.item) {
                     is CatalogArtist -> catalog.artistSongs(item.name)
-                    is CatalogCollection -> catalog.playlist(item.id).tracks.map { if (item.isAlbum) it.onAlbum(item) else it }
+                    is CatalogCollection -> {
+                        val remote = catalog.playlist(item.id)
+                        val named = item.completedBy(remote)
+                        // The square album cover is only in the search results.
+                        val square = if (named != item && named.isAlbum) {
+                            extra { catalog.browse("${named.name} ${named.owner}", SearchScope.Albums) }
+                                ?.firstOrNull { it is CatalogCollection && it.id == item.id }?.artworkUrl
+                        } else {
+                            null
+                        }
+                        val full = if (square != null) named.copy(artworkUrl = square) else named
+                        if (full != item) change(page.key) { it.copy(item = full) }
+                        remote.tracks.map { if (full.isAlbum) it.onAlbum(full) else it }
+                    }
                 }
                 if (tracks.isEmpty()) PageSongs.Empty else PageSongs.Ready(tracks)
             } catch (e: CancellationException) {
@@ -134,6 +149,14 @@ class BrowseViewModel(app: Application, private val saved: SavedStateHandle) : A
     companion object {
         private const val KEY = "pages"
         private const val MAX_PAGES = 12
+
+        /** Opened from a link only the ID is known: name, maker and cover come with the songs. */
+        internal fun CatalogCollection.completedBy(remote: RemotePlaylist): CatalogCollection = if (name.isNotBlank()) this else copy(
+            name = remote.name,
+            owner = owner.ifBlank { remote.owner.ifBlank { if (isAlbum) remote.tracks.firstOrNull()?.artist.orEmpty() else "" } },
+            // An album page's own cover link expires, and its songs keep the cover in the library.
+            artworkUrl = artworkUrl ?: remote.artworkUrl.takeUnless { isAlbum } ?: remote.tracks.firstOrNull()?.artworkUrl,
+        )
 
         /** Album songs carry the album's square cover instead of a video thumbnail, and its name. */
         internal fun Track.onAlbum(album: CatalogCollection) = copy(

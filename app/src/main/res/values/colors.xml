@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="myoon_background">#FF0B0B0C</color>
+    <!-- Widget and shortcuts, same values as the app theme. -->
+    <color name="widget_surface">#FF121214</color>
+    <color name="widget_silver">#FFC0C4CC</color>
+    <color name="widget_text">#FFF5F5F7</color>
+    <color name="widget_text_secondary">#FFA0A0A8</color>
 </resources>

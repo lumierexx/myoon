@@ -2,6 +2,7 @@
 package com.lumierexx.myoon
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -19,6 +20,8 @@ import com.lumierexx.myoon.ui.nav.MyoonAppUi
 import com.lumierexx.myoon.ui.player.PlayerViewModel
 import com.lumierexx.myoon.ui.search.SearchViewModel
 import com.lumierexx.myoon.ui.theme.MyoonTheme
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 @UnstableApi
@@ -31,6 +34,9 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* optional; playback works either way */ }
 
+    /** Shortcuts, widget taps and links, handled one by one by the shell. */
+    private val requests = Channel<AppRequest>(Channel.UNLIMITED)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Always dark: light system-bar icons on a transparent bar.
@@ -39,9 +45,17 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         requestNotificationPermissionIfNeeded()
+        // Not again when Android rebuilds the screen.
+        if (savedInstanceState == null) AppRequest.from(intent)?.let(requests::trySend)
+        val incoming = requests.receiveAsFlow()
         setContent {
-            MyoonTheme { MyoonAppUi(player, search, library, appGraph.prefs) }
+            MyoonTheme { MyoonAppUi(player, search, library, appGraph.prefs, incoming) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        AppRequest.from(intent)?.let(requests::trySend)
     }
 
     override fun onStart() {

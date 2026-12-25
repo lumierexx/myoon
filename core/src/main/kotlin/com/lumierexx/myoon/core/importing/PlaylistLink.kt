@@ -4,7 +4,14 @@ package com.lumierexx.myoon.core.importing
 import com.lumierexx.myoon.core.model.Track
 
 /** A playlist read from a link: its name, the songs that can be played, and how many were left out. */
-data class RemotePlaylist(val name: String, val tracks: List<Track>, val skipped: Int)
+data class RemotePlaylist(
+    val name: String,
+    val tracks: List<Track>,
+    val skipped: Int,
+    /** Its maker or the album's artist; empty when unknown. */
+    val owner: String = "",
+    val artworkUrl: String? = null,
+)
 
 /** Why a pasted text cannot be imported before anything is fetched. */
 enum class LinkProblem {
@@ -58,7 +65,8 @@ object PlaylistLink {
             .map { it.substringBefore('=') to it.substringAfter('=', "") }
             .firstOrNull { it.first == "list" }
             ?.second
-            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+            // A broken escape ("%zz") is no list ID.
+            ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
             ?.takeIf { it.isNotEmpty() }
     }
 }

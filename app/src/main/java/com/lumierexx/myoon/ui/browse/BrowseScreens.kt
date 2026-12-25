@@ -164,7 +164,8 @@ private fun AlbumScreen(page: BrowsePage, item: CatalogCollection, currentTrackI
                     Artwork(item.artworkUrl, Modifier.size(208.dp), RoundedCornerShape(Radius.x2l))
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         Text(
-                            item.name,
+                            // From a link the name arrives with the songs.
+                            item.name.ifBlank { stringResource(if (item.isAlbum) R.string.browse_album else R.string.browse_playlist) },
                             style = MyoonType.SectionHeading,
                             color = MyoonColors.TextPrimary,
                             textAlign = TextAlign.Center,

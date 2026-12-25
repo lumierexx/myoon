@@ -4,6 +4,7 @@ package com.lumierexx.myoon.data
 import androidx.room.withTransaction
 import com.lumierexx.myoon.core.discover.Played
 import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.data.db.LikedEntity
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.db.PlaylistEntity
@@ -35,6 +36,9 @@ class LibraryRepository(
     private val dao = db.library()
 
     // ---------------------------------------------------------------- liked
+
+    /** A song this phone already knows (library, history, queue), without the catalog. */
+    suspend fun knownTrack(id: TrackId): Track? = dao.track(id.value)?.toTrack()
 
     val likedTracks: Flow<List<Track>> = dao.likedTracks().map { it.map(TrackEntity::toTrack) }
     val likedIds: Flow<Set<String>> = dao.likedIds().map { it.toSet() }

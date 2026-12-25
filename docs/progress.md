@@ -540,3 +540,11 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - `BrowseViewModel` menyimpan tumpukan halaman (kembali satu per satu, tetap ada setelah proses dimatikan sistem). Halaman ini dan Recap sekarang di bawah dock, jadi mini player tetap terlihat.
 - Lagu album memakai sampul album yang persegi. "Simpan" membuat playlist lokal.
 - Layar album belum ada di desain final; disusun dari komponen yang ada.
+
+### 1.2 tahap C: widget, pintasan, panel media, link (2026-12-25)
+
+- **Widget** lagu saat ini (4×2, bisa diperkecil jadi satu baris): sampul, warna sampul, lagu sebelumnya, putar/jeda, berikutnya. Tanpa pustaka baru (`RemoteViews`).
+- **Pintasan ikon:** Cari lagu, Lanjutkan, Lagu disukai, Auto-DJ. Muncul setelah Myōon dibuka sekali.
+- **Panel media dan headset:** tombol putar melanjutkan antrean terakhir walaupun Myōon tertutup.
+- **Link:** lagu, album, dan playlist publik dari music.youtube.com, atau lewat "Bagikan" dari aplikasi lain. Link artis belum bisa. Android 12+ hanya membuka link langsung di Myōon kalau pengguna mengizinkannya di setelan aplikasi, karena situsnya bukan milik proyek ini; "Bagikan" selalu bisa.
+- Terbukti dari server asli: halaman album dari link mendapat nama, dan sampul perseginya ditemukan lewat pencarian album dengan ID yang sama.

@@ -393,4 +393,15 @@
     <string name="profile_crossfade_collections_on">Aktif · playlist dan Lagu Disukai ikut berbaur</string>
     <string name="profile_crossfade_collections_off">Mati · playlist diputar utuh tanpa berbaur</string>
     <string name="home_listen_again">Dengarkan Lagi</string>
+    <!-- Widget, icon shortcuts, links -->
+    <string name="widget_description">Lagu yang sedang diputar, dengan tombol putar, lagu sebelumnya, dan berikutnya.</string>
+    <string name="widget_empty">Ketuk untuk memilih lagu</string>
+    <string name="shortcut_search">Cari lagu</string>
+    <string name="shortcut_resume">Lanjutkan</string>
+    <string name="shortcut_liked">Lagu disukai</string>
+    <string name="shortcut_auto_dj">Auto-DJ</string>
+    <string name="shortcut_nothing">Belum ada lagu untuk dilanjutkan.</string>
+    <string name="link_opening">Membuka lagu…</string>
+    <string name="link_song">Lagu dari tautan</string>
+    <string name="link_unknown">Tautan ini tidak bisa dibuka di Myōon. Yang bisa: lagu, album, dan playlist publik.</string>
 </resources>

@@ -25,6 +25,7 @@ import com.lumierexx.myoon.data.lyrics.LyricsRepository
 import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.data.QueueStore
+import com.lumierexx.myoon.widget.NowPlaying
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.device.DeviceMusic
 import com.lumierexx.myoon.provider.RoutingProvider
@@ -50,6 +51,8 @@ class AppGraph(private val app: Context) {
 
     /** Outlives screens and the service: database writes started here always finish. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Home-screen widget: what plays now, for the service to publish. */
+    val nowPlaying by lazy { NowPlaying(app, appScope) }
     val database by lazy { MyoonDatabase.open(app) }
     val prefs by lazy { LocalPrefs(database, appScope, LocalPrefs.legacyPrefs(app)) }
     val library by lazy { LibraryRepository(database) }

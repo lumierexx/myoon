@@ -26,7 +26,13 @@ class CollectionsLiveTest {
             val songs = provider.playlist(c.id)
             println("${c.name} (${c.owner}): ${songs.tracks.size} songs, ${songs.skipped} skipped; " + songs.tracks.take(3).map { "${it.title} | ${it.artist} | ${it.durationMs}" })
             assertTrue(songs.tracks.isNotEmpty())
+            // Opened from a link, the page has only what the playlist itself says.
+            println("page: ${songs.name} | ${songs.owner} | ${songs.artworkUrl}")
+            assertTrue(songs.name.isNotBlank() && !songs.name.startsWith("Album ") && songs.artworkUrl != null)
         }
+        val linked = albums.first()
+        val byName = provider.browse("${linked.name} Hindia", SearchScope.Albums).filterIsInstance<CatalogCollection>()
+        println("square cover found by id: ${byName.any { it.id == linked.id }}")
         assertEquals(emptyList<Any>(), provider.browse("x", SearchScope.Songs))
     }
 }

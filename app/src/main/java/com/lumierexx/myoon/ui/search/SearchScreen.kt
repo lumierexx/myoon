@@ -68,6 +68,9 @@ import com.lumierexx.myoon.ui.components.FilterChip
 import com.lumierexx.myoon.ui.components.glassControl
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import com.lumierexx.myoon.core.model.CatalogItem
 import com.lumierexx.myoon.ui.browse.catalogItems
 import com.lumierexx.myoon.core.model.Track
@@ -106,10 +109,22 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
     onScope: (SearchScope) -> Unit = {},
     onOpen: (CatalogItem) -> Unit = {},
+    /** Opened by the "Cari lagu" shortcut: the keyboard comes up at once. */
+    focusField: Boolean = false,
+    onFieldFocused: () -> Unit = {},
 ) {
     val field = rememberTextFieldState(state.query)
     val focus = LocalFocusManager.current
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect(onQueryChange) }
+
+    val fieldFocus = remember { FocusRequester() }
+    LaunchedEffect(focusField) {
+        if (!focusField) return@LaunchedEffect
+        // The field must be on screen first.
+        withFrameNanos { }
+        runCatching { fieldFocus.requestFocus() }
+        onFieldFocused()
+    }
 
     val submit: (String) -> Unit = { text ->
         field.setTextAndPlaceCursorAtEnd(text)
@@ -129,7 +144,7 @@ fun SearchScreen(
                 PageHeader(stringResource(R.string.search_title)) { AccountButton(onAccount) }
             }
             item(key = "field") {
-                SearchField(field, onSubmit = { submit(field.text.toString()) }, onVoice = submit)
+                SearchField(field, onSubmit = { submit(field.text.toString()) }, onVoice = submit, focus = fieldFocus)
                 Spacer(Modifier.height(Space.lg))
             }
             // Chips once a search ran: Semua (songs and uploads), one kind of song, or pages.
@@ -177,7 +192,7 @@ private fun Modifier.liveRegionPolite() = semantics { liveRegion = LiveRegionMod
 
 /** `searchbar-standard`: #121214, 1 dp outline (silver when focused), 48 dp: search · input · clear · mic. */
 @Composable
-private fun SearchField(field: TextFieldState, onSubmit: () -> Unit, onVoice: (String) -> Unit) {
+private fun SearchField(field: TextFieldState, onSubmit: () -> Unit, onVoice: (String) -> Unit, focus: FocusRequester) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val border by animateColorAsState(if (focused) MyoonColors.Primary else MyoonColors.Outline, label = "searchBorder")
@@ -213,7 +228,7 @@ private fun SearchField(field: TextFieldState, onSubmit: () -> Unit, onVoice: (S
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Search),
                 onKeyboardAction = { onSubmit() },
                 interactionSource = interaction,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = a11y },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = a11y },
             )
         }
         if (field.text.isNotEmpty()) {

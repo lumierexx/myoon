@@ -266,7 +266,14 @@ class YouTubeMusicProvider(
             }
             val kept = tracks.values.take(MAX_PLAYLIST_SONGS)
             remember(kept)
-            RemotePlaylist(name, kept, skipped + (tracks.size - kept.size))
+            RemotePlaylist(
+                name = name.replace(ALBUM_PREFIX, ""),
+                tracks = kept,
+                skipped = skipped + (tracks.size - kept.size),
+                // Albums have no maker in the page header.
+                owner = runCatching { extractor.uploaderName }.getOrNull().orEmpty().removeSuffix(TOPIC_SUFFIX),
+                artworkUrl = runCatching { bestImage(extractor.thumbnails) }.getOrNull(),
+            )
         } catch (e: Exception) {
             // Bot checks and login stay as they are; "not available" means private or removed here.
             val reason = failureReason(e).let { if (it == StreamResolveException.Reason.UNAVAILABLE) StreamResolveException.Reason.NOT_FOUND else it }
@@ -348,6 +355,8 @@ class YouTubeMusicProvider(
         private const val TOPIC_SUFFIX = " - Topic"
         private const val MAX_SUGGESTIONS = 6
         private const val FALLBACK_TTL_MS = 60 * 60 * 1000L
+        /** "Album – Title" on the page of an album. */
+        private val ALBUM_PREFIX = Regex("^Album [–-] ")
         private val LIST_ID = Regex("[?&]list=([A-Za-z0-9_-]+)")
         private val EXPIRE = Regex("[?&]expire=(\\d+)")
 
