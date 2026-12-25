@@ -89,6 +89,9 @@ fun FloatingDock(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     onExpand: () -> Unit = {},
+    /** Placed on the mini player and on its cover: the shell's drag and measuring. */
+    miniModifier: Modifier = Modifier,
+    miniCoverModifier: Modifier = Modifier,
 ) {
     val folded = compact && miniPlayer != null
     val progress = remember { Animatable(0f) }
@@ -136,7 +139,8 @@ fun FloatingDock(
                     onOpenPlayer,
                     accent = rememberCoverAccent(miniPlayer.artworkUrl),
                     compactProgress = p,
-                    modifier = Modifier.layoutId(MINI),
+                    modifier = Modifier.layoutId(MINI).then(miniModifier),
+                    coverModifier = miniCoverModifier,
                 )
             }
             if (folded) {
@@ -197,6 +201,7 @@ fun MiniPlayer(
     accent: Color = MyoonColors.Primary,
     /** 0 = full dock, 1 = folded; read in draw only. */
     compactProgress: () -> Float = { 0f },
+    coverModifier: Modifier = Modifier,
 ) {
     Row(
         modifier
@@ -215,7 +220,7 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            Artwork(state.artworkUrl, Modifier.size(40.dp), CircleShape)
+            Artwork(state.artworkUrl, Modifier.size(40.dp).then(coverModifier), CircleShape)
             Box(Modifier.weight(1f)) {
             // Folded dock: title and artist on two lines instead of "title · artist" and status.
             Column(
@@ -263,6 +268,7 @@ fun MiniPlayer(
                 icon = Symbols.SkipNext,
                 contentDescription = stringResource(R.string.action_next),
                 onClick = onNext,
+                haptic = true,
                 iconSize = 24.dp,
                 tint = MyoonColors.TextSecondary,
             )

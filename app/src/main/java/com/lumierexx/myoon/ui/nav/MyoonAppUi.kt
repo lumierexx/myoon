@@ -44,6 +44,18 @@ import androidx.compose.ui.platform.LocalContext
 import com.lumierexx.myoon.appGraph
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.toSize
+import com.lumierexx.myoon.ui.player.FLING
+import com.lumierexx.myoon.ui.player.HAND_OVER
+import com.lumierexx.myoon.ui.player.handOver
+import com.lumierexx.myoon.ui.player.PlayerMotion
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -142,6 +154,17 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     }
     var tab by rememberSaveable { mutableStateOf(DockTab.Home) }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
+    val motionScope = rememberCoroutineScope()
+    val motion = remember { PlayerMotion(playerOpen, motionScope) }
+    LaunchedEffect(playerOpen) { motion.show(playerOpen) }
+    val haptics = LocalHapticFeedback.current
+    val fling = with(LocalDensity.current) { FLING.toPx() }
+    // The finger let go of the mini player or of Pemutar.
+    fun releasePlayer(velocityY: Float) {
+        val open = motion.settle(playerOpen, velocityY, fling)
+        if (open != playerOpen) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        playerOpen = open
+    }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     var recapOpen by rememberSaveable { mutableStateOf(false) }
@@ -235,6 +258,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun close() { playerOpen = false }
             override fun togglePlay() = vm.togglePlay()
             override fun next() = vm.next()
+            override fun skipTo(index: Int) = vm.skipTo(index)
             override fun previous() = vm.previous()
             override fun seekToFraction(fraction: Float) = vm.seekToFraction(fraction)
             override fun toggleShuffle() = vm.toggleShuffle()
@@ -485,6 +509,16 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onOpenPlayer = { playerOpen = true },
                     compact = dockScroll.compact && !talkBack && !profileOpen,
                     onExpand = dockScroll::expand,
+                    // Pulling the mini player up opens Pemutar out of it.
+                    miniModifier = Modifier
+                        .onGloballyPositioned { motion.mini = Rect(it.positionInWindow(), it.size.toSize()) }
+                        .draggable(
+                            rememberDraggableState { motion.dragBy(it) },
+                            Orientation.Vertical,
+                            onDragStopped = { releasePlayer(it) },
+                        )
+                        .handOver(motion),
+                    miniCoverModifier = Modifier.onGloballyPositioned { motion.cover = Rect(it.positionInWindow(), it.size.toSize()) },
                 )
             }
 
@@ -551,12 +585,12 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 AboutScreen(lightMode = lightMode, onLightModeChange = prefs::setLightMode, onBack = { aboutOpen = false })
             }
 
-            AnimatedVisibility(
-                visible = playerOpen && current != null,
-                enter = slideInVertically(tween(250)) { it },
-                exit = slideOutVertically(tween(220)) { it },
-            ) {
+            if ((playerOpen || motion.visible) && current != null) {
                 PlayerScreen(
+                    // Pemutar grows out of the mini player, its cover out of the round one.
+                    modifier = Modifier.expandFromCard({ motion.progress }, { motion.mini }, 32.dp, fadeSpeed = HAND_OVER),
+                    motion = motion,
+                    onRelease = ::releasePlayer,
                     state = state,
                     position = position,
                     liked = current?.mediaId in libraryState.likedIds,

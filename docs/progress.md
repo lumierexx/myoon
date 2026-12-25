@@ -522,3 +522,11 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - **Lirik:** hiasan judul ("| Official Lyric Video", "- Remastered 2011") dibersihkan, artis dengan "and" diterima, lirik berwaktu didahulukan, dan `.lrc` UTF-16/BOM terbaca. Jawaban "tidak ada" dari aturan lama ditanyakan ulang.
 - **Koleksi dan akun:** menyukai file lokal tidak lagi mengirim ID-nya ke akun. "Di perangkat" memindai setelah izin diberikan dari Pengaturan. Cadangan mencocokkan lagu lokal menurut judul, artis, dan durasi; yang tidak ada dilewati dan disebutkan. Login yang ditutup di tengah pemeriksaan dibatalkan. Rotasi tidak lagi memulai ulang layar.
 - Tes `:core` 80, `:provider-youtube` 8 (4 uji jaringan dilewati), `:app` 64 lulus. **Belum diuji di HP.**
+
+### 1.2 tahap A: gerakan (2026-12-25)
+
+- Kunci fitur dibuka pengguna untuk 1.2. Tampilan diam tidak berubah; yang baru hanya gerakannya.
+- `PlayerMotion` (0 = mini player, 1 = Pemutar) digerakkan jari atau pegas dan hanya dibaca saat menggambar. Kotak Pemutar tumbuh dari mini player, sampulnya dari lingkaran 40 dp.
+- Sampul Pemutar bisa digeser ke lagu sebelum/sesudahnya menurut urutan putar (termasuk acak). Lagu yang dijeda tetap dijeda.
+- Getaran singkat di suka, putar, ganti lagu, acak, dan ulang; mengikuti setelan getaran sentuh sistem.
+- Tes: `PlayerMotionTest` dan `PlayerGestureTest` (sentuhan nyata di Robolectric, dengan gambar tiap posisi). **Kelancaran, getaran, dan kaca di HP belum diuji.**

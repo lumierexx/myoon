@@ -16,4 +16,7 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 7 | **Lirik** LRCLIB: sinkron, biasa, memuat, kosong, error, cache; tanpa Terjemahan | Selesai |
 | 8 | **Rilis 1.0.0**: rapikan beda dari desain, Tentang, lisensi, README, APK rilis bertanda tangan, suite instrumentasi | Selesai (2026-12-17) |
 | 1.1 | Login YouTube Music opsional (WebView, cookie AES-GCM + Keystore), crossfade, normalisasi volume, equalizer, halaman artis, Recap, musik di perangkat | Beta, dirilis 2026-12-21 sebagai `v1.1.0-beta` |
-| 1.1.1 | Lagu lebih cepat mulai, pemeriksaan kategori tidak berulang, lint bersih | Siap diuji di HP; fitur dikunci |
+| 1.1.1 | Lagu lebih cepat mulai, pemeriksaan kategori tidak berulang, lint bersih | Siap diuji di HP; perbaikan bug saja |
+| 1.2 A | Gerakan: tarik mini player jadi Pemutar dan kembali, geser sampul untuk ganti lagu, sampul membesar dari mini player, getaran halus | Selesai di laptop; belum diuji di HP |
+| 1.2 B | Halaman album, album dan single di halaman artis, Cari album/artis/playlist | Belum |
+| 1.2 C | Widget, pintasan ikon, lanjut dari panel media, buka link YouTube Music | Belum |

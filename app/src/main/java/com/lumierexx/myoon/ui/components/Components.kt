@@ -57,6 +57,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -80,15 +82,23 @@ fun IconButton48(
     background: Modifier = Modifier,
     /** Cross-fade and scale between icons when [icon] changes (play/pause and other toggles). */
     animateIcon: Boolean = false,
+    /** A light tick when tapped, for buttons that change something: toggles, play and skip. */
+    haptic: Boolean = animateIcon,
 ) {
     val press = rememberPressSource()
+    val haptics = LocalHapticFeedback.current
+    val tap = {
+        // Off with the system's touch vibration setting.
+        if (haptic) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        onClick()
+    }
     Box(
         modifier
             .size(size)
             .pressScale(press)
             .then(background)
             .clip(CircleShape)
-            .clickable(press, LocalIndication.current, onClick = onClick, role = Role.Button, onClickLabel = null)
+            .clickable(press, LocalIndication.current, onClick = tap, role = Role.Button, onClickLabel = null)
             .then(if (contentDescription != null) Modifier.semanticsLabel(contentDescription) else Modifier),
         contentAlignment = Alignment.Center,
     ) {

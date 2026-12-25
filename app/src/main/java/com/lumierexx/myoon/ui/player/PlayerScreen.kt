@@ -57,6 +57,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -104,6 +120,8 @@ interface PlayerActions {
     fun togglePlay()
     fun next()
     fun previous()
+    /** Goes to this place in the queue without starting a paused player. */
+    fun skipTo(index: Int)
     fun seekToFraction(fraction: Float)
     fun toggleShuffle()
     fun cycleRepeat()
@@ -136,6 +154,9 @@ fun PlayerScreen(
     liked: Boolean,
     actions: PlayerActions,
     modifier: Modifier = Modifier,
+    /** Opening out of the mini player and being pulled back down; null: always fully open. */
+    motion: PlayerMotion? = null,
+    onRelease: (velocityY: Float) -> Unit = {},
     /** "Pratinjau lirik" card under the utility row; empty when the song has no lyrics. */
     lyricsCard: @Composable () -> Unit = {},
 ) {
@@ -144,6 +165,14 @@ fun PlayerScreen(
     val context = LocalContext.current
     // Atmosphere (tint and first wave) follows the cover; controls stay silver.
     val atmosphere = rememberCoverAccent(current?.artworkUrl)
+
+    val open = { motion?.progress ?: 1f }
+    // Controls appear once the cover has left its place in the mini player.
+    val reveal = Modifier.graphicsLayer { alpha = ((open() - 0.3f) / 0.5f).coerceIn(0f, 1f) }
+    val release by rememberUpdatedState(onRelease)
+    val pullDown = remember(motion) { motion?.let { m -> PullDown(m) { release(it) } } }
+    // A new song (or another place in the queue) starts with a centred cover.
+    val swipe = remember(state.currentIndex, current?.mediaId) { CoverSwipe() }
 
     // Liquid glass: the lyrics card refracts the moving background, the round buttons the cover.
     val outerGlass = LocalGlass.current
@@ -169,22 +198,24 @@ fun PlayerScreen(
         Column(
             Modifier
                 .fillMaxSize()
+                .then(if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding(),
         ) {
-            Box(Modifier.fillMaxWidth().height(380.dp)) {
+            Box(Modifier.fillMaxWidth().height(380.dp).swipeCover(state, swipe, actions::skipTo)) {
                 val heroHaze = rememberHazeState()
-                Hero(state, heroHaze, if (liquidOn) heroBackdrop else null)
+                Hero(state, swipe, open, { motion?.coverStart }, heroHaze, if (liquidOn) heroBackdrop else null)
                 // Cover-sampled tint, 520 dp: over the artwork, under the controls (HTML z-order).
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .wrapContentHeight(Alignment.Top, unbounded = true)
                         .requiredHeight(520.dp)
+                        .then(reveal)
                         .background(Brush.verticalGradient(listOf(atmosphere.copy(alpha = 0.14f), MyoonColors.Surface.copy(alpha = 0f)))),
                 )
                 HeroOverlay(
-                    state, liked, actions, heroHaze, if (liquidOn) heroBackdrop else null,
+                    state, liked, actions, heroHaze, if (liquidOn) heroBackdrop else null, reveal,
                     options = listOfNotNull(
                         MenuItem(stringResource(R.string.action_add_to_playlist), Symbols.PlaylistAdd) { actions.addToPlaylist() },
                         MenuItem(
@@ -199,7 +230,7 @@ fun PlayerScreen(
                 )
             }
             Column(
-                Modifier.padding(horizontal = Space.page).padding(bottom = Space.xl),
+                reveal.padding(horizontal = Space.page).padding(bottom = Space.xl),
                 verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError, autoResume = it.autoResume) }
@@ -237,7 +268,7 @@ fun PlayerScreen(
 
 /** 380 dp artwork with the obsidian fade (the blur source of the glass buttons). */
 @Composable
-private fun Hero(state: PlayerUiState, heroHaze: HazeState, heroBackdrop: LayerBackdrop?) {
+private fun Hero(state: PlayerUiState, swipe: CoverSwipe, open: () -> Float, coverStart: () -> Rect?, heroHaze: HazeState, heroBackdrop: LayerBackdrop?) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -254,9 +285,9 @@ private fun Hero(state: PlayerUiState, heroHaze: HazeState, heroBackdrop: LayerB
                 )
             },
     ) {
-        Artwork(state.current?.artworkUrl, Modifier.fillMaxSize(), RectangleShape, px = Covers.HERO_PX)
+        Box(Modifier.fillMaxSize().growFromMini(open, coverStart)) { SwipeCovers(state, swipe) }
         Box(
-            Modifier.fillMaxSize().background(
+            Modifier.fillMaxSize().graphicsLayer { alpha = open() }.background(
                 Brush.verticalGradient(
                     0f to MyoonColors.Surface.copy(alpha = 0.32f),
                     0.32f to MyoonColors.Surface.copy(alpha = 0f),
@@ -267,12 +298,75 @@ private fun Hero(state: PlayerUiState, heroHaze: HazeState, heroBackdrop: LayerB
     }
 }
 
+/** The current cover with its neighbours in play order waiting left and right of it. */
+@Composable
+private fun SwipeCovers(state: PlayerUiState, swipe: CoverSwipe) {
+    // Two songs on repeat have the same neighbour on both sides.
+    val places = listOf(-1 to state.previousIndex, 0 to state.currentIndex, 1 to state.nextIndex).filter { (side, i) -> side == 0 || i >= 0 }
+    places.forEach { (side, index) ->
+        val entry = state.queue.getOrNull(index)
+        // Same key as neighbour and as current song: its picture is kept, not loaded again.
+        key(index, places.count { it.second == index && it.first < side }) {
+            Artwork(
+                entry?.artworkUrl,
+                Modifier.fillMaxSize().graphicsLayer {
+                    translationX = swipe.offset + side * size.width
+                    alpha = if (side == 0 || swipe.offset != 0f) 1f else 0f
+                },
+                RectangleShape,
+                px = Covers.HERO_PX,
+            )
+        }
+    }
+}
+
+/** Swiping the cover: left for the next song, right for the previous one. */
+@Composable
+private fun Modifier.swipeCover(state: PlayerUiState, swipe: CoverSwipe, onSkip: (Int) -> Unit): Modifier {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val fling = with(LocalDensity.current) { FLING.toPx() }
+    var width by remember { mutableIntStateOf(0) }
+    val now by rememberUpdatedState(state)
+    val current by rememberUpdatedState(swipe)
+    var settling by remember { mutableStateOf<Job?>(null) }
+    val drag = rememberDraggableState { dx -> current.dragBy(dx, now.previousIndex >= 0, now.nextIndex >= 0) }
+    return this
+        .onSizeChanged { width = it.width }
+        .draggable(
+            drag,
+            Orientation.Horizontal,
+            onDragStarted = {
+                settling?.cancel()
+                current.start()
+            },
+            onDragStopped = { velocity ->
+                val s = current
+                val step = MotionMath.swipe(s.offset, width.toFloat(), velocity, fling, now.previousIndex >= 0, now.nextIndex >= 0)
+                val target = if (step > 0) now.nextIndex else now.previousIndex
+                settling = scope.launch {
+                    if (step != 0) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        s.animateTo(-step * width.toFloat(), velocity)
+                        onSkip(target)
+                        // The new song replaces [s] at once. Still here: the player did not follow.
+                        delay(1_000)
+                    }
+                    s.animateTo(0f, if (step == 0) velocity else 0f)
+                }
+            },
+        )
+}
+
+/** Speed that decides a swipe or a pull by itself, per second. */
+internal val FLING = 600.dp
+
 /** Floating glass top bar and the track info at the bottom of the hero. */
 @Composable
-private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, heroBackdrop: LayerBackdrop?, options: List<MenuItem>) {
+private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, heroBackdrop: LayerBackdrop?, reveal: Modifier, options: List<MenuItem>) {
     val current = state.current
     val glass = LocalGlass.current
-    Box(Modifier.fillMaxWidth().height(380.dp)) {
+    Box(Modifier.fillMaxWidth().height(380.dp).then(reveal)) {
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = heroHaze, liquid = heroBackdrop, lens = true)) {
             Row(
                 Modifier
@@ -379,10 +473,11 @@ private fun PrimaryControls(state: PlayerUiState, actions: PlayerActions, onTime
             Symbols.Shuffle,
             shuffleLabel,
             actions::toggleShuffle,
+            haptic = true,
             iconSize = 22.dp,
             tint = if (state.shuffle) MyoonColors.Primary else MyoonColors.TextSecondary,
         )
-        IconButton48(Symbols.SkipPreviousFilled, stringResource(R.string.action_previous), actions::previous, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
+        IconButton48(Symbols.SkipPreviousFilled, stringResource(R.string.action_previous), actions::previous, haptic = true, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
         IconButton48(
             if (state.showsPause) Symbols.PauseFilled else Symbols.PlayArrowFilled,
             stringResource(if (state.showsPause) R.string.action_pause else R.string.action_play),
@@ -393,7 +488,7 @@ private fun PrimaryControls(state: PlayerUiState, actions: PlayerActions, onTime
             background = Modifier.background(MyoonColors.Primary, CircleShape),
             animateIcon = true,
         )
-        IconButton48(Symbols.SkipNextFilled, stringResource(R.string.action_next), actions::next, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
+        IconButton48(Symbols.SkipNextFilled, stringResource(R.string.action_next), actions::next, haptic = true, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
         val timer = state.sleepTimer
         IconButton48(
             Symbols.Timer,
@@ -428,6 +523,7 @@ private fun UtilityRow(state: PlayerUiState, actions: PlayerActions, onShare: ()
                 if (state.repeatMode == Player.REPEAT_MODE_ONE) Symbols.RepeatOne else Symbols.Repeat,
                 repeatLabel,
                 actions::cycleRepeat,
+                haptic = true,
                 tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MyoonColors.TextSecondary else MyoonColors.Primary,
             )
             if (state.current != null) IconButton48(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), actions::addToPlaylist)

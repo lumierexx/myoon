@@ -68,6 +68,9 @@ data class PlayerUiState(
     val library: List<Track> = emptyList(),
     val queue: List<QueueEntry> = emptyList(),
     val currentIndex: Int = -1,
+    /** Neighbours in play order (shuffle and repeat included), -1 when there is none. */
+    val previousIndex: Int = -1,
+    val nextIndex: Int = -1,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     val shuffle: Boolean = false,
@@ -226,6 +229,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun previous() = withController { it.seekToPrevious() }
 
+    /** The swiped-in cover's song; a paused player stays paused. */
+    fun skipTo(index: Int) = withController { c -> if (index in 0 until c.mediaItemCount) c.seekToDefaultPosition(index) }
+
     fun seekToFraction(fraction: Float) = withController { c ->
         val duration = c.duration.takeIf { it > 0 } ?: _state.value.durationMs
         val target = (duration * fraction).toLong()
@@ -308,6 +314,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 queue = queue,
                 currentIndex = if (queue.isEmpty()) -1 else p.currentMediaItemIndex,
+                previousIndex = p.previousMediaItemIndex.takeIf { i -> i in queue.indices } ?: -1,
+                nextIndex = p.nextMediaItemIndex.takeIf { i -> i in queue.indices } ?: -1,
                 isPlaying = p.isPlaying,
                 isBuffering = p.playbackState == Player.STATE_BUFFERING,
                 shuffle = p.shuffleModeEnabled,
