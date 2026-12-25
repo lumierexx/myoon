@@ -133,6 +133,15 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun unexpectedErrorDuringSignInStillWipesTheWebView() = runTest {
+        val repo = repo(SoftCipher(), Catalog().apply { nameAnswer = { error("unexpected answer") } })
+        assertEquals(AccountProblem.Unknown, repo.completeLogin(cookies))
+        assertEquals(AccountState.SignedOut, repo.state.value)
+        assertFalse(file.exists())
+        assertEquals(1, webWipes)
+    }
+
+    @Test
     fun unreadableFileIsWipedAndExpiredSessionSignsOut() = runTest {
         file.writeBytes(ByteArray(40) { 7 })
         val cipher = SoftCipher()

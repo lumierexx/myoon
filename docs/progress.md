@@ -505,3 +505,10 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Ukuran di laptop** (`ResolveTimingLiveTest`, 2 lagu, tanpa memutar): lagu pertama 1.315–2.252 ms tanpa persiapan koneksi, 568–777 ms dengan persiapan (masing-masing 3 kali). Resolve berikutnya 1.167 ms sebelum dan 416–710 ms sesudah perubahan.
 - **Tes laptop:** `:core`, `:provider-youtube`, dan `:app` lulus. `lintDebug` lulus (sebelumnya 27 error anotasi Media3 di `Crossfader`).
 - **Belum diuji di HP.**
+
+### 1.1.1: audit keamanan (2026-12-25)
+
+- Ditutup: sisa cookie login yang batal, penyaring alamat login yang terlalu longgar, tangkapan layar saat login, file cadangan berbahaya, akses aplikasi lain ke antrean, dan dependensi tanpa checksum. Rinciannya di [arsitektur](architecture.md).
+- Terbukti sebelum perbaikan: judul 3 juta karakter di file cadangan membuat Lagu Disukai gagal dibaca (`SQLiteBlobTooBigException`), dan `accounts.google.x.com` lolos penyaring.
+- **HP uji (Android 16), 1.1.1 sebelum audit:** setelah pasang baru, lagu pertama bersuara sekitar 1,3 detik sesudah perintah putar (satu lagu).
+- Tes `:core`, `:provider-youtube`, `:app`, dan `lintDebug` lulus. Build dengan checksum yang diubah ditolak. Login, tombol headset, dan notifikasi belum diuji di HP.

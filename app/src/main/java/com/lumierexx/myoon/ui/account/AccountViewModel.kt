@@ -57,6 +57,7 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
     private var openJob: Job? = null
 
     init {
+        viewModelScope.launch { app.appGraph.webLogin.clearLeftovers() }
         viewModelScope.launch {
             account.load()
             account.state.collect { s ->
@@ -116,6 +117,14 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
             val tracks = attempt { account.playlistTracks(playlist.id) }
             _ui.update { if (it.open?.first?.id == playlist.id) it.copy(open = playlist to tracks) else it }
         }
+    }
+
+    /** Before the sign-in page: no earlier session is left in the WebView. */
+    suspend fun prepareLogin() = app.appGraph.webLogin.begin()
+
+    /** The sign-in page is gone (closed, refused or finished): nothing of it stays, even if this screen does not. */
+    fun leaveLogin() {
+        app.appGraph.appScope.launch { app.appGraph.webLogin.clear() }
     }
 
     /** Called by the sign-in screen with the cookies its page left; [onDone] gets null on success. */

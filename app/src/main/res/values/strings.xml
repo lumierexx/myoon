@@ -349,7 +349,7 @@
     <string name="account_failed_network">Koneksi terputus saat memeriksa akun. Tidak ada yang disimpan. Coba lagi nanti.</string>
     <string name="account_sign_out">Keluar dari akun</string>
     <string name="account_sign_out_title">Keluar dari YouTube Music?</string>
-    <string name="account_sign_out_body">Cookie, kunci enkripsi, dan data halaman login dihapus dari HP ini. Koleksi lokal, riwayat, dan playlist di HP tetap ada.</string>
+    <string name="account_sign_out_body">Cookie, kunci enkripsi, dan data halaman login dihapus dari HP ini. Untuk mencabut sesinya di Google juga, buka Akun Google → Keamanan → Perangkat Anda. Koleksi lokal, riwayat, dan playlist di HP tetap ada.</string>
     <string name="account_signed_in_as">Masuk sebagai %1$s</string>
     <string name="account_unnamed">akun YouTube Music</string>
     <string name="account_profile_subtitle">YouTube Music · koleksi lokal tetap di HP ini</string>

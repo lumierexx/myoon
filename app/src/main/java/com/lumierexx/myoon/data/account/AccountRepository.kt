@@ -10,11 +10,14 @@ import com.lumierexx.myoon.core.provider.AccountProvider
 import com.lumierexx.myoon.core.provider.AccountHome
 import com.lumierexx.myoon.core.provider.AccountShelf
 import com.lumierexx.myoon.core.provider.AccountState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The optional YouTube Music sign-in. Everything works without it; search and streaming
@@ -54,23 +57,21 @@ class AccountRepository(
      */
     suspend fun completeLogin(cookies: String): AccountProblem? = lock.withLock {
         loaded = true
-        val name = try {
-            catalog.accountName(cookies)
-        } catch (e: AccountException) {
-            clearWebData()
-            return@withLock e.problem
-        }
-        val s = Session(name, cookies)
         try {
+            val s = Session(catalog.accountName(cookies), cookies)
             store.save(s)
+            session = s
+            _state.value = AccountState.SignedIn(s.name)
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AccountException) {
+            e.problem
         } catch (e: Exception) {
-            clearWebData()
-            return@withLock AccountProblem.Unknown
+            AccountProblem.Unknown
+        } finally {
+            withContext(NonCancellable) { clearWebData() }
         }
-        clearWebData()
-        session = s
-        _state.value = AccountState.SignedIn(name)
-        null
     }
 
     /** Wipes the cookies, the encryption key and the WebView's data. */
