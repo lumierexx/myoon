@@ -98,6 +98,7 @@ import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.components.OneLine
+import com.lumierexx.myoon.ui.components.DeviceSongProblem
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
 import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.Symbols
@@ -154,6 +155,8 @@ fun PlayerScreen(
     liked: Boolean,
     actions: PlayerActions,
     modifier: Modifier = Modifier,
+    /** Set when the current song is a file on the phone that cannot be opened. */
+    deviceProblem: DeviceSongProblem? = null,
     /** Opening out of the mini player and being pulled back down; null: always fully open. */
     motion: PlayerMotion? = null,
     onRelease: (velocityY: Float) -> Unit = {},
@@ -233,7 +236,7 @@ fun PlayerScreen(
                 reveal.padding(horizontal = Space.page).padding(bottom = Space.xl),
                 verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
-                state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError, autoResume = it.autoResume) }
+                state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError, autoResume = it.autoResume, device = deviceProblem) }
                 SeekBlock(state.durationMs, position, actions)
                 PrimaryControls(state, actions, onTimer = { sheet = Sheet.Timer })
                 UtilityRow(

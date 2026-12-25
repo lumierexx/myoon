@@ -36,8 +36,8 @@ class CoverSource(private val candidates: List<String>) {
         private set
     val url: String? get() = candidates.getOrNull(index)
 
-    /** Files on the device have no cover, or have one: asking again changes nothing. */
-    val retries: Boolean = candidates.any { it.startsWith("http") }
+    /** A file on the device answers at once: only worth asking again after a signal. */
+    val remote: Boolean = candidates.any { it.startsWith("http") }
 
     fun onError() {
         if (index < candidates.lastIndex) index++ else failed = true
@@ -55,16 +55,16 @@ fun rememberCoverSource(url: String?, px: Int = Covers.DEFAULT_PX): CoverSource 
     val source = remember(url, px) { CoverSource(Covers.candidates(url, px)) }
     val online = LocalOnline.current
     // Runs only while a cover is missing.
-    if (source.failed && source.retries) {
+    if (source.failed) {
         LaunchedEffect(source, online) {
-            awaitCoverRetry(online, source.round)
+            awaitCoverRetry(online, if (source.remote) source.round else 1)
             source.again()
         }
     }
     return source
 }
 
-/** Waits until a failed cover is worth asking for again: [round] 0 soon, later rounds only once back online. */
+/** Waits until a failed cover is worth asking for again: [round] 0 soon, later rounds only after the next signal. */
 suspend fun awaitCoverRetry(online: StateFlow<Int>, round: Int) {
     if (round == 0) withTimeoutOrNull(FIRST_RETRY_MS) { online.drop(1).first() } else online.drop(1).first()
 }

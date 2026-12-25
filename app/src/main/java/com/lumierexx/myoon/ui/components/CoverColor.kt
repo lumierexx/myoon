@@ -52,8 +52,7 @@ fun rememberCoverAccent(artworkUrl: String?): Color {
             }
             if (result != null) break
             value = MyoonColors.Primary
-            if (candidates.none { it.startsWith("http") }) return@produceState
-            awaitCoverRetry(online, round++)
+            awaitCoverRetry(online, if (candidates.any { it.startsWith("http") }) round++ else 1)
         }
         val image = checkNotNull(result).image
         val argb = withContext(Dispatchers.Default) {

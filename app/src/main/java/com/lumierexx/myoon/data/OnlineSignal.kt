@@ -11,11 +11,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** Counts how often a working connection came (back), so pictures that failed offline load again. */
+/** Counts how often a working connection came (back), or audio access was allowed, so pictures that failed load again. */
 class OnlineSignal(context: Context) {
     private val _count = MutableStateFlow(0)
     val count: StateFlow<Int> = _count.asStateFlow()
     private var online = false
+
+    /** The phone's own files became readable. */
+    fun again() = _count.update { it + 1 }
 
     init {
         val callback = object : ConnectivityManager.NetworkCallback() {

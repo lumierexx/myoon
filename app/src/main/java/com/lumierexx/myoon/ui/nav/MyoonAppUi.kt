@@ -52,6 +52,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.toSize
+import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.components.DeviceSongProblem
+import com.lumierexx.myoon.ui.library.rememberDeviceAccess
+import androidx.compose.runtime.rememberUpdatedState
 import com.lumierexx.myoon.ui.player.FLING
 import com.lumierexx.myoon.ui.player.HAND_OVER
 import com.lumierexx.myoon.ui.player.handOver
@@ -144,7 +148,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val eq by prefs.eq.collectAsStateWithLifecycle()
     var eqOpen by rememberSaveable { mutableStateOf(false) }
     val deviceMusic = LocalContext.current.appGraph.deviceMusic
-    val online = LocalContext.current.appGraph.online.count
+    val onlineSignal = LocalContext.current.appGraph.online
+    val online = onlineSignal.count
     val deviceSongs by deviceMusic.songs.collectAsStateWithLifecycle()
     val deviceAsked by prefs.deviceAsked.collectAsStateWithLifecycle()
     // Already allowed: read the files once, so songs that are gone can be marked.
@@ -209,6 +214,26 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             playerOpen = false
             lyricsOpen = false
         }
+    }
+    // A file on the phone that does not play: say why, and offer the permission right there.
+    val access = rememberDeviceAccess(deviceAsked, prefs::setDeviceAsked)
+    val localSong = current?.mediaId?.startsWith(TrackId.LOCAL_PREFIX) == true
+    val deviceProblem = when {
+        !localSong || state.failure == null -> null
+        !access.granted && access.canAsk -> DeviceSongProblem.NoAccess(R.string.device_permission_allow, access.request)
+        !access.granted -> DeviceSongProblem.NoAccess(R.string.device_permission_settings, access.openSettings)
+        missingIds != null && current.mediaId !in missingIds -> DeviceSongProblem.Missing
+        else -> null
+    }
+    val onAccess by rememberUpdatedState {
+        onlineSignal.again()
+        if (localSong && state.failure != null) vm.retry()
+    }
+    var hadAccess by remember { mutableStateOf(access.granted) }
+    LaunchedEffect(access.granted) {
+        // Just allowed: play the song that was waiting for it and load the covers.
+        if (access.granted && !hadAccess) onAccess()
+        hadAccess = access.granted
     }
     // Lyrics are asked for only while Pemutar or Lirik is open, one song at a time.
     val lyricsWanted = playerOpen || lyricsOpen
@@ -490,7 +515,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     .onSizeChanged { dockPx = it.height },
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
-                state.failure?.let { PlaybackErrorCard(it.reason, vm::retry, vm::dismissError, autoResume = it.autoResume) }
+                state.failure?.let { PlaybackErrorCard(it.reason, vm::retry, vm::dismissError, autoResume = it.autoResume, device = deviceProblem) }
                 FloatingDock(
                     tabs = DockTab.entries,
                     // Over Profil no menu is active (design); a menu closes Profil.
@@ -591,6 +616,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     modifier = Modifier.expandFromCard({ motion.progress }, { motion.mini }, 32.dp, fadeSpeed = HAND_OVER),
                     motion = motion,
                     onRelease = ::releasePlayer,
+                    deviceProblem = deviceProblem,
                     state = state,
                     position = position,
                     liked = current?.mediaId in libraryState.likedIds,

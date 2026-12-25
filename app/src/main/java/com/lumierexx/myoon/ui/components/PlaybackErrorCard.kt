@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,13 @@ import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 
+/** What is wrong with a song from the phone's own files. */
+sealed interface DeviceSongProblem {
+    /** No access to audio files; [action] asks for it or opens the settings. */
+    data class NoAccess(@param:StringRes val label: Int, val action: () -> Unit) : DeviceSongProblem
+    data object Missing : DeviceSongProblem
+}
+
 /** Playback failure, shown above the dock and in Pemutar: reason, "Coba lagi", close. */
 @Composable
 fun PlaybackErrorCard(
@@ -35,8 +43,13 @@ fun PlaybackErrorCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     autoResume: Boolean = false,
+    device: DeviceSongProblem? = null,
 ) {
-    val text = failureText(reason, forSearch = false)
+    val text = when (device) {
+        is DeviceSongProblem.NoAccess -> FailureText(Symbols.Lock, R.string.fail_device_access_title, R.string.fail_device_access_body)
+        DeviceSongProblem.Missing -> FailureText(Symbols.Block, R.string.fail_device_missing_title, R.string.fail_device_missing_body)
+        null -> failureText(reason, forSearch = false)
+    }
     val shape = RoundedCornerShape(Radius.lg)
     Row(
         modifier
@@ -52,8 +65,8 @@ fun PlaybackErrorCard(
             Text(stringResource(text.title), style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
             Text(stringResource(if (autoResume && reason == Reason.NETWORK) R.string.fail_network_auto else text.body), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
             PillButton(
-                stringResource(R.string.action_retry),
-                onRetry,
+                stringResource((device as? DeviceSongProblem.NoAccess)?.label ?: R.string.action_retry),
+                (device as? DeviceSongProblem.NoAccess)?.action ?: onRetry,
                 modifier = Modifier.padding(top = Space.xs),
                 horizontalPadding = Space.lg,
             )

@@ -530,3 +530,5 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - Sampul Pemutar bisa digeser ke lagu sebelum/sesudahnya menurut urutan putar (termasuk acak). Lagu yang dijeda tetap dijeda.
 - Getaran singkat di suka, putar, ganti lagu, acak, dan ulang; mengikuti setelan getaran sentuh sistem.
 - Tes: `PlayerMotionTest` dan `PlayerGestureTest` (sentuhan nyata di Robolectric, dengan gambar tiap posisi). **Kelancaran, getaran, dan kaca di HP belum diuji.**
+- **HP uji (Android 16), 1.2.0-alpha1:** terpasang di atas 1.1.1 tanpa kehilangan data; 47 dari 4.094 frame terlambat (1,15%), tanpa crash. Getaran belum bisa dinilai.
+- **Ditemukan di HP:** lagu lokal gagal dengan "Terjadi kesalahan" karena izin audio belum diberikan. Sejak alpha2 kartu errornya menyebutkan izin dan menawarkan tombolnya; lagu diputar lagi dan sampul dimuat setelah diizinkan. File yang hilang juga disebutkan.

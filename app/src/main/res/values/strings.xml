@@ -112,6 +112,10 @@
     <string name="device_permission_body">Myōon perlu izin membaca file audio untuk menampilkan lagu yang sudah ada di HP ini. Hanya file audio yang dibaca, dan tidak ada yang dikirim ke mana pun.</string>
     <string name="device_permission_allow">Izinkan</string>
     <string name="device_permission_settings">Buka pengaturan</string>
+    <string name="fail_device_access_title">Izin musik belum diberikan</string>
+    <string name="fail_device_access_body">Lagu ini ada di HP-mu. Izinkan akses musik untuk memutarnya.</string>
+    <string name="fail_device_missing_title">File tidak ditemukan</string>
+    <string name="fail_device_missing_body">Lagu ini mungkin sudah dihapus atau dipindahkan dari HP.</string>
     <string name="device_loading">Membaca lagu di perangkat…</string>
     <string name="device_empty_title">Belum ada lagu di perangkat</string>
     <string name="device_empty_body">File audio 30 detik ke atas di HP ini akan muncul di sini.</string>
