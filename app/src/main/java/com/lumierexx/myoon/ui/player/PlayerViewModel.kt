@@ -148,8 +148,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A manual play: replaces the queue and ends a running Auto-DJ station. */
-    /** [collection]: started from a playlist or the liked songs (no crossfade unless allowed in Profil). */
+    /**
+     * A manual play: replaces the queue and ends a running Auto-DJ station.
+     * [collection]: started from a playlist or the liked songs (no crossfade unless allowed in Profil).
+     */
     fun playTracks(tracks: List<Track>, index: Int, collection: Boolean = false) = withController { c ->
         Log.i(TAG, "ui play index=$index of ${tracks.size} collection=$collection")
         val graph = getApplication<Application>().appGraph
@@ -201,6 +203,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         Toast.makeText(app, app.getString(text, title), Toast.LENGTH_SHORT).show()
     }
 
+    override fun onCleared() {
+        // Also stops the service from being held once nothing plays.
+        controller?.removeListener(listener)
+        controller = null
+        MediaController.releaseFuture(controllerFuture)
+    }
+
     fun togglePlay() = withController { c ->
         // Pausing while waiting for the network cancels the automatic resume.
         if (c.isPlaying || _state.value.waitingForNetwork) {
@@ -212,6 +221,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The service prepares again after an error, so a skip from any controller plays. */
     fun next() = withController { it.seekToNext() }
 
     fun previous() = withController { it.seekToPrevious() }

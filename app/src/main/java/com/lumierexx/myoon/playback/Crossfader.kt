@@ -242,6 +242,11 @@ class Crossfader(
         if (!playWhenReady) interrupt("paused")
     }
 
+    /** A call or the assistant silences the main player without pausing it: the ending must stop too. */
+    override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        if (playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) interrupt("suppressed")
+    }
+
     override fun onPlaybackStateChanged(playbackState: Int) {
         // Duration becomes known once the song is ready.
         if (playbackState == Player.STATE_READY && !fading && fadeMessage == null) reschedule()

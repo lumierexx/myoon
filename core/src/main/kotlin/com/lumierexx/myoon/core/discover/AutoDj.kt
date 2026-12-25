@@ -168,8 +168,7 @@ object AutoDj {
     }
 
     /** Whether to add songs: fewer than [REFILL_WHEN_LEFT] after the current one. */
-    fun needsRefill(itemCount: Int, currentIndex: Int): Boolean =
-        itemCount > 0 && itemCount - currentIndex - 1 < REFILL_WHEN_LEFT
+    fun needsRefill(songsLeft: Int): Boolean = songsLeft < REFILL_WHEN_LEFT
 
     /** Seeds for the next batch: the two latest songs of the station, then its base song. */
     fun refillSeeds(station: List<Track>, base: Track): List<Track> =

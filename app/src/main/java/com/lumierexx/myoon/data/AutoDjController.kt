@@ -20,6 +20,8 @@ data class AutoDjSession(
     val base: Track,
     val mood: Mood?,
     val queued: List<Track>,
+    /** Tells stations apart, also two from the same base song. */
+    val id: Long = 0,
 ) {
     val seen: Set<TrackId> get() = queued.mapTo(HashSet()) { it.id }
 }
@@ -48,6 +50,11 @@ class AutoDjController(
     private val _state = MutableStateFlow(AutoDjState())
     val state: StateFlow<AutoDjState> = _state.asStateFlow()
     private val refilling = Mutex()
+
+    private val ids = java.util.concurrent.atomic.AtomicLong()
+
+    /** The running station, or null. */
+    val sessionId: Long? get() = _state.value.session?.id
 
     val isActive: Boolean get() = _state.value.session != null
 
@@ -100,7 +107,7 @@ class AutoDjController(
     /** Marks [queue] (from [build]) as the running station. */
     fun start(base: Track, mood: Mood?, queue: List<Track>) {
         Log.i(TAG, "station start base=${base.id} mood=$mood size=${queue.size}")
-        _state.value = AutoDjState(session = AutoDjSession(base, mood, queue))
+        _state.value = AutoDjState(session = AutoDjSession(base, mood, queue, ids.incrementAndGet()))
     }
 
     /** A manual play replaced the queue: the station ends (its songs stay in the queue). */
@@ -127,8 +134,8 @@ class AutoDjController(
             if (discover.blocked) _state.update { it.copy(problem = AutoDjProblem.Blocked) }
             return emptyList()
         }
-        // The station may have been stopped meanwhile.
-        val now = _state.value.session ?: return emptyList()
+        // The station may have been stopped or replaced meanwhile.
+        val now = _state.value.session?.takeIf { it.id == session.id } ?: return emptyList()
         _state.update { it.copy(session = now.copy(queued = now.queued + picks)) }
         picks
     }

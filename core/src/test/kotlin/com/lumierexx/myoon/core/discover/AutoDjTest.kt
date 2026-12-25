@@ -45,10 +45,10 @@ class AutoDjTest {
 
     @Test
     fun refillWhenFewerThanThreeLeft() {
-        assertFalse(AutoDj.needsRefill(itemCount = 10, currentIndex = 2))
-        assertFalse(AutoDj.needsRefill(itemCount = 10, currentIndex = 6))
-        assertTrue(AutoDj.needsRefill(itemCount = 10, currentIndex = 7))
-        assertFalse(AutoDj.needsRefill(itemCount = 0, currentIndex = -1))
+        assertFalse(AutoDj.needsRefill(songsLeft = 7))
+        assertFalse(AutoDj.needsRefill(songsLeft = 3))
+        assertTrue(AutoDj.needsRefill(songsLeft = 2))
+        assertTrue(AutoDj.needsRefill(songsLeft = 0))
     }
 
     @Test
@@ -64,24 +64,24 @@ class SongKeyTest {
 
     @Test
     fun sameSongFromAnotherUploadHasTheSameKeyAndArtist() {
-        val label = t("1", "Hindia - Membasuh ft. Rara Sekar (Official Music Video)", "Sun Eater")
-        val topic = t("2", "Membasuh (feat. Rara Sekar)", "Hindia")
+        val label = t("1", "Hindia - Merawat ft. Rara Sekar (Official Music Video)", "Sun Eater")
+        val topic = t("2", "Merawat (feat. Rara Sekar)", "Hindia")
         assertEquals(Mixer.songKey(topic), Mixer.songKey(label))
         assertEquals("hindia", Mixer.artistOf(label))
         assertEquals("hindia", Mixer.artistOf(topic))
-        assertTrue(Mixer.songKey(t("3", "Secukupnya", "Hindia")) != Mixer.songKey(topic))
+        assertTrue(Mixer.songKey(t("3", "Seadanya", "Hindia")) != Mixer.songKey(topic))
     }
 
     @Test
     fun pickDropsAnotherUploadOfAQueuedSong() {
-        val related = listOf(t("1", "Hindia - Membasuh (Official Music Video)", "Sun Eater"), t("4", "Runtuh", "Feby Putri"))
-        val picks = AutoDj.pick(listOf(related), null, emptySet(), emptyList(), seenSongs = setOf(Mixer.songKey(t("2", "Membasuh", "Hindia"))))
+        val related = listOf(t("1", "Hindia - Merawat (Official Music Video)", "Sun Eater"), t("4", "Runtuh", "Feby Putri"))
+        val picks = AutoDj.pick(listOf(related), null, emptySet(), emptyList(), seenSongs = setOf(Mixer.songKey(t("2", "Merawat", "Hindia"))))
         assertEquals(listOf("4"), picks.map { it.id.value })
     }
 
     @Test
     fun styledBaseKeepsItsArtistAndStyleFirstAndPopLast() {
-        val base = Track(TrackId("b"), "DJ Jangan Ganggu Pacarku Slowed", "DIASS RMX", durationMs = 200_000)
+        val base = Track(TrackId("b"), "DJ Jangan Tanya Kabarku Slowed", "DIASS RMX", durationMs = 200_000)
         val related = listOf(
             t("1", "Lagu Pop Hits", "Penyanyi Pop"),
             t("2", "DJ Kau Rumahku Slowed", "Lain RMX"),

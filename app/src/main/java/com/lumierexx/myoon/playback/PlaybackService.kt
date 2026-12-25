@@ -75,6 +75,8 @@ class PlaybackService : MediaSessionService() {
     private val networkResume = NetworkResume(now = SystemClock::elapsedRealtime)
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var recordedItemId: String? = null
+    private var resumeCheck: Job? = null
+    private var resumeWaitMs = RESUME_CHECK_MS
     private var positionJob: Job? = null
     private var restoring = true
 
@@ -130,11 +132,20 @@ class PlaybackService : MediaSessionService() {
                     Log.i(TAG, "error code=${error.errorCode} reason=$errorReason autoResume=${networkResume.isPending}")
                 }
                 publishExtras()
+                if (error != null) scheduleResumeCheck() else resumeCheck?.cancel()
             }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                // Next, previous or another song chosen after an error (from any controller): play it.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && player.playerError != null && player.playWhenReady) player.prepare()
+            }
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = maybeRefillAutoDj()
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     networkResume.onPlaying()
+                    resumeWaitMs = RESUME_CHECK_MS
                     recordCurrentPlay()
                     publishExtras()
                 }
@@ -213,6 +224,8 @@ class PlaybackService : MediaSessionService() {
             if (saved != null && exo.mediaItemCount == 0) {
                 exo.setMediaItems(saved.tracks.map(Track::toMediaItem), saved.index, saved.positionMs)
                 exo.playWhenReady = false
+                // Continuing it is the same listen, already in the history.
+                if (saved.positionMs > 0) recordedItemId = saved.tracks.getOrNull(saved.index)?.id?.value
                 Log.i(TAG, "queue restored: ${saved.tracks.size} items, index=${saved.index}, position=${saved.positionMs}")
             }
             restoring = false
@@ -263,9 +276,37 @@ class PlaybackService : MediaSessionService() {
 
     private fun maybeResume() {
         if (exo.playerError == null || !exo.playWhenReady) return
-        if (!networkResume.onOnline()) return
+        if (!networkResume.onOnline()) {
+            // Too late to continue by itself: the error card must stop promising it.
+            publishExtras()
+            return
+        }
         Log.i(TAG, "online again: resuming after network failure")
         exo.prepare()
+    }
+
+    /**
+     * After a network error. The connection may already be back (the failure can belong to a song
+     * loaded ahead), and then no callback comes: look again a few times, further apart, until the
+     * window ends; the last look updates the error card.
+     */
+    private fun scheduleResumeCheck() {
+        resumeCheck?.cancel()
+        if (!networkResume.isPending) return
+        resumeCheck = scope.launch {
+            while (networkResume.isPending) {
+                delay(resumeWaitMs)
+                resumeWaitMs = (resumeWaitMs * 2).coerceAtMost(60_000L)
+                // Preparing clears the error and ends this job; a new failure starts the next one.
+                if (isOnline()) maybeResume()
+            }
+            publishExtras()
+        }
+    }
+
+    private fun isOnline(): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return false
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 
     /** Pauses after [minutes], or at the end of the current track, or cancels (both off). */
@@ -416,6 +457,7 @@ class PlaybackService : MediaSessionService() {
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
         ).build()
+        const val RESUME_CHECK_MS = 4_000L
         const val POSITION_SAVE_INTERVAL_MS = 15_000L
 
         /** A dropped or missing connection: the only failure Myōon may retry by itself. */
@@ -441,12 +483,28 @@ class PlaybackService : MediaSessionService() {
     private fun maybeRefillAutoDj() {
         val autoDj = appGraph.autoDj
         if (!autoDj.isActive || autoDjJob?.isActive == true) return
-        if (!AutoDj.needsRefill(exo.mediaItemCount, exo.currentMediaItemIndex)) return
+        if (!AutoDj.needsRefill(songsLeft())) return
+        val station = autoDj.sessionId
         val artists = (0 until exo.mediaItemCount).map { exo.getMediaItemAt(it).mediaMetadata.artist?.toString().orEmpty() }
         autoDjJob = scope.launch {
             val more = withContext(Dispatchers.IO) { runCatching { autoDj.refill(artists) }.getOrDefault(emptyList()) }
-            if (more.isNotEmpty() && autoDj.isActive) exo.addMediaItems(more.map { it.toMediaItem() })
+            // Only the station that asked: "Ganti" or a new one meanwhile leaves these out.
+            if (more.isNotEmpty() && autoDj.sessionId == station) exo.addMediaItems(more.map { it.toMediaItem() })
+        }.also { it.invokeOnCompletion { scope.launch { if (autoDj.sessionId != station) maybeRefillAutoDj() } } }
+    }
+
+    /** Songs still to come in play order (shuffle included), counted up to the refill limit. */
+    private fun songsLeft(): Int {
+        val timeline = exo.currentTimeline
+        if (timeline.isEmpty) return AutoDj.REFILL_WHEN_LEFT
+        var index = exo.currentMediaItemIndex
+        var left = 0
+        while (left < AutoDj.REFILL_WHEN_LEFT) {
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, exo.shuffleModeEnabled)
+            if (index == C.INDEX_UNSET) break
+            left++
         }
+        return left
     }
 
     private object PauseReasonLogger : Player.Listener {
@@ -468,12 +526,16 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /** Never retry when the provider refused the track (login / bot check). */
+    /**
+     * Never retry when the provider refused the track (login / bot check), nor a 403:
+     * [TrackDataSource] already looked the URL up again once. A dropped connection is retried.
+     */
     private class NoRetryOnRefusalPolicy : DefaultLoadErrorHandlingPolicy() {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             var cause: Throwable? = loadErrorInfo.exception
             while (cause != null) {
-                if (cause is TrackUnavailableException) return C.TIME_UNSET
+                if (cause is TrackUnavailableException && cause.resolveError.reason != Reason.NETWORK) return C.TIME_UNSET
+                if (TrackDataSource.isExpiredUrlError(cause)) return C.TIME_UNSET
                 cause = cause.cause
             }
             return super.getRetryDelayMsFor(loadErrorInfo)

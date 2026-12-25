@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import kotlinx.coroutines.async
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -81,5 +82,29 @@ class AutoDjControllerTest {
         controller.start(base, null, queue)
         val more = controller.refill(queue.map { it.artist }).map { it.id.value }
         listOf("short", "vlog", "live", "episode", "aShort").forEach { assertFalse("$it in refill: $more", it in more) }
+    }
+
+    @Test
+    fun aRefillOfTheOldStationNeverReachesTheNewOne() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var slow = false
+        val catalog = object : CatalogProvider {
+            override suspend fun search(query: String) = emptyList<Track>()
+            override suspend fun track(id: TrackId): Track? = null
+            override suspend fun related(id: TrackId): List<Track> {
+                if (slow) gate.await()
+                return related
+            }
+        }
+        val controller = AutoDjController(DiscoverRepository(db, catalog))
+        controller.start(base, null, listOf(base))
+        slow = true
+        val refill = async { controller.refill(listOf("Base Artist")) }
+        testScheduler.runCurrent()
+        val other = song("other", "Other")
+        controller.start(other, null, listOf(other))
+        gate.complete(Unit)
+        assertEquals(emptyList<Track>(), refill.await())
+        assertEquals(listOf("other"), controller.state.value.session?.queued?.map { it.id.value })
     }
 }
