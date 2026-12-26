@@ -53,7 +53,9 @@ class AppGraph(private val app: Context) {
     /** Outlives screens and the service: database writes started here always finish. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** Home-screen widget: what plays now, for the service to publish. */
-    val nowPlaying by lazy { NowPlaying(app, appScope) }
+    val nowPlaying by lazy {
+        NowPlaying(app, appScope) { queueStore.load()?.run { tracks[index] } ?: library.recentTracks(1).first().firstOrNull() }
+    }
     val database by lazy { MyoonDatabase.open(app) }
     val prefs by lazy { LocalPrefs(database, appScope, LocalPrefs.legacyPrefs(app)) }
     val library by lazy { LibraryRepository(database) }

@@ -116,18 +116,20 @@ internal class CoverPixels(val argb: IntArray, val width: Int, val height: Int)
 internal suspend fun coverPixels(context: Context, url: String, px: Int): CoverPixels? {
     val request = ImageRequest.Builder(context).data(url).size(px * 4, px * 4).allowHardware(false).build()
     val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return null
-    return withContext(Dispatchers.Default) {
-        var bitmap = image.toBitmap()
-        // Loaded larger and brought down by halves: one big step skips pixels, and thin writing turns into noise.
-        while (maxOf(bitmap.width, bitmap.height) >= px * 2 && minOf(bitmap.width, bitmap.height) >= 2) {
-            bitmap = Bitmap.createScaledBitmap(bitmap, bitmap.width / 2, bitmap.height / 2, true)
-        }
-        val side = maxOf(bitmap.width, bitmap.height)
-        val small = if (side > px) {
-            Bitmap.createScaledBitmap(bitmap, (bitmap.width * px / side).coerceAtLeast(1), (bitmap.height * px / side).coerceAtLeast(1), true)
-        } else bitmap
-        CoverPixels(IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) }, small.width, small.height)
+    return withContext(Dispatchers.Default) { image.toBitmap().pixels(px) }
+}
+
+/** A copy with at most [px] pixels to a side. Brought down by halves: one big step skips pixels, and thin writing turns into noise. */
+internal fun Bitmap.pixels(px: Int): CoverPixels {
+    var bitmap = this
+    while (maxOf(bitmap.width, bitmap.height) >= px * 2 && minOf(bitmap.width, bitmap.height) >= 2) {
+        bitmap = Bitmap.createScaledBitmap(bitmap, bitmap.width / 2, bitmap.height / 2, true)
     }
+    val side = maxOf(bitmap.width, bitmap.height)
+    val small = if (side > px) {
+        Bitmap.createScaledBitmap(bitmap, (bitmap.width * px / side).coerceAtLeast(1), (bitmap.height * px / side).coerceAtLeast(1), true)
+    } else bitmap
+    return CoverPixels(IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) }, small.width, small.height)
 }
 
 /** Asks [load] again whenever a missing cover is worth another try. */
@@ -174,7 +176,7 @@ internal fun rememberCoverRim(artworkUrl: String?): Float {
     return rim
 }
 
-private val NoCoverLight = listOf(CoverLight.Tone(0xFF26272A.toInt(), 0.5f))
+internal val NoCoverLight = listOf(CoverLight.Tone(0xFF26272A.toInt(), 0.5f))
 
 /** Frames already found, by the address of the image itself: the bars are in that file only. */
 private val frames = LruCache<String, CoverFrame>(128)
@@ -208,7 +210,7 @@ internal fun rememberCoverCrop(address: String?): CoverCrop? {
     return crop
 }
 
-private const val SAMPLE = 32
+internal const val SAMPLE = 32
 
 /** Fine enough for bars of two or three percent. */
-private const val FRAME_SAMPLE = 256
+internal const val FRAME_SAMPLE = 256

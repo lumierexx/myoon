@@ -21,14 +21,19 @@ import org.robolectric.android.controller.ServiceController
 /** The real player service, and the view model of the real screens connected to it. */
 class RealPlayer(private val app: Application) {
     private lateinit var running: ServiceController<PlaybackService>
+    val service: PlaybackService get() = running.get()
     lateinit var player: Player
         private set
     lateinit var screen: PlayerViewModel
         private set
 
-    /** Starts the service, as when Myōon is opened, and waits until the screen is connected. */
-    fun open() {
+    /**
+     * Starts the service, as when Myōon is opened, and waits until the screen is connected. [press]: the start of a
+     * button outside the app, which Android hands over before anything else.
+     */
+    fun open(press: Intent? = null) {
         running = Robolectric.buildService(PlaybackService::class.java).create()
+        if (press != null) service.onStartCommand(press, 0, 1)
         val service = running.get()
         val own = MediaSession.ControllerInfo.createTestOnlyControllerInfo(app.packageName, 0, Process.myUid(), 1, 1, true, Bundle.EMPTY, true)
         player = service.onGetSession(own)!!.player

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.core.discover
 
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -42,6 +43,26 @@ data class CoverFrame(val left: Float, val top: Float, val right: Float, val bot
             bars(height, width) { line, i -> light[line * width + i] }?.let { (a, b) -> return CoverFrame(0f, a, 1f, 1f - b) }
             bars(width, height) { line, i -> light[i * width + line] }?.let { (a, b) -> return CoverFrame(a, 0f, 1f - b, 1f) }
             return WHOLE
+        }
+
+        /**
+         * The square cover in the middle of a wide file whose sides are filled with one plain colour, or null. Many
+         * songs only have such a file. Nothing is lost without the sides, but in a wide box they would be in sight.
+         */
+        fun squareIn(pixels: IntArray, width: Int, height: Int): CoverFrame? {
+            if (height < 16 || width < height * 1.2f || pixels.size < width * height) return null
+            val side = (width - height) / 2
+            val plain = pixels[height / 2 * width]
+            fun isPlain(x: Int, y: Int): Boolean {
+                val p = pixels[y * width + x]
+                return listOf(16, 8, 0).all { abs((p shr it and 0xFF) - (plain shr it and 0xFF)) <= EVEN }
+            }
+            // Scaling and JPEG have mixed the cover into the last pixels of the sides.
+            for (x in 0 until side - height / 36) for (y in 0 until height) if (!isPlain(x, y) || !isPlain(width - 1 - x, y)) return null
+            // A cover on a background of the same colour has no edge there, and is left alone.
+            fun begun(edge: Int, step: Int) = (0 until height).count { y -> (0..3).any { !isPlain(edge + it * step, y) } } >= height * EDGE_EACH
+            if (!begun(side, 1) || !begun(width - 1 - side, -1)) return null
+            return CoverFrame((side + 1f) / width, 0f, 1 - (side + 1f) / width, 1f)
         }
 
         /** Shares taken by the bars at both ends of [lines] lines of [length] pixels, or null. */

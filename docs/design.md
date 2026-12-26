@@ -87,3 +87,18 @@ Jarak dalam dp:
 - **Tentang:** ikon launcher, versi asli, satu kartu informasi, "Lisensi sumber terbuka", dan bagian "Catatan" yang sama dengan README. Mode Ringan hanya ada di Profil.
 - **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari tiga baris lirik di Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.
 - **Koreksi pengguna (jangan dikembalikan):** dock mengikuti foto rujukan pengguna (kaca lebih transparan, kapsul lensa saat digeser, mengecil saat scroll), dan seluruh layar Pemutar. Tempat lirik di Pemutar selalu ada, termasuk saat lirik tidak tersedia.
+
+## Widget
+
+Widget layar utama (disetujui pengguna 2026-12-27) memakai bahasa yang sama dengan Pemutar: cahaya dari sampul, lengkungan, dan satu tombol putih.
+
+- **2x2:** sampul memenuhi widget sampai lengkungannya, tombol putar/jeda di titik terendah garis neon, judul satu baris di bawahnya.
+- **4x1:** sampul kotak membulat, judul dan artis, putar/jeda, berikutnya.
+- **4x2:** sampul di kiri dengan lengkungan di tepi kanannya. Di kanan ada judul (paling banyak dua baris), artis, sebelumnya, putar/jeda, dan berikutnya.
+- **Ukuran lain** mendapat bentuk yang paling cocok dengan lebar dan tingginya. Yang besar seperti 4x3 memakai bentuk 2x2 ditambah artis dan tiga tombol; satu baris yang sempit cukup sampul dan tombol.
+- **Garis neon hanya hiasan.** Posisi lagu tidak ditampilkan, karena sebentar saja sudah basi.
+- **Tanpa** garis tepi, kilau, logo, atau tulisan "Myōon". Sudutnya mengikuti widget Android, dan 24 dp sebelum Android 12.
+- **Judul** versi bersih. Yang panjang dikecilkan sedikit, lalu dipotong dengan titik tiga. Ukuran huruf mengikuti pengaturan HP sejauh ruangnya cukup. Widget tidak bisa memakai Figtree, jadi hurufnya huruf sistem.
+- **Belum pernah ada lagu:** cahaya Myōon sendiri, "Mau dengar apa?", dan tombol yang membuka Cari. Selain itu selalu ada lagu yang bisa langsung diputar: antrean terakhir, atau lagu yang terakhir diputar.
+- **Pratinjau di pemilih widget** adalah widget sungguhan dengan sampul contoh buatan sendiri. Tes gagal kalau keduanya berbeda.
+- **Dites:** target sentuh 48 dp yang tidak bertumpuk di 27 ukuran dan 4 ukuran huruf, serta kontras teks minimal 4,5 : 1 di 11 sampul.

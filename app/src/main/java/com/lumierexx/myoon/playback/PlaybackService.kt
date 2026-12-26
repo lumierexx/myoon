@@ -45,6 +45,7 @@ import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.playback.NetworkResume
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.data.AutoDjProblem
+import com.lumierexx.myoon.data.SavedQueue
 import com.lumierexx.myoon.kind
 import com.lumierexx.myoon.widget.NowPlayingState
 import com.lumierexx.myoon.widget.isActive
@@ -270,11 +271,11 @@ class PlaybackService : MediaLibraryService() {
     private fun publishNowPlaying(stopping: Boolean = false) {
         val item = exo.currentMediaItem
         if (item == null) {
-            if (!restoring) appGraph.nowPlaying.publish(null)
+            if (!restoring) appGraph.nowPlaying.stopped()
             return
         }
         val track = item.toTrack()
-        appGraph.nowPlaying.publish(NowPlayingState(track.title, track.artist, track.artworkUrl, playing = exo.isActive && !stopping))
+        appGraph.nowPlaying.publish(NowPlayingState(track.title, track.artist, track.artworkUrl, playing = exo.isActive && !stopping, track.id.value))
     }
 
     private fun saveQueue() {
@@ -469,13 +470,18 @@ class PlaybackService : MediaLibraryService() {
         private val setSleepTimer: (minutes: Int, endOfTrack: Boolean) -> Unit,
         private val onContinue: (mediaId: String) -> Unit,
     ) : MediaLibrarySession.Callback {
-        /** "Play" from the system media panel, a headset or the widget while nothing is loaded: the last queue. */
+        /**
+         * "Play" from the system media panel, a headset or the widget while nothing is loaded: the last queue. If that is
+         * empty, the song the widget shows, because Android closes an app whose service was started to play and does not.
+         */
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            val saved = withContext(Dispatchers.IO) { graph.queueStore.load() } ?: error("Nothing to resume")
+            val saved = withContext(Dispatchers.IO) { runCatching { graph.queueStore.load() }.getOrNull() }
+                ?: graph.nowPlaying.last()?.takeIf { isForPlayback }?.track()?.let { SavedQueue(listOf(it), 0, 0L) }
+                ?: error("Nothing to resume")
             Log.i(TAG, "resumption: ${saved.tracks.size} items, index=${saved.index}, play=$isForPlayback")
             if (isForPlayback && saved.positionMs > 0) onContinue(saved.tracks[saved.index].id.value)
             MediaSession.MediaItemsWithStartPosition(saved.tracks.map(Track::toMediaItem), saved.index, saved.positionMs)

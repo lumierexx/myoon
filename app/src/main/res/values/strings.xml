@@ -388,8 +388,10 @@
     <string name="profile_crossfade_collections_off">Mati · playlist diputar utuh tanpa berbaur</string>
     <string name="home_listen_again">Dengarkan Lagi</string>
     <!-- Widget, icon shortcuts, links -->
-    <string name="widget_description">Lagu yang sedang diputar, dengan tombol putar, lagu sebelumnya, dan berikutnya.</string>
-    <string name="widget_empty">Ketuk untuk memilih lagu</string>
+    <string name="widget_description">Lagu yang sedang diputar. Bisa ditarik jadi kotak kecil atau satu baris.</string>
+    <string name="widget_empty_title">Mau dengar apa?</string>
+    <string name="widget_empty">Ketuk untuk mencari lagu</string>
+    <string name="widget_song">%1$s, %2$s</string>
     <string name="shortcut_search">Cari lagu</string>
     <string name="shortcut_resume">Lanjutkan</string>
     <string name="shortcut_liked">Lagu disukai</string>

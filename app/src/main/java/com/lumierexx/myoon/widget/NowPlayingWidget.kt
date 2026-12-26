@@ -1,60 +1,53 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.widget
 
-import com.lumierexx.myoon.kind
-import com.lumierexx.myoon.ui.components.shownName
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.util.SizeF
-import android.view.KeyEvent
-import android.view.View
 import android.widget.RemoteViews
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
-import androidx.core.net.toUri
+import androidx.core.os.BundleCompat
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import com.lumierexx.myoon.AppRequest
-import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
-import com.lumierexx.myoon.core.discover.CoverAccent
-import com.lumierexx.myoon.playback.ArtworkBitmapLoader
-import com.lumierexx.myoon.playback.PlayButtonReceiver
+import com.lumierexx.myoon.kind
 import com.lumierexx.myoon.playback.PlaybackService
+import kotlin.math.min
+import kotlin.math.sqrt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Home-screen widget: the current (or last) song with previous, play/pause and next. */
+/**
+ * Home-screen widget: the current (or last) song with previous, play/pause and next. It is drawn when the song,
+ * "playing" or its own size changes, and at no other time.
+ */
 @UnstableApi
 class NowPlayingWidget : AppWidgetProvider() {
 
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = finishLater(context) {
-        draw(context, context.appGraph.nowPlaying.last())
-    }
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = finishLater(context) { draw(context) }
 
-    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
-        // Android 12+ picks the layout for the size by itself.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) onUpdate(context, manager, intArrayOf(id))
+    /** Pulled to another size, which has a picture of its own. */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = finishLater(context) { draw(context) }
+
+    /** The last widget is gone. */
+    override fun onDisabled(context: Context) {
+        drawn = null
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -101,104 +94,89 @@ class NowPlayingWidget : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "MyoonWidget"
-        private const val ACTION_PREVIOUS = "com.lumierexx.myoon.widget.PREVIOUS"
-        private const val ACTION_NEXT = "com.lumierexx.myoon.widget.NEXT"
-        private const val ACTION_PAUSE = "com.lumierexx.myoon.widget.PAUSE"
+        internal const val ACTION_PREVIOUS = "com.lumierexx.myoon.widget.PREVIOUS"
+        internal const val ACTION_NEXT = "com.lumierexx.myoon.widget.NEXT"
+        internal const val ACTION_PAUSE = "com.lumierexx.myoon.widget.PAUSE"
         private const val BROADCAST_MS = 8_000L
         private const val RESTORE_MS = 3_000L
         private const val SETTLE_MS = 400L
-        private const val COVER_PX = 256
-        private const val SAMPLE_PX = 32
-        private const val LARGE_HEIGHT_DP = 110
 
-        suspend fun draw(context: Context, state: NowPlayingState?) {
+        /** How long the last song stays on the widget while the cover of the next one loads. */
+        private const val COVER_WAIT_MS = 1_200L
+
+        /** Android lets the pictures of a widget take one and a half times the pixels of the screen; a bit less to be safe. */
+        private const val SCREENS = 1.2f
+        private const val MAX_SIZES = 6
+
+        /** The pictures of the current song: "play" and "pause" need no new ones. [final]: with its cover, if it has one. */
+        private class Drawn(val key: Any, val pictures: Map<SizeF, Bitmap>, val final: Boolean)
+
+        @Volatile private var drawn: Drawn? = null
+
+        /** Shows the current song on every widget there is. */
+        suspend fun draw(context: Context) {
             val manager = AppWidgetManager.getInstance(context) ?: return
-            val ids = manager.getAppWidgetIds(ComponentName(context, NowPlayingWidget::class.java))
-            if (ids.isEmpty()) return
-            // Song and buttons first; the cover may still have to be downloaded.
-            val cover = state?.artworkUrl?.let { covers[it] }
-            push(context, manager, ids, state, cover)
-            if (cover != null || state?.artworkUrl == null) return
-            val loaded = loadCover(context, state.artworkUrl) ?: return
-            covers = mapOf(state.artworkUrl to loaded)
-            push(context, manager, ids, state, loaded)
-        }
+            val widgets = manager.getAppWidgetIds(ComponentName(context, NowPlayingWidget::class.java)).associateWith { manager.sizes(it) }
+            if (widgets.isEmpty()) return
+            val state = context.appGraph.nowPlaying.shown()
+            val words = WidgetViews.words(context, state)
+            val sizes = widgets.values.flatten().distinct()
+            val font = context.resources.configuration.fontScale
+            val metrics = context.resources.displayMetrics
+            val plans = sizes.associateWith { WidgetPlan.of(it.width.coerceIn(40f, 1000f), it.height.coerceIn(30f, 1000f), words, font, metrics.density) }
+            val key = listOf(state?.copy(playing = false), sizes.toSet(), font, metrics.density)
 
-        internal class Cover(val bitmap: Bitmap, val accent: Int?)
+            suspend fun pictures(cover: WidgetCover): Map<SizeF, Bitmap> = withContext(Dispatchers.Default) {
+                val most = SCREENS * metrics.widthPixels * metrics.heightPixels / widgets.values.maxOf { it.size }
+                val art = WidgetViews.art(context)
+                plans.mapValues { (_, plan) -> art.draw(plan, cover, min(metrics.density, sqrt(most / (plan.w * plan.h)))) }
+            }
 
-        /** Only the current one. */
-        @Volatile private var covers: Map<String, Cover> = emptyMap()
+            fun push(drawing: Drawn) = synchronized(this) {
+                // The song or the size of a widget changed meanwhile: that is drawn next, and must not be drawn over.
+                val current = widgets.filter { (id, own) -> manager.sizes(id) == own }
+                if (current.isEmpty() || context.appGraph.nowPlaying.last() != state) return@synchronized
+                drawn = drawing
+                val views = plans.mapValues { (size, plan) -> WidgetViews.of(context, state, words, plan, drawing.pictures.getValue(size)) }
+                for ((id, own) in current) manager.updateAppWidget(id, together(own.associateWith(views::getValue)))
+            }
 
-        private suspend fun loadCover(context: Context, url: String): Cover? = try {
-            val square = ArtworkBitmapLoader(context).loadBitmap(url.toUri()).await().scale(COVER_PX, COVER_PX)
-            val pixels = IntArray(SAMPLE_PX * SAMPLE_PX)
-            square.scale(SAMPLE_PX, SAMPLE_PX).getPixels(pixels, 0, SAMPLE_PX, 0, 0, SAMPLE_PX, SAMPLE_PX)
-            Cover(rounded(square), CoverAccent.fromPixels(pixels))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
-        }
+            suspend fun show(cover: WidgetCover, final: Boolean) = push(Drawn(key, pictures(cover), final))
 
-        private fun rounded(square: Bitmap): Bitmap {
-            val out = createBitmap(square.width, square.height)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
-            val radius = square.width * 0.2f
-            Canvas(out).drawRoundRect(0f, 0f, square.width.toFloat(), square.height.toFloat(), radius, radius, paint)
-            return out
-        }
-
-        private fun push(context: Context, manager: AppWidgetManager, ids: IntArray, state: NowPlayingState?, cover: Cover?) {
-            val small = views(context, R.layout.widget_small, state, cover)
-            val large = views(context, R.layout.widget_large, state, cover)
-            for (id in ids) {
-                val shown = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    RemoteViews(mapOf(SizeF(120f, 40f) to small, SizeF(230f, LARGE_HEIGHT_DP.toFloat()) to large))
-                } else {
-                    val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-                    if (height >= LARGE_HEIGHT_DP) large else small
+            val known = drawn?.takeIf { it.key == key }
+            if (known != null) push(known)
+            if (known?.final == true) return
+            val address = state?.artworkUrl ?: return show(if (state == null) WidgetCover.NO_SONG else WidgetCover.NONE, final = true)
+            coroutineScope {
+                val loading = async { WidgetCover.load(context, address) }
+                if (known == null) {
+                    val soon = withTimeoutOrNull(COVER_WAIT_MS) { loading.await() }
+                    show(soon ?: WidgetCover.NONE, final = soon != null)
+                    if (soon != null) return@coroutineScope
                 }
-                manager.updateAppWidget(id, shown)
+                loading.await()?.let { show(it, final = true) }
             }
         }
 
-        internal fun views(context: Context, layout: Int, state: NowPlayingState?, cover: Cover?): RemoteViews =
-            RemoteViews(context.packageName, layout).apply {
-                val name = state?.let { shownName(it.title, it.artist) }
-                setTextViewText(R.id.widget_title, name?.title ?: context.getString(R.string.app_name))
-                setTextViewText(R.id.widget_artist, name?.artist ?: context.getString(R.string.widget_empty))
-                if (cover != null) setImageViewBitmap(R.id.widget_cover, cover.bitmap) else setImageViewResource(R.id.widget_cover, R.drawable.widget_no_cover)
-                // The cover's colour falls over the dark surface from the left, like Pemutar's.
-                setInt(R.id.widget_glow, "setColorFilter", cover?.accent ?: context.getColor(R.color.widget_silver))
-                val buttons = if (state == null) View.GONE else View.VISIBLE
-                for (id in listOf(R.id.widget_play, R.id.widget_next)) setViewVisibility(id, buttons)
-                if (layout == R.layout.widget_large) {
-                    setViewVisibility(R.id.widget_previous, buttons)
-                    setOnClickPendingIntent(R.id.widget_previous, press(context, ACTION_PREVIOUS))
-                }
-                setOnClickPendingIntent(R.id.widget_next, press(context, ACTION_NEXT))
-                val playing = state?.playing == true
-                setImageViewResource(R.id.widget_play, if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
-                setContentDescription(R.id.widget_play, context.getString(if (playing) R.string.action_pause else R.string.action_play))
-                setOnClickPendingIntent(R.id.widget_play, if (playing) press(context, ACTION_PAUSE) else play(context))
-                val open = if (state == null) AppRequest.Search else AppRequest.Player
-                setOnClickPendingIntent(
-                    R.id.widget_root,
-                    PendingIntent.getActivity(context, 0, AppRequest.intent(context, open), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
-                )
+        /** The sizes the widget has upright and sideways, in dp. */
+        private fun AppWidgetManager.sizes(id: Int): List<SizeF> {
+            val options = getAppWidgetOptions(id)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val exact = BundleCompat.getParcelableArrayList(options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+                if (!exact.isNullOrEmpty()) return exact.distinct().take(MAX_SIZES)
             }
+            fun size(width: String, height: String) = SizeF(options.getInt(width).toFloat(), options.getInt(height).toFloat())
+            return listOf(
+                size(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+                size(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+            ).distinct().filter { it.width > 0 && it.height > 0 }.ifEmpty { listOf(SizeF(320f, 150f)) }
+        }
 
-        private fun press(context: Context, action: String): PendingIntent =
-            PendingIntent.getBroadcast(context, 0, Intent(context, NowPlayingWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE)
-
-        /** The way a headset starts playback: it may start the service while Myōon is closed. */
-        private fun play(context: Context): PendingIntent = PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(Intent.ACTION_MEDIA_BUTTON)
-                .setClass(context, PlayButtonReceiver::class.java)
-                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        /** One widget for all its sizes: Android shows the one that fits. */
+        private fun together(views: Map<SizeF, RemoteViews>): RemoteViews = when {
+            views.size == 1 -> views.values.first()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> RemoteViews(views)
+            else -> RemoteViews(views.maxBy { it.key.width / it.key.height }.value, views.minBy { it.key.width / it.key.height }.value)
+        }
     }
 }
