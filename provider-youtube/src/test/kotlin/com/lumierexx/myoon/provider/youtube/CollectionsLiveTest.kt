@@ -3,19 +3,15 @@ package com.lumierexx.myoon.provider.youtube
 
 import com.lumierexx.myoon.core.model.CatalogCollection
 import com.lumierexx.myoon.core.search.SearchScope
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** Albums, artists and playlists from the live catalog, without sign-in (`MYOON_NETWORK_TESTS=1`). */
 class CollectionsLiveTest {
     @Test
-    fun albumsArtistsAndPlaylistsOpen() = runBlocking {
-        assumeTrue(System.getenv("MYOON_NETWORK_TESTS") == "1")
-        val provider = YouTubeMusicProvider()
+    fun albumsArtistsAndPlaylistsOpen() = Live.ask { provider ->
         val albums = provider.artistAlbums("Hindia")
         println("albums: " + albums.map { it.name })
         assertTrue(albums.size > 3 && albums.all { "Hindia" in it.owner && it.artworkUrl != null })
