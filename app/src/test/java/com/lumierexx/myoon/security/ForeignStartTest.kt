@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Binder
 import android.os.Looper
 import android.os.Parcel
 import androidx.test.core.app.ApplicationProvider
@@ -64,7 +65,8 @@ class ForeignStartTest {
     @Before
     fun reset() {
         Planted.built = 0
-        shadowOf(context).declareComponentUnbindable(ComponentName(context, PlaybackService::class.java))
+        // A player that never answers. Refusing would leave an error behind that the next test gets blamed for.
+        shadowOf(context).setComponentNameAndServiceForBindService(ComponentName(context, PlaybackService::class.java), Binder().apply { attachInterface(null, "") })
     }
 
     private fun Intent.toMyoon(unknown: Boolean = false) =
