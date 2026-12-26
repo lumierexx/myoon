@@ -75,6 +75,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.requiredHeight
+import com.lumierexx.myoon.core.discover.CoverLight
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.lyrics.LyricLine
@@ -147,7 +149,7 @@ fun LyricsScreen(
         CoverGlow(current.artworkUrl, playing = isPlaying, modifier = Modifier.matchParentSize(), beat = beat)
         Box(
             Modifier.matchParentSize().background(
-                Brush.verticalGradient(listOf(MyoonColors.Surface.copy(alpha = 0.55f), MyoonColors.Surface.copy(alpha = 0.78f))),
+                Brush.verticalGradient(listOf(MyoonColors.Surface.copy(alpha = 0.35f), MyoonColors.Surface.copy(alpha = 0.55f))),
             ),
         )
         Column(
@@ -364,6 +366,7 @@ internal fun SyncedLines(
                         },
                     )
                     .graphicsLayer {
+                        if (singleLine) alpha = listState.presence(i, rowPx)
                         val grow = if (singleLine) 1f else 1f + (ACTIVE_SCALE - 1f) * lit.value
                         scaleX = grow
                         scaleY = grow
@@ -390,6 +393,13 @@ private fun Modifier.fadingEdges(edge: Dp = 32.dp): Modifier = this
         drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), bottom, size.height), Offset(0f, bottom), band, blendMode = BlendMode.DstIn)
     }
 
+/** Opacity of row [index] of three: full in the middle and beside it, gone a third of a row further out. */
+private fun LazyListState.presence(index: Int, rowPx: Int): Float {
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return 0f
+    val rows = kotlin.math.abs(item.offset) / rowPx.toFloat()
+    return (1f - (rows - 1f) * 3f).coerceIn(0f, 1f)
+}
+
 /** True when line [index] is on screen and less than a viewport away from [anchor]: close enough to glide. */
 private fun LazyListState.glidable(index: Int, anchor: Int): Boolean {
     val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
@@ -415,12 +425,12 @@ private const val ACTIVE_SCALE = 1.14f
 /**
  * The sung line in Pemutar between the one before and the one after it, or what there is to
  * say about the lyrics. A tap or a pull opens Lirik out of it. It keeps its height whatever it
- * shows, so nothing around it moves while lyrics load. [large]: there is room for larger text.
+ * shows, so nothing around it moves while lyrics load.
  */
 @Composable
-fun LyricsPeek(state: LyricsUiState, position: State<Long>, large: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val style = if (large) MyoonType.LyricLine else MyoonType.LyricLineSmall
-    val gap = if (large) Space.sm else 2.dp
+fun LyricsPeek(state: LyricsUiState, position: State<Long>, size: PeekSize, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val style = size.style
+    val gap = size.gap
     val row = style.rowHeight(LocalDensity.current)
     Box(
         // Text lines up with the page edge; the press highlight reaches a little further.
@@ -440,9 +450,11 @@ fun LyricsPeek(state: LyricsUiState, position: State<Long>, large: Boolean, onOp
                 // Same lines as Lirik; a new song starts a fresh list (fades in).
                 is Lyrics.Synced -> key(state.trackId) {
                     SyncedLines(
-                        l.lines, position, style, Modifier.fillMaxSize(),
+                        l.lines, position, style,
+                        // A little higher than the three rows, so a line has faded before the edge cuts it.
+                        Modifier.fillMaxWidth().requiredHeight(row * 3 + gap * 4),
                         // One empty row above the first line and below the last: the sung one is always in the middle.
-                        spacing = gap, contentPadding = PaddingValues(vertical = row + gap), singleLine = true, quiet = PEEK_QUIET, anchor = { _, _ -> 0 },
+                        spacing = gap, contentPadding = PaddingValues(vertical = row + gap * 2), singleLine = true, quiet = PEEK_QUIET, anchor = { _, _ -> 0 },
                     )
                 }
                 is Lyrics.Plain -> Column(verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -456,5 +468,12 @@ fun LyricsPeek(state: LyricsUiState, position: State<Long>, large: Boolean, onOp
 
 private val PEEK_INSET = Space.sm
 
-/** How bright the lines around the sung one are: still 4.5 : 1 on Pemutar's darkened light. */
-private const val PEEK_QUIET = 0.58f
+/** Text of [LyricsPeek]: small on short screens, large on tall ones. */
+enum class PeekSize(val style: TextStyle, val gap: Dp) {
+    Small(MyoonType.LyricLineSmall, 2.dp),
+    Medium(MyoonType.LyricLine, Space.sm),
+    Large(MyoonType.LyricLineLarge, Space.md),
+}
+
+/** How bright the lines around the sung one are: 4.5 : 1 on Pemutar's light. */
+private const val PEEK_QUIET = CoverLight.QUIET_TEXT.toFloat()

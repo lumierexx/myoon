@@ -61,6 +61,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.lumierexx.myoon.core.discover.CoverFrame
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.ui.theme.MyoonColors
@@ -200,10 +203,16 @@ fun SectionHeading(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, modifier = modifier.androidxHeading())
 }
 
-/** Album art from the provider, or a graphite tile with a note while loading/missing. */
+/**
+ * Album art from the provider, or a graphite tile with a note while loading/missing.
+ * [trimBars]: enlarge a picture that has black bars in its file until they are out of sight.
+ */
 @Composable
-fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.cover), px: Int = Covers.DEFAULT_PX) {
+fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.cover), px: Int = Covers.DEFAULT_PX, trimBars: Boolean = false) {
     val source = rememberCoverSource(url, px)
+    var loaded by remember(url) { mutableStateOf<String?>(null) }
+    val frame = if (trimBars) rememberCoverFrame(loaded) else CoverFrame.WHOLE
+    var picture by remember(url) { mutableStateOf(Size.Zero) }
     Box(
         modifier
             .clip(shape)
@@ -219,7 +228,19 @@ fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedC
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     onError = { source.onError() },
-                    modifier = Modifier.matchParentSize(),
+                    onSuccess = {
+                        picture = Size(it.result.image.width.toFloat(), it.result.image.height.toFloat())
+                        loaded = address
+                    },
+                    modifier = Modifier.matchParentSize().then(
+                        if (frame == CoverFrame.WHOLE) Modifier else Modifier.graphicsLayer {
+                            val zoom = frame.zoom(picture.width, picture.height, size.width, size.height)
+                            scaleX = zoom.scale
+                            scaleY = zoom.scale
+                            translationX = zoom.dx
+                            translationY = zoom.dy
+                        },
+                    ),
                 )
             }
         }

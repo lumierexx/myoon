@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
@@ -18,9 +19,12 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lumierexx.myoon.core.discover.CoverAccent
+import com.lumierexx.myoon.core.discover.CoverFrame
+import com.lumierexx.myoon.core.discover.CoverLight
 import com.lumierexx.myoon.core.model.Covers
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 /** Accents already computed, by artwork URL (0 = grey cover, stays silver). */
@@ -59,27 +63,9 @@ internal fun rememberCoverTarget(artworkUrl: String?): Color {
             return@produceState
         }
         cachedAccent(artworkUrl)?.let { value = it; return@produceState }
-        val candidates = Covers.candidates(artworkUrl)
-        var result: SuccessResult? = null
-        var round = 0
-        while (true) {
-            for (url in candidates) {
-                val request = ImageRequest.Builder(context).data(url).size(SAMPLE, SAMPLE).allowHardware(false).build()
-                result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
-                if (result != null) break
-            }
-            if (result != null) break
-            value = MyoonColors.Silver
-            awaitCoverRetry(online, if (candidates.any { it.startsWith("http") }) round++ else 1)
-        }
-        val image = checkNotNull(result).image
-        val argb = withContext(Dispatchers.Default) {
-            val bitmap = image.toBitmap()
-            val small = if (bitmap.width > SAMPLE || bitmap.height > SAMPLE) Bitmap.createScaledBitmap(bitmap, SAMPLE, SAMPLE, true) else bitmap
-            val pixels = IntArray(small.width * small.height)
-            small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
-            CoverAccent.fromPixels(pixels) ?: 0
-        }
+        val argb = awaitCover(online, onMissing = { value = MyoonColors.Silver }) {
+            Covers.candidates(artworkUrl).firstNotNullOfOrNull { coverPixels(context, it, SAMPLE) }
+        }.let { CoverAccent.fromPixels(it.argb) ?: 0 }
         accents.put(artworkUrl, argb)
         value = if (argb == 0) MyoonColors.Silver else Color(argb)
     }
@@ -92,4 +78,70 @@ private fun cachedAccent(url: String?): Color? {
     return if (argb == 0) MyoonColors.Silver else Color(argb)
 }
 
+/** A small copy of a cover, ARGB row by row. */
+internal class CoverPixels(val argb: IntArray, val width: Int, val height: Int)
+
+/** Loads [url] with at most [px] pixels to a side; null when it cannot be had. */
+internal suspend fun coverPixels(context: Context, url: String, px: Int): CoverPixels? {
+    val request = ImageRequest.Builder(context).data(url).size(px, px).allowHardware(false).build()
+    val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return null
+    return withContext(Dispatchers.Default) {
+        val bitmap = image.toBitmap()
+        val side = maxOf(bitmap.width, bitmap.height)
+        val small = if (side > px) {
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * px / side).coerceAtLeast(1), (bitmap.height * px / side).coerceAtLeast(1), true)
+        } else bitmap
+        CoverPixels(IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) }, small.width, small.height)
+    }
+}
+
+/** Asks [load] again whenever a missing cover is worth another try. */
+private suspend fun awaitCover(online: StateFlow<Int>, onMissing: () -> Unit, load: suspend () -> CoverPixels?): CoverPixels {
+    var round = 0
+    while (true) {
+        load()?.let { return it }
+        onMissing()
+        awaitCoverRetry(online, round++)
+    }
+}
+
+/** Lights already computed, by artwork URL. */
+private val lights = LruCache<String, List<CoverLight.Tone>>(128)
+
+/** The colours [artworkUrl] throws on the page behind it; silver light without a cover. */
+@Composable
+internal fun rememberCoverLight(artworkUrl: String?): List<CoverLight.Tone> {
+    val context = LocalContext.current
+    val online = LocalOnline.current
+    val light by produceState(artworkUrl?.let(lights::get) ?: NoCoverLight, artworkUrl) {
+        value = artworkUrl?.let(lights::get) ?: NoCoverLight
+        if (artworkUrl == null || lights.get(artworkUrl) != null) return@produceState
+        val pixels = awaitCover(online, onMissing = {}) { Covers.candidates(artworkUrl).firstNotNullOfOrNull { coverPixels(context, it, SAMPLE) } }
+        value = withContext(Dispatchers.Default) { CoverLight.tones(pixels.argb, pixels.width) }.ifEmpty { NoCoverLight }
+            .also { lights.put(artworkUrl, it) }
+    }
+    return light
+}
+
+private val NoCoverLight = listOf(CoverLight.Tone(0xFF26272A.toInt(), 0.5f))
+
+/** Frames already found, by the address of the image itself: the bars are in that file only. */
+private val frames = LruCache<String, CoverFrame>(128)
+
+/** The picture inside the image at [address], without baked-in black bars; the whole image until that is known. */
+@Composable
+internal fun rememberCoverFrame(address: String?): CoverFrame {
+    val context = LocalContext.current
+    val frame by produceState(address?.let(frames::get) ?: CoverFrame.WHOLE, address) {
+        value = address?.let(frames::get) ?: CoverFrame.WHOLE
+        if (address == null || frames.get(address) != null) return@produceState
+        val pixels = coverPixels(context, address, FRAME_SAMPLE) ?: return@produceState
+        value = withContext(Dispatchers.Default) { CoverFrame.detect(pixels.argb, pixels.width, pixels.height) }.also { frames.put(address, it) }
+    }
+    return frame
+}
+
 private const val SAMPLE = 32
+
+/** Fine enough for bars of two or three percent. */
+private const val FRAME_SAMPLE = 256

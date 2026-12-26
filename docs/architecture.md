@@ -93,6 +93,8 @@ Acuan: [design.md](design.md).
   - `DiscoverRepository` menyimpan cache di Room (skema 2, migrasi otomatis: `related_tracks`, `related_fetches`). Tiap seed diambil paling banyak sekali per 12 jam, satu request dalam satu waktu. Cache yang lebih tua dari 30 hari dibuang. Setelah verifikasi bot atau permintaan login, request dihentikan sampai aplikasi dibuka ulang.
   - `Mixer` di `:core`: seed (lagu terakhir, paling sering diputar, terakhir disukai), artis favorit (putar = 1, suka = 3), pemilihan bergiliran tanpa lagu yang baru diputar atau disukai, dan maksimal 1 lagu per artis di Pilihan Cepat.
 - **Warna dari sampul:** `CoverAccent` (`:core`) mengambil hue dominan sampul 32×32 dan menurunkannya ke rentang redup desain (saturasi 0,25–0,55, kecerahan 0,58). Sampul abu-abu tetap silver. Warna ini dipakai untuk cahaya di atas halaman, kilau mini player, dan (dicerahkan oleh `rememberNeon`) seek bar neon Pemutar. Tombol dan navigasi tetap putih.
+  - `CoverLight` memilih 2–3 warna untuk latar Pemutar dan Lirik, lalu menurunkan terangnya sampai teks paling redup punya kontras 4,6 : 1. `CoverGlow` menggambarnya sebagai gradien radial tanpa blur.
+  - `CoverFrame` mencari pita hitam di berkas gambar (contoh 256 px, dua sisi berhadapan, tepi lurus) dan menghitung perbesarannya. Hasilnya disimpan per alamat gambar.
 - **`ui/search`:** `SearchViewModel` memilih keadaan layar dari kondisi:
   - riwayat (`LocalPrefs` di Room, maksimal 20);
   - saran (`CatalogProvider.suggestions`, debounce 250 ms);

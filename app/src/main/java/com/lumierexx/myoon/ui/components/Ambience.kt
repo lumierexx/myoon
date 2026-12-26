@@ -17,23 +17,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import com.lumierexx.myoon.core.discover.CoverLight
+import com.lumierexx.myoon.ui.theme.MyoonColors
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
+import kotlin.math.cos
 import kotlin.math.sin
 
 /** True when the system "remove animations" setting is on. */
@@ -46,20 +48,18 @@ fun rememberReduceMotion(): Boolean {
 }
 
 /**
- * Pemutar's moving light: the cover, loaded tiny (64 px) and blown up so it reads as a
- * soft wash of its colours, turning slowly (one turn per 48 s) and breathing a little.
- * It moves only while the song plays, keeps its angle when paused, and stands still in
- * Mode ringan or with "remove animations". Only the layer changes (draw phase).
+ * Pemutar's and Lirik's light: the cover's own colours ([CoverLight]), each a soft pool in its
+ * own place instead of one blurred mix, so purple and orange stay purple and orange. They are
+ * already as dark as text needs. The pools drift slowly (one round per 48 s) while the song
+ * plays, keep their places when paused, and stand still in Mode ringan or with "remove
+ * animations". Only their layers change (draw phase); no blur.
  *
- * [beat] (0..1, asked once per frame) makes it swell with the bass that sounds at that moment.
- * The swell is kept gentle on purpose ([BEAT_ALPHA]): even on a white cover the brightness
- * changes by less than a tenth, well under what counts as flashing.
+ * [beat] (0..1, asked once per frame) lets them swell with the bass that sounds at that moment.
+ * At its loudest a pool has its full colour, which is still dark: far from a flash.
  */
 @Composable
-fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, alpha: Float = 0.6f, beat: (() -> Float)? = null) {
-    val context = LocalContext.current
-    val lightMode = LocalGlass.current.lightMode
-    val running = playing && !lightMode && !rememberReduceMotion()
+fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, beat: (() -> Float)? = null) {
+    val running = playing && !LocalGlass.current.lightMode && !rememberReduceMotion()
     val turn = remember { Animatable(0f) }
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
@@ -77,36 +77,55 @@ fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, alp
             animate(pulse.floatValue, 0f, animationSpec = tween(300)) { v, _ -> pulse.floatValue = v }
         }
     }
-    val source = rememberCoverSource(url)
-    val address = source.url
-    val request = remember(address, source.round) { address?.let { ImageRequest.Builder(context).data(it).size(64).build() } }
-    Box(modifier.clipToBounds().clearAndSetSemantics { }) {
-        if (request != null) key(source.round) {
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onError = { source.onError() },
-                filterQuality = FilterQuality.Low,
-                modifier = Modifier
+    val tones = rememberCoverLight(url)
+    val main = tones.first()
+    // The two strongest colours stand on the side of the cover they come from.
+    val mirrored = tones.size > 1 && main.x > tones[1].x
+    @Composable
+    fun shown(argb: Int): State<Color> = animateColorAsState(Color(argb), tween(600), label = "light")
+    // A cover of one colour is lit unevenly: its other pools are darker.
+    val rest = if (tones.size > 1) main.argb else lerp(Color(main.argb), MyoonColors.Surface, 0.5f).toArgb()
+    val colors = listOf(shown(main.argb), shown(tones.getOrNull(1)?.argb ?: rest), shown(tones.getOrNull(2)?.argb ?: rest))
+    Box(modifier.clipToBounds().clearAndSetSemantics { }.drawBehind { drawRect(lerp(MyoonColors.Surface, colors[0].value, 0.4f)) }) {
+        for (i in Pools.indices.reversed()) {
+            val pool = Pools[i]
+            Box(
+                Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val angle = turn.value
-                        rotationZ = angle
-                        // Big enough that the corners never show while it turns.
-                        val s = (2.3f + 0.12f * sin(Math.toRadians(angle * 2.0)).toFloat()) * (1 + BEAT_SCALE * pulse.floatValue)
+                        val way = Math.toRadians(turn.value + pool.phase.toDouble())
+                        translationX = size.width * 0.09f * cos(way).toFloat()
+                        translationY = size.width * 0.07f * sin(way).toFloat()
+                        val s = 1f + BEAT_SCALE * pulse.floatValue
                         scaleX = s
                         scaleY = s
-                        this.alpha = alpha + BEAT_ALPHA * pulse.floatValue
+                        alpha = REST_ALPHA + (1f - REST_ALPHA) * pulse.floatValue
+                        // One gradient, nothing overlaps: no extra buffer for the opacity.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
-                    .then(if (lightMode) Modifier else Modifier.blur(40.dp)),
+                    .drawWithCache {
+                        val c = colors[i].value
+                        val centre = Offset(size.width * (if (mirrored) 1f - pool.x else pool.x), size.height * pool.y)
+                        val radius = size.width * pool.radius
+                        val brush = Brush.radialGradient(
+                            0f to c, 0.35f to c.copy(alpha = 0.86f), 0.6f to c.copy(alpha = 0.5f), 0.82f to c.copy(alpha = 0.15f), 1f to c.copy(alpha = 0f),
+                            center = centre, radius = radius,
+                        )
+                        onDrawBehind { drawCircle(brush, radius, centre) }
+                    },
             )
         }
     }
 }
 
-private const val BEAT_ALPHA = 0.2f
-private const val BEAT_SCALE = 0.06f
+/** Where a colour stands, in shares of the screen; its radius in shares of the width. */
+private class Pool(val x: Float, val y: Float, val radius: Float, val phase: Float)
+
+/** Strongest colour first. The lower half counts: Pemutar's cover hides the upper one. */
+private val Pools = listOf(Pool(0.05f, 0.56f, 0.95f, 0f), Pool(1.0f, 0.74f, 0.90f, 140f), Pool(0.12f, 1.0f, 0.75f, 250f))
+
+private const val REST_ALPHA = 0.8f
+private const val BEAT_SCALE = 0.08f
 
 /** Top colour of each menu while no song is in the player: one hue each, faded into the black page (like a lamp above it). */
 object MenuTint {

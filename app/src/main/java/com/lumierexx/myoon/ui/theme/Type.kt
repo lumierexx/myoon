@@ -47,6 +47,8 @@ object MyoonType {
      * the letters, which would cut them.
      */
     val LyricLine = style(22, 29, 700, -0.4).copy(lineHeight = 1.32.em)
+    /** On a tall screen, where the cover leaves room. */
+    val LyricLineLarge = style(24, 32, 700, -0.4).copy(lineHeight = 1.32.em)
     val LyricLineSmall = style(19, 25, 700, -0.3).copy(lineHeight = 1.32.em)
     val SectionHeading = style(22, 28, 700, -0.5)
     val TitleLg = style(18, 24, 600, -0.1)

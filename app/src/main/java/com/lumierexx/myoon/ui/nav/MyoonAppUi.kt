@@ -641,7 +641,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         tab = it
                     },
                     miniPlayer = current?.let {
-                        MiniPlayerState(it.title, it.artist, it.artworkUrl, state.isPlaying, state.isBuffering, state.waitingForNetwork)
+                        MiniPlayerState(it.title, it.artist, it.artworkUrl, state.isPlaying || state.isLoading, state.isBuffering, state.waitingForNetwork)
                     },
                     onTogglePlay = vm::togglePlay,
                     onNext = vm::next,
@@ -702,7 +702,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onLyricsPlaced = { lyricsMotion.mini = it },
                     covered = lyricsCovers,
                     beat = beat,
-                    lyrics = { large ->
+                    lyrics = { size ->
                         // Lyrics still of the previous song count as loading.
                         val shown = when (val l = lyricsState) {
                             is LyricsUiState.Ready -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
@@ -712,7 +712,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         LyricsPeek(
                             shown,
                             position,
-                            large,
+                            size,
                             onOpen = {
                                 queueShown = false
                                 lyricsOpen = true

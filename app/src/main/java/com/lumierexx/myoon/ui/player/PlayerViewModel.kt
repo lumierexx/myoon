@@ -85,6 +85,8 @@ data class PlayerUiState(
     val nextIndex: Int = -1,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /** Buffering on the way to playing (after a seek or a new song), not while paused. */
+    val isLoading: Boolean = false,
     val shuffle: Boolean = false,
     @param:Player.RepeatMode val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val durationMs: Long = 0,
@@ -94,7 +96,7 @@ data class PlayerUiState(
     val sleepTimer: SleepTimer? = null,
 ) {
     /** What play/pause buttons show: pause while playing or while waiting to resume. */
-    val showsPause: Boolean get() = isPlaying || waitingForNetwork
+    val showsPause: Boolean get() = isPlaying || isLoading || waitingForNetwork
 
     val current: QueueEntry? get() = queue.getOrNull(currentIndex)
 }
@@ -272,8 +274,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun togglePlay() = withController { c ->
-        // Pausing while waiting for the network cancels the automatic resume.
-        if (c.isPlaying || _state.value.waitingForNetwork) {
+        // Pausing while waiting for the network cancels the automatic resume; while loading, the start.
+        if (c.isPlaying || _state.value.waitingForNetwork || c.playbackState == Player.STATE_BUFFERING && c.playWhenReady) {
             c.pause()
         } else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
@@ -376,6 +378,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 nextIndex = p.nextMediaItemIndex.takeIf { i -> i in queue.indices } ?: -1,
                 isPlaying = p.isPlaying,
                 isBuffering = p.playbackState == Player.STATE_BUFFERING,
+                isLoading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
                 shuffle = p.shuffleModeEnabled,
                 repeatMode = p.repeatMode,
                 // Before prepare (restored queue) the player has no duration yet: use the catalog's.

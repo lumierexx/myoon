@@ -75,6 +75,11 @@ object CoverAccent {
         return (0xFF shl 24) or (ch(r) shl 16) or (ch(g) shl 8) or ch(b)
     }
 
+    internal fun fromHsv(h: Double, s: Double, v: Double): Int {
+        val l = v * (1 - s / 2)
+        return fromHsl(h, if (l <= 0.0 || l >= 1.0) 0.0 else (v - l) / min(l, 1 - l), l)
+    }
+
     private const val BINS = 24
     private const val MIN_COLOURFUL_SHARE = 0.08
     private const val MIN_SAT = 0.25

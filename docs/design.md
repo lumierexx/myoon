@@ -67,15 +67,17 @@ Jarak dalam dp:
   - mengetik → saran;
   - kirim → memuat → hasil, kosong, atau gagal.
 - **Pemutar, tampilan "Busur"** (2A, disetujui pengguna 2026-12-26). Tampilan Orbit dan Polos menyusul di tahap 2C.
-  - **Sampul:** 46% tinggi layar (240–480 dp), tepi bawahnya busur simetris dengan jari-jari 0,85 kali lebar layar. Digeser ke kiri atau kanan untuk ganti lagu.
+  - **Latar:** 2–3 warna sampul, masing-masing di tempatnya sendiri dan tidak dicampur, supaya ungu dan oranye tetap ungu dan oranye. Dua warna yang kuat dan paling berbeda mendapat tempat terbesar. Terangnya dihitung per warna: hampir tidak digelapkan di sampul gelap, ditahan di sampul terang. Oranye dan kuning digeser ke merah-oranye menyala, karena versi gelapnya terbaca cokelat.
+  - **Sampul:** 50% tinggi layar kalau teks di bawahnya masih muat, selain itu 46% (240–480 dp), tepi bawahnya busur simetris dengan jari-jari 0,85 kali lebar layar. Digeser ke kiri atau kanan untuk ganti lagu. Pita hitam bawaan gambar dibuang dengan memperbesar isinya; sampul yang memang berlatar hitam dibiarkan utuh.
   - **Seek bar neon:** mengikuti tepi busur, berhenti 24 dp dari sisi layar. Bagian yang sudah diputar menyala dengan warna sampul, sisanya garis tipis redup, dan titik putih di antaranya. Area sentuhnya 48 dp di sepanjang garis, dan hanya gerakan yang searah garis yang menggeser lagu. Tepi sampul digelapkan supaya garisnya terlihat di sampul putih.
   - **Saat digeser:** waktu tujuan tampil 56 sp di bawah tengah sampul, yang lain meredup, lalu kembali dalam 250 ms.
   - **Judul:** 28 sp, maksimal 2 baris, rata kiri, artis bisa diketuk, tombol suka di kanannya.
-  - **Lirik:** tiga baris, yang dinyanyikan di tengah. Diketuk atau ditarik ke atas membuka Lirik; ditarik ke bawah menutup Pemutar.
-  - **Kontrol:** putar putih 72 dp, sebelumnya dan berikutnya ikon besar tanpa latar.
+  - **Lirik:** tiga baris (19, 22, atau 24 sp menurut tinggi layar), yang dinyanyikan di tengah. Baris yang masuk dan keluar memudar, tidak terpotong. Diketuk atau ditarik ke atas membuka Lirik; ditarik ke bawah menutup Pemutar.
+  - **Kontrol:** putar putih 72 dp, sebelumnya dan berikutnya ikon besar tanpa latar. Selama lagu memuat tombolnya tetap jeda; setelah 500 ms muncul busur tipis yang berputar di sekelilingnya (diam di Mode Ringan).
+  - **Jarak:** sisa ruang dibagi rata di antara judul, lirik, kontrol, dan kapsul.
   - **Kapsul kaca:** acak, ulangi, timer, perangkat, antrean. Yang aktif lebih terang dan diberi titik.
   - **Tombol ⋮** di kanan atas sampul: tambah ke playlist, Equalizer, bagikan.
-  - Teks paling redup tetap 4,5 : 1 di atas sampul putih polos saat bas paling keras (dites).
+  - Teks paling redup (68%) tetap minimal 4,5 : 1 di atas warna sampul apa pun, termasuk campuran dua warna dan saat bas paling keras (dites).
   - Layar pendek atau font besar: isinya digulir, tidak bertumpuk.
 - **Mini player:** sampul persegi membulat 44 dp, judul dan artis dua baris, garis kemajuan tipis di tepi bawah. Saat memuat atau menunggu jaringan, statusnya menggantikan artis.
 - **Lirik:** tumbuh dari tiga baris itu, dengan tab Lirik dan Antrean, dan seek bar berbentuk suara lagu (5–30 dp). Baris yang dinyanyikan 1,14 kali lebih besar. Ditarik ke bawah untuk kembali.

@@ -67,6 +67,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.stateDescription
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.lumierexx.myoon.R
@@ -226,19 +236,55 @@ internal fun PlayerControls(ui: PlayerUi, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
     ) {
         IconButton48(Symbols.PreviousRound, stringResource(R.string.action_previous), ui.actions::previous, haptic = true, iconSize = 40.dp, tint = MyoonColors.TextPrimary, size = 64.dp)
-        IconButton48(
-            if (state.showsPause) Symbols.PauseRound else Symbols.PlayRound,
-            stringResource(if (state.showsPause) R.string.action_pause else R.string.action_play),
-            ui.actions::togglePlay,
-            iconSize = 40.dp,
-            tint = MyoonColors.OnPrimary,
-            size = 72.dp,
-            background = Modifier.background(MyoonColors.Primary, CircleShape),
-            animateIcon = true,
-        )
+        val loading = stringResource(R.string.loading_track)
+        Box(Modifier.semantics { if (state.isLoading) stateDescription = loading }, contentAlignment = Alignment.Center) {
+            IconButton48(
+                if (state.showsPause) Symbols.PauseRound else Symbols.PlayRound,
+                stringResource(if (state.showsPause) R.string.action_pause else R.string.action_play),
+                ui.actions::togglePlay,
+                iconSize = 40.dp,
+                tint = MyoonColors.OnPrimary,
+                size = 72.dp,
+                background = Modifier.background(MyoonColors.Primary, CircleShape),
+                animateIcon = true,
+            )
+            LoadingRing(state.isLoading, Modifier.matchParentSize())
+        }
         IconButton48(Symbols.NextRound, stringResource(R.string.action_next), ui.actions::next, haptic = true, iconSize = 40.dp, tint = MyoonColors.TextPrimary, size = 64.dp)
     }
 }
+
+/**
+ * A thin arc going round the play button while the song has been loading for [LOADING_AFTER_MS];
+ * shorter waits (most seeks) show nothing. It stands still in Mode ringan.
+ */
+@Composable
+private fun LoadingRing(loading: Boolean, modifier: Modifier) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(loading) {
+        if (loading) delay(LOADING_AFTER_MS)
+        shown = loading
+    }
+    val fade by animateFloatAsState(if (shown) 1f else 0f, tween(250), label = "loadingFade")
+    if (!shown && fade == 0f) return
+    val still = LocalGlass.current.lightMode || rememberReduceMotion()
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(still) {
+        if (!still) turn.animateTo(360f, infiniteRepeatable(tween(1_100, easing = LinearEasing)))
+    }
+    Spacer(
+        modifier.graphicsLayer { rotationZ = turn.value }.drawBehind {
+            val out = 5.dp.toPx()
+            drawArc(
+                MyoonColors.TextPrimary.copy(alpha = 0.75f * fade), -90f, 80f, useCenter = false,
+                topLeft = Offset(-out, -out), size = Size(size.width + 2 * out, size.height + 2 * out),
+                style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
+            )
+        },
+    )
+}
+
+private const val LOADING_AFTER_MS = 500L
 
 /** Glass capsule: shuffle, repeat, timer, output and queue. What is on is bright and has a dot. */
 @Composable
@@ -356,6 +402,7 @@ private fun SwipeCovers(state: PlayerUiState, swipe: CoverSwipe) {
                 },
                 RectangleShape,
                 px = Covers.HERO_PX,
+                trimBars = true,
             )
         }
     }

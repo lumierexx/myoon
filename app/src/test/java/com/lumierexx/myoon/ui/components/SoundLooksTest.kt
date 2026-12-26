@@ -130,26 +130,26 @@ class SoundLooksTest {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             MyoonTheme {
-                // As in Pemutar where its veil over the light is thinnest below the cover.
+                // As in Pemutar: nothing over the light, its colours are dark enough by themselves.
                 Box(Modifier.fillMaxSize().background(MyoonColors.Surface).testTag("light")) {
                     CoverGlow("file://${white.path}", playing, Modifier.fillMaxSize(), beat = { bass })
-                    Box(Modifier.fillMaxSize().background(MyoonColors.Surface.copy(alpha = 0.42f)))
                 }
             }
         }
         fun luminance(): Double {
             rule.mainClock.advanceTimeBy(400)
             val b = shot("light")
-            val v = Color.red(b.getPixel(b.width / 2, b.height * 3 / 4)) / 255.0
+            val v = Color.red(b.getPixel(b.width / 8, b.height * 5 / 9)) / 255.0
             return if (v <= 0.04045) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
         }
         repeat(30) { Thread.sleep(20); rule.mainClock.advanceTimeByFrame() }
         val rest = luminance()
-        assertTrue("cover loaded: $rest", rest > 0.05)
+        assertTrue("cover loaded: $rest", rest > 0.03)
         bass = 1f
         val kick = luminance()
-        assertTrue("visible: $rest -> $kick", kick - rest > 0.04)
+        assertTrue("visible: $rest -> $kick", kick - rest > 0.008)
         assertTrue("no flash (limit is a change of 0.10): $rest -> $kick", kick - rest < 0.1)
+        assertTrue("never brighter than text allows: $kick", kick <= 0.072)
         playing = false
         assertTrue("paused: back to rest", abs(luminance() - rest) < 0.01)
     }

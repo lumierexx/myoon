@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.ui.components.ArcTrack
 import com.lumierexx.myoon.ui.components.NEON_TOUCH
+import com.lumierexx.myoon.ui.lyrics.PeekSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
@@ -54,9 +55,17 @@ import kotlin.math.sqrt
  * screen is too short or the text too large to show it all.
  */
 @Composable
-internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifier, lyrics: @Composable (large: Boolean) -> Unit) {
+internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifier, lyrics: @Composable (PeekSize) -> Unit) {
     val roomy = screen.height >= 720.dp
-    val cover = minOf(screen.height * 0.46f, screen.height - 360.dp).coerceIn(240.dp, 480.dp)
+    val fontScale = LocalDensity.current.fontScale
+    // Half of a tall screen, as far as the text below leaves it; otherwise a little less.
+    val tall = if (roomy) minOf(screen.height * 0.5f, screen.height - 210.dp - 240.dp * fontScale, 540.dp) else 0.dp
+    val cover = maxOf(minOf(screen.height * 0.46f, screen.height - 360.dp).coerceIn(240.dp, 480.dp), tall)
+    val peek = when {
+        !roomy -> PeekSize.Small
+        screen.height >= 840.dp && fontScale < 1.3f -> PeekSize.Large
+        else -> PeekSize.Medium
+    }
     val radius = screen.width * ARC
     // The rim of the cover ends this much higher at the sides of the screen.
     val shape = remember { BowlShape(ARC) }
@@ -104,7 +113,10 @@ internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifi
             PlayerError(ui, Modifier.padding(top = Space.sm, bottom = Space.lg))
             SongTitles(ui)
         }
-        Box(Modifier.fillMaxWidth().then(ui.controls)) { lyrics(roomy) }
+        // What room is left goes between the parts, not all of it above the capsule.
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().then(ui.controls)) { lyrics(peek) }
+        Spacer(Modifier.weight(1f))
         PlayerControls(ui, Modifier.padding(top = if (roomy) Space.lg else Space.xs, bottom = if (roomy) Space.lg else Space.sm))
         Spacer(Modifier.weight(1f))
         PlayerCapsule(ui, height = if (roomy) 56.dp else 48.dp)

@@ -147,9 +147,9 @@ class PlayerCardTest {
                             ui, position, liked = true, actions = actions, motion = p, onRelease = ::releasePlayer,
                             beat = beat,
                             onLyricsPlaced = { m.mini = it },
-                            lyrics = { large ->
+                            lyrics = { size ->
                                 LyricsPeek(
-                                    words, position, large, onOpen = { queueShown = false; open = true },
+                                    words, position, size, onOpen = { queueShown = false; open = true },
                                     modifier = Modifier.pullCard(p, m, { if (!open) queueShown = false }, ::releasePlayer, ::release).handOver(m),
                                 )
                             },
@@ -390,12 +390,74 @@ class PlayerCardTest {
         System.getenv("MYOON_SHOTS")?.ifEmpty { null }?.let { dir -> File(dir, "p9-white.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         val light = brightest(b, 2..14, (b.height * 0.52f).toInt()..b.height - 10)
         assertTrue("the light is there at all: $light", light > 0.003)
-        // The quietest text: lines before and after the sung one, 58 % of the text colour over that light.
+        // The quietest text: lines before and after the sung one, 68 % of the text colour over that light.
         val back = Math.pow(light, 1 / 2.4) * 1.055 - 0.055
-        val quiet = 0.58 * (244 / 255.0) + 0.42 * back
+        val quiet = 0.68 * (244 / 255.0) + 0.32 * back
         val text = Math.pow((quiet + 0.055) / 1.055, 2.4)
         val contrast = (text + 0.05) / (light + 0.05)
         assertTrue("contrast $contrast", contrast >= 4.5)
+    }
+
+    private fun playing(name: String, fontScale: Float = 1f): Bitmap {
+        rule.mainClock.autoAdvance = false
+        show(fontScale, state = { it.copy(isPlaying = true) })
+        repeat(15) { Thread.sleep(40); rule.mainClock.advanceTimeBy(100) }
+        val b = rule.onRoot().captureToImage().asAndroidBitmap()
+        System.getenv("MYOON_SHOTS")?.ifEmpty { null }?.let { dir -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        return b
+    }
+
+    private fun hsv(c: Int) = FloatArray(3).also { Color.colorToHSV(c, it) }
+
+    @Test
+    fun aPurpleAndOrangeCoverLightsThePagePurpleAndOrange() {
+        cover = drawn(Color.rgb(110, 60, 200), Color.rgb(110, 60, 200), Color.rgb(250, 140, 50), Color.rgb(250, 140, 50), circle = false)
+        val b = playing("p10-purple-orange")
+        val left = hsv(b.getPixel(6, (b.height * 0.60f).toInt()))
+        val right = hsv(b.getPixel(b.width - 6, (b.height * 0.76f).toInt()))
+        assertTrue("purple on the left: ${left.toList()}", left[0] in 245f..285f)
+        assertTrue("orange on the right: ${right.toList()}", right[0] in 10f..40f)
+        assertTrue("clear colours", left[1] > 0.5f && right[1] > 0.5f)
+    }
+
+    @Test
+    fun blackBarsInTheCoverFileAreNotSeen() {
+        val b = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888)
+        Canvas(b).apply { drawColor(Color.BLACK); drawRect(0f, 14f, 640f, 346f, Paint().apply { color = Color.rgb(90, 200, 240) }) }
+        cover = "file://" + File.createTempFile("bars", ".png").also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }.path
+        val shown = playing("p11-bars")
+        // Just inside the lowest point of the bowl, where the bar used to cut it straight.
+        val rim = shown.getPixel(shown.width / 2, 852 - 24)
+        assertTrue("picture up to the rim: ${hsv(rim).toList()}", Color.blue(rim) > 60)
+    }
+
+    @Test
+    fun pauseStaysWhileLoadingAndALongWaitIsShown() {
+        rule.mainClock.autoAdvance = false
+        show(state = { it.copy(isPlaying = false, isBuffering = true, isLoading = true) })
+        rule.mainClock.advanceTimeBy(300)
+        rule.onNodeWithContentDescription("Jeda lagu").assertExists()
+        fun around() = rule.onRoot().captureToImage().asAndroidBitmap().let { b ->
+            val r = rule.onNodeWithContentDescription("Jeda lagu").fetchSemanticsNode().boundsInRoot
+            // On the ring, 5 dp outside the white disc.
+            val radius = r.width / 2 + 10f
+            (0 until 360 step 5).maxOf { a -> Color.green(b.getPixel((r.center.x + radius * Math.cos(Math.toRadians(a.toDouble()))).toInt(), (r.center.y + radius * Math.sin(Math.toRadians(a.toDouble()))).toInt())) }
+        }
+        val before = around()
+        repeat(8) { rule.mainClock.advanceTimeBy(100) }
+        val after = around()
+        assertTrue("nothing at first ($before), then a thin ring ($after)", before < 90 && after > 140)
+    }
+
+    @Test
+    @Config(qualifiers = "w436dp-h966dp-420dpi")
+    fun onATallScreenTheCoverTakesHalf() {
+        playing("p12-tall", fontScale = 1.15f)
+        val height = rule.onRoot().fetchSemanticsNode().size.height
+        // The arc's lowest point is the cover's lower edge; its band reaches 24 dp further.
+        val band = rule.onNodeWithContentDescription("Posisi pemutaran").fetchSemanticsNode().boundsInRoot
+        val cover = (band.bottom - 24 * rule.density.density) / height
+        assertTrue("cover $cover", cover in 0.48f..0.51f)
     }
 
     @Test

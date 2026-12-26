@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -51,6 +50,7 @@ import com.lumierexx.myoon.ui.components.screenOver
 import com.lumierexx.myoon.ui.library.MyoonSheet
 import com.lumierexx.myoon.ui.library.SheetFrame
 import com.lumierexx.myoon.ui.library.SheetRow
+import com.lumierexx.myoon.ui.lyrics.PeekSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import dev.chrisbanes.haze.rememberHazeState
@@ -104,7 +104,7 @@ fun PlayerScreen(
     motion: PlayerMotion? = null,
     onRelease: (velocityY: Float) -> Unit = {},
     /** The sung lines; pulled up they open Lirik. */
-    lyrics: @Composable (large: Boolean) -> Unit = {},
+    lyrics: @Composable (PeekSize) -> Unit = {},
     /** Where those lines are, relative to Pemutar's full size. */
     onLyricsPlaced: (Rect) -> Unit = {},
     /** Another screen hides Pemutar completely: its background light rests. */
@@ -146,9 +146,8 @@ fun PlayerScreen(
         modifier.fillMaxSize().background(MyoonColors.Surface).screenOver(stringResource(R.string.player_screen)).onPlaced { whole = it },
     ) {
         Box(Modifier.matchParentSize().then(if (liquidOn) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
-            // Moving wash of the cover's colours behind everything, darker towards the controls.
+            // The cover's colours behind everything, dark enough for text by themselves.
             CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize(), beat = beat)
-            Box(Modifier.matchParentSize().background(PlayerScrim))
         }
         // Pemutar covers the menus: blurring them would show their ghost through the capsule.
         CompositionLocalProvider(
@@ -158,12 +157,12 @@ fun PlayerScreen(
                 ui,
                 screen = DpSize(maxWidth, maxHeight),
                 modifier = if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier,
-            ) { large ->
+            ) { size ->
                 Box(
                     Modifier.onGloballyPositioned { lines ->
                         whole?.takeIf { it.isAttached }?.let { onLyricsPlaced(it.localBoundingBoxOf(lines, clipBounds = false)) }
                     },
-                ) { lyrics(large) }
+                ) { lyrics(size) }
             }
         }
     }
@@ -190,16 +189,6 @@ fun PlayerScreen(
         }
     }
 }
-
-/**
- * Over the cover's light: lyrics, artist and icons keep at least 4.5 : 1 on it, even on a
- * plain white cover while the bass is at its loudest.
- */
-private val PlayerScrim = Brush.verticalGradient(
-    0f to MyoonColors.Surface.copy(alpha = 0.64f),
-    0.50f to MyoonColors.Surface.copy(alpha = 0.745f),
-    1f to MyoonColors.Surface.copy(alpha = 0.90f),
-)
 
 @Composable
 private fun TimerList(active: SleepTimer?, onPick: (SleepTimerOption) -> Unit) {
