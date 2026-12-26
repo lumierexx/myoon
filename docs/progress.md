@@ -680,11 +680,14 @@ CPU dihitung dari satu inti, lagu yang sama. "Lama" adalah alpha11 untuk Pemutar
 - **Usulan nanti:** gelombang dan cahaya latar diam otomatis saat Hemat Baterai Android aktif.
 - **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, layar mati 15 menit.
 
+## 2026-12-26: 1.2.0-alpha13, perbaikan kecil setelah 2B
 
 - Gelombang di sampul terang: dulu yang bergerak hanya bayangan abu-abu, karena cahaya tidak terlihat di atas putih. Sekarang warnanya dilukis seperti tinta: warna sampul yang pekat, kuning menjadi oranye hangat, dan biru `#2F6BFF` untuk sampul tanpa warna. Tiga biru dibandingkan dalam gambar; `#1746D1` terlalu mirip bayangan di kartu gelap dan `#4B3FE0` terbaca ungu. Sampul gelap tidak berubah.
 - Lirik satu baris yang panjang tidak lagi melewati tepi kanan saat berganti. Penyebabnya: tulisan kecilnya diperbesar sampai 1,5 kali sambil memudar. Tes barunya gagal di kode lama dan lulus di kode baru.
 - Tes otomatis: `:core` 147, `:provider-youtube` 13 (5 butuh jaringan, dilewati), `:app` 140, semuanya lulus; lint 0 error; APK rilis ditandatangani kunci yang sama. Skema database tidak berubah.
+- Tampilannya diperiksa di HP bersama alpha14, lihat di bawah. Kelancarannya belum diukur ulang.
 
+## 2026-12-26: 1.2.0-alpha14, perbaikan audit keamanan
 
 Satu commit per perbaikan, masing-masing dengan tes yang gagal di kode lama dan lulus di kode baru.
 
@@ -702,3 +705,18 @@ Satu commit per perbaikan, masing-masing dengan tes yang gagal di kode lama dan 
 - **Pembaruan:** koleksi contoh yang dibuat kode 1.1.0 dibuka dengan 1.1.1 lalu 1.2, dan langsung dengan 1.2. Semua baris tetap sama.
 - **Hasil R8:** kode provider dan library-nya diperkecil dengan R8 dan aturan rilis yang sama, lalu dijalankan di laptop sebagai kode Java (bukan di Android). Mencari, membuka, dan menerima suara tiga lagu berhasil, dan Rhino menjalankan skrip. Tanpa aturan penjaga Rhino, uji yang sama gagal.
 - Tes otomatis: `:core` 149, `:provider-youtube` 17, `:app` 231, semuanya lulus. Tes yang butuh jaringan dijalankan terpisah ke YouTube Music. Lint 0 error; APK rilis ditandatangani kunci yang sama. Skema database tidak berubah (5).
+- **Belum diperiksa di HP saat bagian ini ditulis:** notifikasi, layar kunci, headset, Bluetooth, widget saat aplikasi tertutup, panel media setelah HP dinyalakan ulang, login sungguhan, dan pulihkan cadangan. Android 8, 11, dan 12 hanya diuji lewat Robolectric.
+
+## 2026-12-26: uji alpha14 dan 1.1.1 di HP uji (Android 16)
+
+- **Pemasangan:** alpha14 dipasang di atas alpha12 dengan data asli. Profil, playlist, riwayat yang terlihat, antrean, dan posisi lagu sama seperti sebelumnya.
+- **Pemutaran alpha14:** dua lagu dari file di HP dan satu lagu YouTube Music, yang jalan pada percobaan pertama. Putar, jeda, lewati, dan sebelumnya bekerja, juga tombol media yang dikirim lewat ADB.
+- **Pemutar alpha14:** gelombang di sampul putih terlihat sebagai cahaya berwarna dan hilang setelah dijeda. Lirik panjang diperiksa di 1.648 gambar, saat digeser dan saat lagu berputar; tidak ada yang melewati tepi.
+- **1.1.1:** diuji lewat aplikasi sementara dari kode dan aturan rilis yang sama, hanya ID aplikasinya berbeda. Yang berhasil: buka, satu pencarian, putar file dari HP, tombol media, notifikasi, putar di latar belakang, dan antrean setelah aplikasi dimatikan. Cadangan dari aplikasi itu dipulihkan ke aplikasi yang sudah dikosongkan, dan isinya kembali semua. Aplikasi sementara itu sudah dihapus.
+- **Log** kedua aplikasi tidak memuat judul, ID lagu, alamat, nama file, atau cookie. Tidak ada crash.
+- **Temuan kecil, belum diperbaiki:**
+  - Setelah aplikasi dibuka ulang, menggeser posisi (atau mengetuk baris lirik) sebelum menekan putar hanya mengubah layar. Media3 menolak perintah itu selama lagunya belum dimuat. Sudah ada sejak 1.1.0.
+  - Pesan hasil pemulihan terpotong setelah dua baris, jadi jumlah riwayatnya tidak terbaca.
+  - 1.1.1 masih meminta lirik untuk file tanpa nama artis, lalu gagal. 1.2 sudah tidak memintanya.
+- **Belum diperiksa:** widget di layar utama, layar kunci, headset dan Bluetooth sungguhan, panel media setelah HP dinyalakan ulang, login sungguhan, Android Auto, streaming lewat data seluler, streaming di 1.1.1, serta Android 8, 11, dan 12 di perangkat asli.
+- **Uji jaringan otomatis** sekarang dibatasi (`Live.ask`, aturan di `AGENTS.md`): satu per satu, jeda 3 detik, berhenti pada penolakan pertama.

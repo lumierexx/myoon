@@ -16,7 +16,7 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 7 | **Lirik** LRCLIB: sinkron, biasa, memuat, kosong, error, cache; tanpa Terjemahan | Selesai |
 | 8 | **Rilis 1.0.0**: rapikan beda dari desain, Tentang, lisensi, README, APK rilis bertanda tangan, suite instrumentasi | Selesai (2026-12-17) |
 | 1.1 | Login YouTube Music opsional (WebView, cookie AES-GCM + Keystore), crossfade, normalisasi volume, equalizer, halaman artis, Recap, musik di perangkat | Beta, dirilis 2026-12-21 sebagai `v1.1.0-beta` |
-| 1.1.1 | Rilis keamanan dari `v1.1.0-beta` (branch `security-1.1.1`): perbaikan audit 25 dan 26 Desember 2026, tanpa fitur baru | Siap dirilis; belum diuji di HP |
+| 1.1.1 | Rilis keamanan dari `v1.1.0-beta` (branch `security-1.1.1`): perbaikan audit 25 dan 26 Desember 2026, tanpa fitur baru | Siap dirilis; diuji di HP lewat aplikasi sementara, kecuali streaming dan login |
 | 1.2 dasar | Lagu lebih cepat mulai, pemeriksaan kategori tidak berulang, lint bersih | Selesai; masuk ke 1.2 |
 | 1.2 A | Gerakan: tarik mini player jadi Pemutar dan kembali, geser sampul untuk ganti lagu, sampul membesar dari mini player, getaran halus | Selesai di laptop; belum diuji di HP |
 | 1.2 B | Halaman album dan playlist, artis dengan foto serta album dan single, Cari album/artis/playlist | Selesai di laptop; belum diuji di HP |
@@ -25,4 +25,4 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 E | Seek bar berbentuk suara lagu, cahaya Pemutar mengikuti bas | Selesai di laptop; belum diuji di HP |
 | 1.2 F1 | Fondasi rombak UI: warna, teks, dan baris lagu baru, cahaya dari sampul di semua menu | Selesai dan dicek di HP uji; disetujui pengguna |
 | 1.2 F2A | Pemutar "Busur" dengan seek bar neon, tiga baris lirik, kapsul opsi, dan mini player baru | Sudah di HP uji (alpha10); TalkBack dan font besar menunggu pengguna |
-| 1.2 F2B | Perapian Pemutar, kode audio tanpa kunci dan alokasi, gelombang di garis neon | Disetujui pengguna; alpha13 (warna gelombang di sampul terang, lirik di tepi kanan) belum diuji di HP |
+| 1.2 F2B | Perapian Pemutar, kode audio tanpa kunci dan alokasi, gelombang di garis neon | Disetujui pengguna; warna gelombang di sampul terang dan lirik di tepi kanan sudah diperiksa di HP (alpha14) |
