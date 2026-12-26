@@ -439,13 +439,15 @@ class PlaybackService : MediaLibraryService() {
                 // Cars are told apart by package name, so that name must be verified.
                 val known = controller.isTrusted || session.isMediaNotificationController(controller) ||
                     controller.isPackageNameVerified && (session.isAutoCompanionController(controller) || session.isAutomotiveController(controller))
-                if (known) return super.onConnect(session, controller)
+                // Media3 by itself lets a car without notification access only look.
+                if (known) return MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                     .setAvailableSessionCommands(SessionCommands.EMPTY)
                     .setAvailablePlayerCommands(TRANSPORT_ONLY)
                     .build()
             }
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+            // Also what the system media panel may do, which looks for the last song with a library command.
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                 .add(SessionContract.SLEEP_TIMER)
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
