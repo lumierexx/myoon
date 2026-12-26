@@ -10,9 +10,15 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaButtonReceiver
 import com.lumierexx.myoon.appGraph
 
-/** "Play" while Myōon is closed (system media panel, headset, widget): starts the service with the last queue. */
+/**
+ * "Play" while Myōon is closed (system media panel, headset, widget): starts the service with the last queue.
+ * Not exported, so only Android and Myōon's own buttons get here; that is what [SessionId] tells the service.
+ */
 @UnstableApi
 class PlayButtonReceiver : MediaButtonReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) =
+        super.onReceive(context, intent?.let { Intent(it).setData(SessionId.address(context)) })
+
     /** The service must start playing once started this way, so not without a song to continue. */
     override fun shouldStartForegroundService(context: Context, intent: Intent): Boolean =
         context.appGraph.nowPlaying.last() != null

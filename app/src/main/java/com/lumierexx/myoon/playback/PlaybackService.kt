@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.playback
 
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -12,12 +15,14 @@ import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -69,6 +74,9 @@ class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private lateinit var exo: ExoPlayer
     private val apps by lazy { KnownApps(applicationContext) }
+    private val notifications by lazy {
+        DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) }
+    }
 
     // Session extras: provider failure reason and sleep timer (see SessionContract).
     private var errorReason: String? = null
@@ -199,13 +207,10 @@ class PlaybackService : MediaLibraryService() {
             }
         })
 
-        setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this).build().apply {
-                setSmallIcon(R.drawable.ic_notification)
-            },
-        )
+        setMediaNotificationProvider(notifications)
 
         session = MediaLibrarySession.Builder(this, player, SessionCallback(graph, apps, scope, ::setSleepTimer) { continuedItemId = it })
+            .setId(SessionId.of(this))
             // Square covers through Coil for the notification and lock screen.
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
             .setSessionActivity(
@@ -384,6 +389,41 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
+    /**
+     * Any app can start this service. Only a start that carries the [SessionId] counts: the buttons Media3 makes,
+     * and [PlayButtonReceiver]. Of any other, nothing is read.
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val own = intent?.data == SessionId.address(this)
+        if (intent != null && !own && !isPlaybackOngoing) answerForegroundStart()
+        return super.onStartCommand(intent.takeIf { own }, flags, startId)
+    }
+
+    /** Media3 starts the service itself, to play in the foreground. */
+    override fun startForegroundService(service: Intent): ComponentName? =
+        super.startForegroundService(Intent(service).setData(SessionId.address(this)))
+
+    /**
+     * The start may have been one "for the foreground", also by another app: Android then closes Myōon unless the
+     * service gets there. It does so for a moment, with a notification that is over before it shows.
+     */
+    private fun answerForegroundStart() {
+        try {
+            val channel = notifications.notificationChannelInfo
+            Util.ensureNotificationChannel(getSystemService(NotificationManager::class.java), channel.id, channel.name)
+            val notification = NotificationCompat.Builder(this, channel.id)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
+                .build()
+            Util.setForegroundServiceNotification(this, START_NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK, "mediaPlayback")
+            Util.stopForeground(this, /* removeNotification = */ true)
+        } catch (e: RuntimeException) {
+            // An ordinary start while Myōon is in the background: refused, and not needed either.
+            Log.i(TAG, "start not answered: ${e.javaClass.simpleName}")
+        }
+    }
+
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Keep playing when swiped away from recents; stop only if idle.
         if (!isPlaybackOngoing) pauseAllPlayersAndStopSelf()
@@ -464,6 +504,10 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
+        /** Android passes on the keys of headsets, and those any app sends. True: done with, so nothing happens. */
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean =
+            !apps.has(controllerInfo.uid, controllerInfo.packageName)
+
         override fun onCustomCommand(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -512,6 +556,7 @@ class PlaybackService : MediaLibraryService() {
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
         ).build()
+        const val START_NOTIFICATION = 1002
         const val RESUME_CHECK_MS = 4_000L
         const val POSITION_SAVE_INTERVAL_MS = 15_000L
 

@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.security
 
 import android.app.Application
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
@@ -9,6 +10,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.ServiceInfo
 import android.media.browse.MediaBrowser
 import android.os.Binder
 import android.os.Bundle
@@ -27,10 +29,12 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.PlaybackPendingIntentBuilder
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.util.concurrent.ListenableFuture
+import com.lumierexx.myoon.playback.PlayButtonReceiver
 import com.lumierexx.myoon.playback.PlaybackService
 import com.lumierexx.myoon.playback.SessionContract
 import com.lumierexx.myoon.playback.toMediaItem
@@ -62,13 +66,23 @@ class ForeignControlTest {
     fun start() {
         running.create()
         session = service.onGetSession(caller("com.lumierexx.myoon", android.os.Process.myUid()))!!
+        // As with the first controller that connects: from now on the service shows the notification.
+        service.addSession(session)
         player.setMediaItems(TestAudioProvider().tracks.map { it.toMediaItem() })
+        player.prepare()
         settle()
     }
 
     @After
     fun stop() {
         ShadowBinder.reset()
+        if (!ended) end()
+    }
+
+    private var ended = false
+
+    private fun end() {
+        ended = true
         running.destroy()
     }
 
@@ -205,6 +219,8 @@ class ForeignControlTest {
     @Test
     @Config(sdk = [31, 36])
     fun theMediaPanelStillFindsTheLastSong() {
+        // The queue is back, not playing yet: as after a restart.
+        player.stop()
         shadowOf(context).grantPermissions(4321, 10_100, CONTROL)
         val panel = checkNotNull(App("com.android.systemui", 10_100).browser())
         assertNotNull(panel.sessionToken)
@@ -244,6 +260,148 @@ class ForeignControlTest {
         assertEquals(2, player.mediaItemCount)
         assertEquals(5, session.sessionExtras.getInt(SessionContract.EXTRA_TIMER_MINUTES))
         own.release()
+    }
+
+    // ------------------------------------------------------------ start commands
+
+    private fun key(code: Int) = Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, code))
+
+    private fun started(intent: Intent) {
+        service.onStartCommand(intent, 0, 1)
+        settle()
+    }
+
+    @Test
+    fun aStartCommandOfAStrangerDoesNothing() {
+        started(key(KeyEvent.KEYCODE_MEDIA_PLAY))
+        assertFalse(player.playWhenReady)
+        started(
+            Intent("androidx.media3.session.CUSTOM_NOTIFICATION_ACTION")
+                .putExtra("androidx.media3.session.EXTRAS_KEY_CUSTOM_NOTIFICATION_ACTION", SessionContract.ACTION_SLEEP_TIMER)
+                .putExtra("androidx.media3.session.EXTRAS_KEY_CUSTOM_NOTIFICATION_ACTION_EXTRAS", Bundle().apply { putInt(SessionContract.ARG_MINUTES, 5) }),
+        )
+        assertFalse(session.sessionExtras.containsKey(SessionContract.EXTRA_TIMER_MINUTES))
+    }
+
+    @Test
+    fun whatAStrangerPutsInAStartCommandIsNotBuilt() {
+        Planted.built = 0
+        for (start in listOf(Intent(), Intent(MediaLibraryService.SERVICE_INTERFACE), key(KeyEvent.KEYCODE_MEDIA_PLAY))) {
+            start.setClass(context, PlaybackService::class.java).putExtra("x", Planted())
+            started(start.fromAnotherApp())
+            started(start.fromAnotherApp(unknown = true))
+        }
+        assertEquals(0, Planted.built)
+    }
+
+    /** Android closes an app whose service was started "for the foreground" and does not get there, whoever started it. */
+    @Test
+    @Config(sdk = [31, 36])
+    fun aForegroundStartOfAStrangerIsAnsweredAndOver() {
+        val start = Intent(MediaLibraryService.SERVICE_INTERFACE)
+        // Android refuses after an ordinary start in the background: nothing breaks.
+        shadowOf(service).setThrowInStartForeground(IllegalStateException())
+        started(start)
+        assertEquals("never there yet", 0, service.foregroundServiceType)
+
+        shadowOf(service).setThrowInStartForeground(null)
+        started(start)
+        assertEquals("there", ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK, service.foregroundServiceType)
+        assertTrue("and over", shadowOf(service).isForegroundStopped)
+        assertEquals(null, shadowOf(service).lastForegroundNotification)
+
+        player.play()
+        settle()
+        val playing = shadowOf(service).lastForegroundNotification
+        started(start)
+        assertNotNull(playing)
+        assertEquals("the player's own stays", playing, shadowOf(service).lastForegroundNotification)
+    }
+
+    /** Pressed as Android does: the intent inside the notification's button goes to the service. */
+    @Test
+    fun theButtonsOfTheNotificationWork() {
+        player.play()
+        settle()
+        fun press(label: String) {
+            val shown = shadowOf(service).lastForegroundNotification
+            started(shadowOf(shown.actions.first { it.title.toString() == label }.actionIntent).savedIntent)
+        }
+        press("Pause")
+        assertFalse(player.playWhenReady)
+        press("Play")
+        assertTrue(player.playWhenReady)
+        press("Seek to next item")
+        assertEquals(1, player.currentMediaItemIndex)
+    }
+
+    /** One left over from an earlier run of the service ends it, or Android would. */
+    @Test
+    fun media3RecognizesItsOwnStart() {
+        player.play()
+        settle()
+        val own = shadowOf(context).nextStartedService
+        started(own)
+        assertFalse(shadowOf(service).isStoppedBySelf)
+
+        val later = Robolectric.buildService(PlaybackService::class.java)
+        end()
+        later.create()
+        later.get().onStartCommand(own, 0, 1)
+        settle()
+        assertTrue(shadowOf(later.get()).isStoppedBySelf)
+        later.destroy()
+    }
+
+    /** From the widget, or from a headset while Myōon is closed. */
+    @Test
+    fun thePlayButtonOutsideTheAppWorks() {
+        PlayButtonReceiver().onReceive(context, key(KeyEvent.KEYCODE_MEDIA_PLAY).setClass(context, PlayButtonReceiver::class.java))
+        started(shadowOf(context).nextStartedService)
+        assertTrue(player.playWhenReady)
+    }
+
+    /** Android 8 to 11 send a headset's button straight to the service, with an intent the session prepared. */
+    @Test
+    @Config(sdk = [26])
+    fun theHeadsetButtonOfAnOlderAndroidWorks() {
+        val prepared = PlaybackPendingIntentBuilder.createMediaButtonIntent(context, Player.COMMAND_PLAY_PAUSE, null, session.id, PlaybackService::class.java)
+        val button = PendingIntent.getForegroundService(context, 0, prepared, PendingIntent.FLAG_NO_CREATE)
+        started(Intent(shadowOf(button).savedIntent).putExtras(key(KeyEvent.KEYCODE_MEDIA_PLAY)))
+        assertTrue(player.playWhenReady)
+    }
+
+    @Test
+    fun onlyAndroidAndMyoonReachTheButtonReceiver() {
+        val receiver = ComponentName(context, PlayButtonReceiver::class.java)
+        assertFalse(context.packageManager.getReceiverInfo(receiver, 0).exported)
+        // Media3 finds it still, and so offers to continue the last song.
+        val found = context.packageManager.queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(context.packageName), 0)
+        assertEquals(listOf(receiver.className), found.map { it.activityInfo.name })
+        assertEquals(true, session.implementation().run { javaClass.methodNamed("canResumePlaybackOnStart").invoke(this) })
+    }
+
+    // ------------------------------------------------------------ media keys
+
+    /** A key as Android hands it to the session, with who sent it. */
+    private fun pressed(name: String, uid: Int, code: Int) {
+        val impl = session.implementation()
+        impl.javaClass.methodNamed("onMediaButtonEvent").invoke(impl, caller(name, uid), key(code))
+        settle()
+    }
+
+    @Test
+    fun mediaKeysCountFromTheSystemAndKnownAppsOnly() {
+        pressed("com.example.stranger", 10_777, KeyEvent.KEYCODE_MEDIA_PLAY)
+        assertFalse(player.playWhenReady)
+        Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", "com.example.watch/.Listener")
+        val known = listOf("android" to 1000, "com.android.bluetooth" to 1002, "com.example.watch" to 10_600, "android.media.session.MediaController" to -1)
+        for ((name, uid) in known) {
+            pressed(name, uid, KeyEvent.KEYCODE_MEDIA_PLAY)
+            assertTrue(name, player.playWhenReady)
+            pressed(name, uid, KeyEvent.KEYCODE_MEDIA_PAUSE)
+            assertFalse(name, player.playWhenReady)
+        }
     }
 
     private fun MediaSession.implementation(): Any = MediaSession::class.java.getDeclaredMethod("getImpl").apply { isAccessible = true }.invoke(this)!!

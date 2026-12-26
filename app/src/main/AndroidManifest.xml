@@ -75,10 +75,10 @@
             </intent-filter>
         </service>
 
-        <!-- "Play" from the media panel, a headset or the widget while Myōon is closed. -->
+        <!-- "Play" from the media panel, a headset or the widget while Myōon is closed. Android reaches it unexported. -->
         <receiver
             android:name=".playback.PlayButtonReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>

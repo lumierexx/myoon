@@ -4,12 +4,19 @@ package com.lumierexx.myoon.playback
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Binder
 import android.os.IBinder
 import android.os.IInterface
 import android.os.Parcel
 import android.os.Process
+import androidx.annotation.OptIn
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.PlaybackPendingIntentBuilder
+import java.util.UUID
 
 /**
  * The apps that may use the player. Its service is open to every app, because the phone's media controls,
@@ -33,6 +40,24 @@ internal class KnownApps(private val context: Context) {
         const val UIDS_PER_USER = 100_000
         const val ANDROID_AUTO = "com.google.android.projection.gearhead"
     }
+}
+
+/**
+ * The session's ID: random, made once per installation, never told to another app. Media3 puts it in every button
+ * it makes, for the notification and for headsets, so a start command without it does not come from Myōon.
+ */
+internal object SessionId {
+    private const val KEY = "id"
+
+    fun of(context: Context): String {
+        val file = context.getSharedPreferences("session_id", Context.MODE_PRIVATE)
+        return file.getString(KEY, null) ?: UUID.randomUUID().toString().also { file.edit { putString(KEY, it) } }
+    }
+
+    /** What a button carries. */
+    @OptIn(UnstableApi::class)
+    fun address(context: Context): Uri =
+        PlaybackPendingIntentBuilder.createMediaButtonIntent(context, Player.COMMAND_PLAY_PAUSE, null, of(context), PlaybackService::class.java).data!!
 }
 
 /**
