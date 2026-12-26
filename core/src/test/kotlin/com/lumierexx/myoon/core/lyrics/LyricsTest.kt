@@ -30,6 +30,19 @@ class LyricsTest {
         assertEquals(listOf("Dua", "Satu", "", "Dua"), lines.map { it.text })
     }
 
+    /** The text of a line comes once for each of its stamps. */
+    @Test
+    fun aSmallFileCannotUnfoldWithoutEnd() {
+        assertEquals(emptyList<LyricLine>(), LrcParser.parse("[0:1]".repeat(10_000) + "a".repeat(49_000)))
+        assertEquals(emptyList<LyricLine>(), LrcParser.parse("[0:1]".repeat(200_000)))
+        // A long song still fits: a line that comes 30 times, and 400 others.
+        val song = "[0:01]".repeat(30) + "a".repeat(80) + (1..400).joinToString("") { "\n[${it / 60}:${it % 60}]" + "b".repeat(80) }
+        assertEquals(430, LrcParser.parse(song).size)
+    }
+
+    @Test
+    fun anImpossibleOffsetIsNone() = assertEquals(listOf(LyricLine(1_000, "a")), LrcParser.parse("[offset:99999999999999999999]\n[0:01]a"))
+
     @Test
     fun activeIndexFollowsPosition() {
         val lines = listOf(LyricLine(1_000, "a"), LyricLine(5_000, "b"), LyricLine(9_000, "c"))
