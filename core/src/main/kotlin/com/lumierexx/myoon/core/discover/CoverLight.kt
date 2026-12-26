@@ -48,7 +48,7 @@ object CoverLight {
             colourful++
             val hue = CoverAccent.toHsl(p).first
             // Clear colours count more than large dull areas (skin, wood, shadows).
-            hues[(hue / 360 * BINS).toInt().coerceIn(0, BINS - 1)].add(hue, chroma.pow(1.3), chroma / value, luminance(r, g, b), (i % width + 0.5) / width)
+            hues[(hue / 360 * BINS).toInt().coerceIn(0, BINS - 1)].add(hue, chroma.pow(1.3), chroma, chroma / value, luminance(r, g, b), (i % width + 0.5) / width)
         }
         if (counted == 0) return emptyList()
         if (colourful < counted * MIN_COLOURFUL) {
@@ -82,7 +82,7 @@ object CoverLight {
         // A dark orange or yellow is what we call brown or olive: moved towards a glowing red-orange.
         val warm = h.hue in WARM..WARM_END
         val hue = if (warm) GLOW + (h.hue - WARM) * 0.12 else h.hue
-        val saturation = if (warm) 1.0 else h.saturation.coerceIn(0.78, 0.92)
+        val saturation = if (warm) 1.0 else h.saturation.coerceIn(clearness(h.chroma), 0.92)
         val full = CoverAccent.fromHsv(hue, saturation, 1.0)
         val own = luminance(full)
         val target = (h.luminance * LIFT).coerceIn(MIN_LUMINANCE, MAX_LUMINANCE)
@@ -91,6 +91,9 @@ object CoverLight {
         val top = max(channel(16), max(channel(8), channel(0)))
         return readable(min(1.0, toLinear(MAX_CHANNEL) / top)) { shift -> channel(shift) }
     }
+
+    /** Least saturation of a tone: full colour for clear covers, a softer one for pastel covers. */
+    private fun clearness(chroma: Double) = 0.5 + 0.28 * ((chroma - MIN_CHROMA) / 0.12).coerceIn(0.0, 1.0)
 
     /** The colour of these linear [channel]s (by shift), dimmed from [start] until the quietest text is readable on it. */
     private inline fun readable(start: Double, channel: (shift: Int) -> Double): Int {
@@ -129,18 +132,21 @@ object CoverLight {
         var weight = 0.0
         private var cosine = 0.0
         private var sine = 0.0
+        private var chromas = 0.0
         private var saturations = 0.0
         private var luminances = 0.0
         private var places = 0.0
         val hue get() = (atan2(sine, cosine) * 180 / PI).mod(360.0)
+        val chroma get() = chromas / weight
         val saturation get() = saturations / weight
         val luminance get() = luminances / weight
         val x get() = places / weight
 
-        fun add(hue: Double, w: Double, saturation: Double, luminance: Double, x: Double) {
+        fun add(hue: Double, w: Double, chroma: Double, saturation: Double, luminance: Double, x: Double) {
             weight += w
             cosine += cos(hue * PI / 180) * w
             sine += sin(hue * PI / 180) * w
+            chromas += chroma * w
             saturations += saturation * w
             luminances += luminance * w
             places += x * w
@@ -150,6 +156,7 @@ object CoverLight {
             weight += o.weight * share
             cosine += o.cosine * share
             sine += o.sine * share
+            chromas += o.chromas * share
             saturations += o.saturations * share
             luminances += o.luminances * share
             places += o.places * share
@@ -157,7 +164,8 @@ object CoverLight {
     }
 
     private const val BINS = 24
-    private const val MIN_CHROMA = 0.14
+    /** Less colour than this is grey with a tint: old photos, paper, JPEG noise. */
+    private const val MIN_CHROMA = 0.07
     private const val MIN_COLOURFUL = 0.04
     /** Degrees between two colours that count as different. */
     private const val APART = 42.0

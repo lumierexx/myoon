@@ -44,6 +44,19 @@ class CoverLightTest {
     }
 
     @Test
+    fun aPastelCoverHasColourButATintedPhotoStaysGrey() {
+        // Lavender and mint stripes beside a black and white photo.
+        val pastel = tones { x, y -> if (y < 14) (if (x % 8 < 4) 0xCDC3E1 else 0xBEDCD6) else grey(20 + (x * 37 + y * 11) % 200) }
+        assertTrue("$pastel", pastel.size >= 2)
+        assertTrue(pastel.any { near(hue(it.argb), 260.0) < 15 } && pastel.any { near(hue(it.argb), 168.0) < 15 })
+        val old = tones { x, y -> val v = 30 + (x * 37 + y * 11) % 190; (v + 6 shl 16) or (v shl 8) or v - 5 }
+        assertEquals(1, old.size)
+        assertEquals(old[0].argb shr 16 and 0xFF, old[0].argb and 0xFF)
+    }
+
+    private fun grey(v: Int) = v * 0x010101
+
+    @Test
     fun darkYellowIsNotOlive() {
         assertTrue(hue(tones { _, _ -> 0xE8C020 }.single().argb) in 12.0..24.0)
     }
