@@ -79,6 +79,9 @@ class PlayerMotion(open: Boolean, private val scope: CoroutineScope) {
     /** Pemutar has to be on screen. */
     val visible by derivedStateOf { progress > 0f }
 
+    /** Nothing of what lies behind can be seen. */
+    val fullyOpen by derivedStateOf { progress >= 1f }
+
     /** That cover, relative to the top of Pemutar while that top still sits on the mini player. */
     val coverStart: Rect? get() {
         val m = mini ?: return null

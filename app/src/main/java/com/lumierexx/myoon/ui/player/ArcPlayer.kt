@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -82,8 +83,12 @@ internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().height(cover).swipeCover(ui.state, ui.swipe, ui.actions::skipTo)) {
-            PlayerCover(ui, shape, Modifier.fillMaxSize())
-            Shade(ui, shape)
+            // Kept as one finished picture: cutting along the arc is worked out by the processor,
+            // and would be again for every frame of the light around it.
+            Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+                PlayerCover(ui, shape, Modifier.fillMaxSize())
+                Shade(ui, shape)
+            }
             PlayerTopButtons(ui)
             ScrubTime(ui, Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp))
             // Below the ends of the arc, low enough that wide times clear it too.

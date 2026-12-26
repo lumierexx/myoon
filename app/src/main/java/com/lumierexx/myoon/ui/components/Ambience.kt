@@ -2,12 +2,9 @@
 package com.lumierexx.myoon.ui.components
 
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.animation.core.animate
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,25 +51,23 @@ fun rememberReduceMotion(): Boolean {
  * plays, keep their places when paused, and stand still in Mode ringan or with "remove
  * animations". Only their layers change (draw phase); no blur.
  *
- * [beat] (0..1, asked once per frame) lets them swell with the bass that sounds at that moment.
+ * [beat] (0..1, asked at the pace of [nextGlowFrame]) lets them swell with the bass that sounds at that moment.
  * At its loudest a pool has its full colour, which is still dark: far from a flash.
  */
 @Composable
 fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, beat: (() -> Float)? = null) {
     val running = playing && !LocalGlass.current.lightMode && !rememberReduceMotion()
-    val turn = remember { Animatable(0f) }
-    LaunchedEffect(running) {
-        if (!running) return@LaunchedEffect
-        while (true) {
-            val from = turn.value % 360f
-            turn.snapTo(from)
-            turn.animateTo(from + 360f, tween(48_000, easing = LinearEasing))
-        }
-    }
+    val turn = remember { mutableFloatStateOf(0f) }
     val pulse = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(running, beat) {
-        if (running && beat != null) {
-            while (true) withInfiniteAnimationFrameNanos { pulse.floatValue = beat() }
+        if (running) {
+            var last = 0L
+            while (true) {
+                val now = nextGlowFrame(last)
+                if (last != 0L) turn.floatValue = (turn.floatValue + (now - last) / 1e9f * TURN_PER_SECOND) % 360f
+                last = now
+                if (beat != null) pulse.floatValue = beat()
+            }
         } else {
             animate(pulse.floatValue, 0f, animationSpec = tween(300)) { v, _ -> pulse.floatValue = v }
         }
@@ -93,7 +88,7 @@ fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, bea
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val way = Math.toRadians(turn.value + pool.phase.toDouble())
+                        val way = Math.toRadians(turn.floatValue + pool.phase.toDouble())
                         translationX = size.width * 0.09f * cos(way).toFloat()
                         translationY = size.width * 0.07f * sin(way).toFloat()
                         val s = 1f + BEAT_SCALE * pulse.floatValue
@@ -123,6 +118,9 @@ private class Pool(val x: Float, val y: Float, val radius: Float, val phase: Flo
 
 /** Strongest colour first. The lower half counts: Pemutar's cover hides the upper one. */
 private val Pools = listOf(Pool(0.05f, 0.56f, 0.95f, 0f), Pool(1.0f, 0.74f, 0.90f, 140f), Pool(0.12f, 1.0f, 0.75f, 250f))
+
+/** One round per 48 s. */
+private const val TURN_PER_SECOND = 360f / 48f
 
 private const val REST_ALPHA = 0.8f
 private const val BEAT_SCALE = 0.08f

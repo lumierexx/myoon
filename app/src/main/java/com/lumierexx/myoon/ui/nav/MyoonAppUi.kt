@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.nav
 
+import com.lumierexx.myoon.ui.components.notDrawnWhile
 import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.runtime.derivedStateOf
 import com.lumierexx.myoon.ui.player.pullCard
@@ -435,6 +436,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         }
     }
 
+    // Pemutar hides all of it: menus, pages and the glass dock need no drawing then.
+    val hasSong = rememberUpdatedState(current != null)
+    val underPlayer = remember { { hasSong.value && motion.fullyOpen } }
+
     // Liquid glass (dock and mini player): the menus and the pages over them, recorded for the dock to refract.
     val liquidOn = LiquidGlass.available(lightMode)
     val tabsBackdrop = rememberPageBackdrop()
@@ -456,6 +461,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         Box(Modifier.fillMaxSize().background(MyoonColors.Surface)) {
             Box(
                 Modifier
+                    .notDrawnWhile(underPlayer)
                     .fillMaxSize()
                     .then(if (liquidOn) Modifier.layerBackdrop(tabsBackdrop) else Modifier)
                     .hazeSource(haze)
@@ -558,6 +564,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             // the dock would go on refracting it where the slide began.
             Box(
                 Modifier
+                    .notDrawnWhile(underPlayer)
                     .fillMaxSize()
                     .then(if (liquidOn) Modifier.layerBackdrop(browseBackdrop) else Modifier)
                     .hazeSource(haze, zIndex = 1f)
@@ -620,6 +627,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
 
             Column(
                 Modifier
+                    .notDrawnWhile(underPlayer)
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp)
@@ -693,7 +701,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             if ((playerOpen || motion.visible) && current != null) {
                 PlayerScreen(
                     // Pemutar grows out of the mini player, its cover out of the round one.
-                    modifier = Modifier.expandFromCard({ motion.progress }, { motion.mini }, 32.dp, fadeSpeed = HAND_OVER),
+                    modifier = Modifier.notDrawnWhile { lyricsCovers }.expandFromCard({ motion.progress }, { motion.mini }, 32.dp, fadeSpeed = HAND_OVER),
                     motion = motion,
                     onRelease = ::releasePlayer,
                     deviceProblem = deviceProblem,

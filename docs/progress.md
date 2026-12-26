@@ -651,3 +651,31 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - **Kode audio:** tidak ada lagi kunci atau alokasi memori per buffer di thread pemutaran. File float yang berisi nilai rusak (NaN) terdengar sebagai diam, tidak menghentikan pemutaran.
 - **Gelombang** di garis neon mengikuti enam pita suara, dihitung hanya selama Pemutar terlihat. Dijeda, ia mereda dalam 600 ms dan animasinya berhenti. Mode Ringan tidak memintanya sama sekali.
 - **Tes:** `:core` 147, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 134, semuanya lulus. Lint 0 error. Tes crossfade, normalisasi, equalizer, dan bentuk suara tetap lulus.
+- Hasil di HP uji ada di bagian alpha12 di bawah.
+
+### 1.2 tahap F2B: hemat CPU dan uji di HP (alpha12, 2026-12-26)
+
+CPU dihitung dari satu inti, lagu yang sama. "Lama" adalah alpha11 untuk Pemutar terbuka dan gerakan, alpha10 untuk dua baris lainnya.
+
+| | Lama | alpha12 |
+|---|---|---|
+| CPU, Pemutar terbuka | 92–100% (alpha10 95%) | 59–70% |
+| CPU, Pemutar terbuka dan dijeda | 0,1% | tidak diukur; 0 frame digambar |
+| CPU, Pemutar tertutup | 18,7% | 20,5% |
+| CPU, layar mati | 13,8% | 15,4% |
+| Frame telat, geser busur | 0,6–0,9% | 0,7–0,9% |
+| Frame telat, geser sampul | 0–0,2% | 0% |
+| Frame telat, tarik lirik | 1,2–1,4% | 1,3% |
+| Frame telat, buka dan tutup Pemutar | 3,1–3,6% | 2,0% |
+| Mode Ringan, busur saat bergerak | 5,1% (alpha10) | 4,1% |
+
+- **Sumbangan tiap bagian** (alpha11, bagian itu dimatikan): potongan lengkung sampul sekitar 15 poin, cahaya latar 10, gelombang 7, menu di belakang 4, dock 2; lirik, garis neon, dan pita suara tidak terasa. Gerak cahaya dan gelombang bersamaan: sekitar 60.
+- **Ditolak:** semua cahaya di 30 kali per detik. CPU 59–67%, tetapi frame telat naik di semua gerakan (tarik lirik 4,4%).
+- **Layar mati dan tertutup:** kode audio lama dan baru sama beratnya di laptop (0,224 dan 0,220 ms per detik lagu). Kecepatan prosesor saat diukur adalah dugaan penyebab selisihnya, belum terbukti.
+- **Gelombang:** diam saat hening, naik di bagian ramai, ikut turun dan naik saat crossfade 4 detik. Setelah dijeda reda dalam 0,5–0,6 detik, lalu 0 frame. Di sampul terang berwarna tetap berupa cahaya; di sampul putih tanpa warna masih seperti bayangan abu-abu.
+- **Sampul dan memori:** piksel sampul sama dengan alpha11 (beda paling besar 1 dari 255). 24 kali ganti lagu: 183 menjadi 184 MB.
+- **Buka dan tutup:** diperiksa per frame dari rekaman, menu dan dock tampil sejak frame pertama tanpa kedip.
+- **Gulir Lirik di Mode Ringan:** 7,8% frame telat; belum ada angka pembanding dari versi lama.
+- **Tes:** `:core` 147, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 136, semuanya lulus. Lint 0 error.
+- **Usulan nanti:** gelombang dan cahaya latar diam otomatis saat Hemat Baterai Android aktif.
+- **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, layar mati 15 menit.

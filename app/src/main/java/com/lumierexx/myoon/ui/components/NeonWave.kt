@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import android.graphics.BlendMode
 import android.graphics.Paint
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -121,12 +121,14 @@ internal class WavePen(private val arc: ArcTrack) {
         val canvas = scope.drawContext.canvas.nativeCanvas
         val bright = ((rim - 0.5f) / 0.4f).coerceIn(0f, 1f)
         val bed = BED + (BRIGHT_BED - BED) * bright
-        mesh(inside * (1.25f - 0.6f * bright), 0f) { _, share -> argb(MyoonColors.Surface, bed * share) }
+        val dark = MyoonColors.Surface.toArgb() and RGB
+        mesh(inside * (1.25f - 0.6f * bright), 0f) { _, share -> argb(dark, bed * share) }
         canvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, points.size, points, 0, null, 0, colors, 0, indices, 0, indices.size, shade)
+        val lit = color.toArgb() and RGB
         mesh(inside * (1f - 0.7f * bright), outside) { c, share ->
             // Bright where the song has been, dimmer where it is still going.
             val played = ((fraction - c / (COLUMNS - 1f)) * along / dotRoom + 0.5f).coerceIn(0f, 1f)
-            argb(color, share * (AHEAD + (PLAYED - AHEAD) * played) * (1f - 0.55f * bright))
+            argb(lit, share * (AHEAD + (PLAYED - AHEAD) * played) * (1f - 0.55f * bright))
         }
         canvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, points.size, points, 0, null, 0, colors, 0, indices, 0, indices.size, light)
     }
@@ -147,7 +149,8 @@ internal class WavePen(private val arc: ArcTrack) {
         }
     }
 
-    private fun argb(color: Color, alpha: Float) = color.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb()
+    /** Over a thousand per frame: whole numbers, without a [Color] for each. */
+    private fun argb(rgb: Int, alpha: Float): Int = rgb or ((alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 24)
 
     /** Smoothly between the points of [heights]. */
     private fun between(heights: FloatArray, x: Float): Float {
@@ -163,6 +166,7 @@ internal class WavePen(private val arc: ArcTrack) {
 
     private companion object {
         const val COLUMNS = 73
+        const val RGB = 0xFFFFFF
 
         /** Furthest it may reach over the cover and over the page. */
         val INSIDE = 68.dp
