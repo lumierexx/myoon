@@ -44,8 +44,8 @@ android {
         applicationId = "com.lumierexx.myoon"
         minSdk = 26
         targetSdk = 36
-        versionCode = 129
-        versionName = "1.2.0-alpha10"
+        versionCode = 130
+        versionName = "1.2.0-alpha11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

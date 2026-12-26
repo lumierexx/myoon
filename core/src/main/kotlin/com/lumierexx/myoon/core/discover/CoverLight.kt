@@ -77,6 +77,19 @@ object CoverLight {
         return found.map { Tone(lit(it), it.x.toFloat()) }
     }
 
+    /** How bright the lower middle of the cover is, 0 to 1: what lies behind Pemutar's seek bar. */
+    fun rim(pixels: IntArray, width: Int): Float {
+        val height = if (width > 0) pixels.size / width else 0
+        var sum = 0.0
+        var n = 0
+        for (y in height * 2 / 3 until height) for (x in width / 4 until width * 3 / 4) {
+            val p = pixels[y * width + x]
+            sum += ((p shr 16 and 0xFF) * 0.2126 + (p shr 8 and 0xFF) * 0.7152 + (p and 0xFF) * 0.0722) / 255
+            n++
+        }
+        return if (n == 0) 0f else (sum / n).toFloat()
+    }
+
     /** Clear and saturated, then darkened in linear light, which keeps the hue. */
     private fun lit(h: Hue): Int {
         // A dark orange or yellow is what we call brown or olive: moved towards a glowing red-orange.

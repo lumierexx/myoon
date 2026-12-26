@@ -60,6 +60,8 @@ import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.playback.SoundPrint
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.ui.lyrics.LyricsActions
+import com.lumierexx.myoon.ui.components.GlassEnvironment
+import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.lyrics.LyricsPeek
 import com.lumierexx.myoon.ui.lyrics.LyricsScreen
 import com.lumierexx.myoon.ui.lyrics.LyricsUiState
@@ -70,6 +72,7 @@ import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,6 +86,10 @@ import org.robolectric.shadows.ShadowDialog
 @Config(qualifiers = "w393dp-h852dp-xhdpi")
 class PlayerCardTest {
     @get:Rule val rule = createComposeRule()
+
+    /** Robolectric aborts when the first buffer it meets is on a background thread (a cover being decoded). */
+    @Before
+    fun meetABufferOnThisThread() = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.ByteBuffer.allocate(4))
 
     private lateinit var motion: PlayerMotion
     private lateinit var player: PlayerMotion
@@ -127,11 +134,11 @@ class PlayerCardTest {
         return w.snapshot()
     }
 
-    private fun show(fontScale: Float = 1f, index: Int = 0, print: SoundPrint? = soundPrint(), state: (PlayerUiState) -> PlayerUiState = { it }, words: LyricsUiState = lyrics, beat: (() -> Float)? = null) {
+    private fun show(fontScale: Float = 1f, index: Int = 0, print: SoundPrint? = soundPrint(), state: (PlayerUiState) -> PlayerUiState = { it }, words: LyricsUiState = lyrics, beat: (() -> Float)? = null, wave: ((FloatArray) -> Unit)? = null, lightMode: Boolean = false) {
         val actions = recorder<PlayerActions> { if (it == "openQueue") { queueShown = true; open = true } }
         val lyricsActions = recorder<LyricsActions> { if (it == "close") open = false }
         rule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale), LocalGlass provides GlassEnvironment(null, lightMode)) {
                 MyoonTheme {
                     val scope = rememberCoroutineScope()
                     val m = remember { PlayerMotion(open, scope).also { motion = it } }
@@ -146,6 +153,7 @@ class PlayerCardTest {
                         PlayerScreen(
                             ui, position, liked = true, actions = actions, motion = p, onRelease = ::releasePlayer,
                             beat = beat,
+                            wave = wave,
                             onLyricsPlaced = { m.mini = it },
                             lyrics = { size ->
                                 LyricsPeek(
@@ -398,9 +406,9 @@ class PlayerCardTest {
         assertTrue("contrast $contrast", contrast >= 4.5)
     }
 
-    private fun playing(name: String, fontScale: Float = 1f): Bitmap {
+    private fun playing(name: String, fontScale: Float = 1f, wave: ((FloatArray) -> Unit)? = null): Bitmap {
         rule.mainClock.autoAdvance = false
-        show(fontScale, state = { it.copy(isPlaying = true) })
+        show(fontScale, state = { it.copy(isPlaying = true) }, wave = wave)
         repeat(15) { Thread.sleep(40); rule.mainClock.advanceTimeBy(100) }
         val b = rule.onRoot().captureToImage().asAndroidBitmap()
         System.getenv("MYOON_SHOTS")?.ifEmpty { null }?.let { dir -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
@@ -518,5 +526,45 @@ class PlayerCardTest {
         show(fontScale = 2f)
         shot("pe-font20")
         inOrder()
+    }
+
+    /** Light just above the lowest point of the arc, right of the dot. */
+    private fun glow(): Double {
+        val b = rule.onRoot().captureToImage().asAndroidBitmap()
+        val y = (0.5 * b.height).toInt()
+        return (b.width * 45 / 100 until b.width * 55 / 100 step 4).flatMap { x -> (y - 130 until y step 4).map { dy -> Color.luminance(b.getPixel(x, dy)).toDouble() } }.average()
+    }
+
+    @Test
+    fun theWaveRisesWithTheSoundAndRestsAfterAPause() {
+        cover = drawn(Color.rgb(30, 10, 50), Color.rgb(30, 10, 50), Color.rgb(30, 10, 50), circle = false)
+        rule.mainClock.autoAdvance = false
+        var playing by mutableStateOf(true)
+        var loud = 0f
+        var asked = 0
+        show(state = { it.copy(isPlaying = playing) }, wave = { out -> asked++; out.fill(loud) })
+        fun frames(n: Int) = repeat(n) { rule.mainClock.advanceTimeByFrame() }
+        repeat(10) { Thread.sleep(30); frames(6) }
+        val silent = glow()
+        loud = 0.9f
+        frames(60)
+        val high = glow()
+        assertTrue("silent $silent loud $high", high > silent * 1.5)
+        shot("pf-wave")
+        rule.runOnIdle { playing = false }
+        frames(45)
+        assertEquals("sunk after 0.7 s", silent, glow(), silent * 0.05)
+        val then = asked
+        frames(60)
+        assertEquals("nobody listens any more", then, asked)
+    }
+
+    @Test
+    fun modeRinganHasNoWave() {
+        var asked = 0
+        rule.mainClock.autoAdvance = false
+        show(state = { it.copy(isPlaying = true) }, wave = { asked++ }, lightMode = true)
+        rule.mainClock.advanceTimeBy(1_000)
+        assertEquals(0, asked)
     }
 }

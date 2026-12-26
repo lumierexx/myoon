@@ -148,6 +148,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     // Handed on as they are, like the position: only the seek bar and the light read them.
     val soundPrint = vm.soundPrint.collectAsStateWithLifecycle()
     val beat = remember(vm) { { vm.beat() } }
+    val wave = remember(vm) { { out: FloatArray -> vm.wave(out) } }
     val searchState by search.state.collectAsStateWithLifecycle()
     val home: HomeViewModel = viewModel()
     val homeFeed by home.feed.collectAsStateWithLifecycle()
@@ -703,6 +704,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onLyricsPlaced = { lyricsMotion.mini = it },
                     covered = lyricsCovers,
                     beat = beat,
+                    wave = wave,
                     lyrics = { size ->
                         // Lyrics still of the previous song count as loading.
                         val shown = when (val l = lyricsState) {

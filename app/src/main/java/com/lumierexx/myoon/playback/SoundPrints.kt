@@ -192,9 +192,9 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
             song?.let { heard.steps.step(it, step, level) }
             if (heard.steps.halfFull) wake.trySend(Unit)
         }
-        private val ear = PcmEar { timeUs, durationUs, all, bass ->
+        private val ear: PcmEar = PcmEar { timeUs, durationUs, all, bass ->
             if (song != null) meter.add(timeUs - offsetUs, durationUs, all)
-            if (withBeats) beats.put(timeUs, beat.next(bass))
+            if (withBeats) beats.put(timeUs, beat.next(bass), levels())
         }
 
         override fun configure(config: AudioSink.AudioSinkConfig) {
@@ -289,11 +289,14 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
         }
 
         private fun hear(buffer: ByteBuffer, timeUs: Long) {
+            ear.detailed = withBeats && beats.watched(System.nanoTime())
             when (encoding) {
                 C.ENCODING_PCM_16BIT -> ear.hear(timeUs, buffer)
                 C.ENCODING_PCM_FLOAT -> ear.hear(timeUs, buffer, float = true)
             }
         }
+
+        private fun levels() = ear.levels
 
         private fun songOf(config: AudioSink.AudioSinkConfig): String? {
             val period = config.mediaPeriodId ?: return null

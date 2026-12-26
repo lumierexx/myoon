@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.components.rememberCoverRim
+import com.lumierexx.myoon.ui.components.NeonWave
 import com.lumierexx.myoon.ui.components.shown
 import com.lumierexx.myoon.ui.components.HeroArtwork
 import android.os.Build
@@ -108,6 +110,8 @@ internal class PlayerUi(
     val liked: Boolean,
     val actions: PlayerActions,
     val deviceProblem: DeviceSongProblem?,
+    /** The light that moves with the sound; null where nothing may move. */
+    val wave: NeonWave?,
     val swipe: CoverSwipe,
     val scrub: Scrub,
     /** 0: still the mini player, 1: fully open. Read while drawing only. */
@@ -326,6 +330,8 @@ internal fun PlayerNeon(ui: PlayerUi, track: Density.(Size) -> ArcTrack, modifie
         onSeek = ui.actions::seekToFraction,
         onScrub = ui.scrub::to,
         color = { color.value },
+        wave = ui.wave,
+        rim = rememberCoverRim(ui.state.current?.artworkUrl),
         description = stringResource(R.string.a11y_seek),
         valueText = { texts.getString(R.string.a11y_time_of, formatDuration((ui.progress() * durationMs).toLong()), formatDuration(durationMs)) },
         modifier = modifier.then(ui.reveal),

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.core.playback.Bands
 import com.lumierexx.myoon.ui.components.shown
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
@@ -139,6 +140,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Bass sounding right now (0..1), for the light behind Pemutar and Lirik. */
     fun beat(): Float = getApplication<Application>().appGraph.soundPrints.beats.at(System.nanoTime())
+
+    /** How much of each sound band ([Bands]) sounds right now, for the wave along Pemutar's seek bar. */
+    fun wave(out: FloatArray) = getApplication<Application>().appGraph.soundPrints.beats.levels(System.nanoTime(), out)
 
     private val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
     private val controllerFuture = MediaController.Builder(app, token)

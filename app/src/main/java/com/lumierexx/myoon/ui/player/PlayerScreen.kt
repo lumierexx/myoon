@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.components.rememberNeonWave
 import com.lumierexx.myoon.ui.components.shown
 import android.content.Context
 import android.content.Intent
@@ -106,6 +107,8 @@ fun PlayerScreen(
     covered: Boolean = false,
     /** Bass sounding right now (0..1), for the background light. */
     beat: (() -> Float)? = null,
+    /** Sound bands right now, for the wave along the seek bar; null: a plain line. */
+    wave: ((FloatArray) -> Unit)? = null,
 ) {
     val current = state.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
@@ -116,7 +119,9 @@ fun PlayerScreen(
     val swipe = remember(state.currentIndex, current?.mediaId) { CoverSwipe() }
     val scrub = rememberScrub()
 
+    val neon = rememberNeonWave(state.isPlaying && !covered, wave)
     val ui = PlayerUi(
+        wave = neon,
         state = state,
         position = position,
         liked = liked,

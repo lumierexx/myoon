@@ -645,3 +645,9 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - **Sampul:** bayangan tepi busur 72 → 40 dp dan 62% → 42%; tulisan di gambar lebar tidak terpotong kalau bisa digeser atau dikecilkan sampai 88%.
 - **Tes:** `:core` 133, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 131, semuanya lulus. Lint 0 error.
 - **Dicek di laptop** dengan tiga sampul yang sama seperti alpha10, layar pendek, dan huruf 1,3 dan 2,0. Belum dicek di HP uji.
+
+### 1.2 tahap F2B: kode audio dan gelombang (alpha11, 2026-12-26)
+
+- **Kode audio:** tidak ada lagi kunci atau alokasi memori per buffer di thread pemutaran. File float yang berisi nilai rusak (NaN) terdengar sebagai diam, tidak menghentikan pemutaran.
+- **Gelombang** di garis neon mengikuti enam pita suara, dihitung hanya selama Pemutar terlihat. Dijeda, ia mereda dalam 600 ms dan animasinya berhenti. Mode Ringan tidak memintanya sama sekali.
+- **Tes:** `:core` 147, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 134, semuanya lulus. Lint 0 error. Tes crossfade, normalisasi, equalizer, dan bentuk suara tetap lulus.

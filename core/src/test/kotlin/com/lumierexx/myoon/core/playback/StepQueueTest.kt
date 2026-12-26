@@ -64,11 +64,14 @@ class StepQueueTest {
         val beat = BassBeat()
         val track = BeatTrack()
         val meter = SoundPrint.Meter { step, level -> q.step("song", step, level) }
+        val levels = FloatArray(Bands.BANDS)
         val ear = PcmEar { t, d, all, bass ->
             meter.add(t, d, all)
-            track.put(t, beat.next(bass))
+            track.put(t, beat.next(bass), levels)
         }
         ear.configure(48_000, 2)
+        // The wave too.
+        ear.detailed = true
         val buffer = ByteBuffer.allocateDirect(19_200).order(ByteOrder.nativeOrder())
         for (i in 0 until 9_600) buffer.putShort((8_000 * sin(i / 40.0)).toInt().toShort())
         buffer.flip()

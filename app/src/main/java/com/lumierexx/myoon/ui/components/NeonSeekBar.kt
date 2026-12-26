@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -37,7 +38,7 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
 
 /**
  * Seek bar bent along [track], an arc or a full ring: a glowing line up to the position, a thin
- * dim one after it, and a dot between them. Only the [NEON_TOUCH] band round the track takes
+ * dim one after it, and a dot between them; [wave] lets light rise from it with the music. Only the [NEON_TOUCH] band round the track takes
  * touches, and only a finger moving along it seeks; anything else belongs to what lies below.
  *
  * [progress], [color] and [valueText] are read while drawing or by TalkBack only, so playing on
@@ -54,6 +55,9 @@ internal fun NeonSeekBar(
     description: String,
     valueText: () -> String,
     modifier: Modifier = Modifier,
+    wave: NeonWave? = null,
+    /** How bright the picture behind the track is, 0 to 1. */
+    rim: Float = 0f,
 ) {
     var dragged by remember { mutableStateOf<Float?>(null) }
     val shown = { (dragged ?: progress()).coerceIn(0f, 1f) }
@@ -112,7 +116,11 @@ internal fun NeonSeekBar(
             }
             .drawWithCache {
                 val arc = track(size)
-                onDrawBehind { neon(arc, shown(), color(), swell.value) }
+                val pen = if (wave != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WavePen(arc) else null
+                onDrawBehind {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pen != null && wave != null && wave.frame > 0) pen.draw(this, wave.sound.heights, shown(), color(), swell.value, rim)
+                    neon(arc, shown(), color(), swell.value)
+                }
             },
     )
 }
@@ -136,6 +144,8 @@ private fun DrawScope.neon(arc: ArcTrack, fraction: Float, color: Color, swell: 
     for ((width, alpha) in GLOW) line(arc.startDeg, done, width + 3f * swell, color.copy(alpha = alpha))
     line(arc.startDeg, done, 3.5f + swell, lerp(color, Color.White, 0.55f))
     val dot = arc.pointAt(fraction)
+    // A thin dark ring keeps the dot apart from the light around it.
+    drawCircle(MyoonColors.Surface.copy(alpha = 0.32f), (12.5f + 5f * swell).dp.toPx(), dot)
     drawCircle(color.copy(alpha = 0.35f), (11f + 5f * swell).dp.toPx(), dot)
     drawCircle(Color.White, (7f + 3f * swell).dp.toPx(), dot)
 }

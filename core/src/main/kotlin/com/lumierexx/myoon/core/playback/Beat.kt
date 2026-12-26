@@ -22,12 +22,20 @@ class PcmEar(private val onWindow: Listener) {
         fun onWindow(timeUs: Long, durationUs: Long, meanSquare: Float, bassMeanSquare: Float)
     }
 
+    /** Also split the sound into [levels]; only worth it while somebody looks. */
+    var detailed = false
+    private val bands = Bands()
+
+    /** [Bands] of the window just reported; all 0 when not [detailed]. */
+    val levels = FloatArray(Bands.BANDS)
+
     private var sampleRate = 0
     private var channels = 0
     private var windowFrames = 0
     private var keep = 0f
 
     private var frames = 0
+    private var splitting = false
     private var startUs = 0L
     private var nextUs = Long.MIN_VALUE
     private var energy = 0f
@@ -39,6 +47,7 @@ class PcmEar(private val onWindow: Listener) {
         this.sampleRate = sampleRate
         this.channels = channels
         windowFrames = (sampleRate * WINDOW_MS / 1000).toInt()
+        bands.configure(sampleRate)
         keep = (1 - exp(-2 * PI * BASS_HZ / sampleRate.coerceAtLeast(1))).toFloat()
         reset()
     }
@@ -50,6 +59,7 @@ class PcmEar(private val onWindow: Listener) {
         bass = 0f
         low1 = 0f
         low2 = 0f
+        bands.reset()
         nextUs = Long.MIN_VALUE
     }
 
@@ -63,7 +73,13 @@ class PcmEar(private val onWindow: Listener) {
         val second = if (channels > 1) bytes else 0
         val swap = buffer.order() != ByteOrder.nativeOrder()
         var at = buffer.position()
+        // Not in the middle of a window: half of one would look like a softer sound.
+        var split = splitting && detailed
         for (f in 0 until total) {
+            if (frames == 0) {
+                split = detailed
+                splitting = split
+            }
             if (frames == 0) startUs = timeUs + f * 1_000_000L / sampleRate
             val x = if (float) (floatAt(buffer, at, swap) + floatAt(buffer, at + second, swap)) / 2 else (shortAt(buffer, at, swap) + shortAt(buffer, at + second, swap)) * TO_UNIT
             at += frame
@@ -71,7 +87,9 @@ class PcmEar(private val onWindow: Listener) {
             low2 += keep * (low1 - low2)
             energy += x * x
             bass += low2 * low2
+            if (split) bands.sample(x)
             if (++frames == windowFrames) {
+                if (split) bands.take(windowFrames, levels) else levels.fill(0f)
                 onWindow.onWindow(startUs, windowFrames * 1_000_000L / sampleRate, energy / windowFrames, bass / windowFrames)
                 frames = 0
                 energy = 0f
@@ -143,6 +161,7 @@ class BassBeat {
 class BeatTrack(private val size: Int = 512) {
     private val times = AtomicLongArray(size)
     private val values = AtomicIntegerArray(size)
+    private val levels = AtomicIntegerArray(size * Bands.BANDS)
     private val version = AtomicInteger()
 
     @Volatile private var count = 0
@@ -154,9 +173,14 @@ class BeatTrack(private val size: Int = 512) {
     /** What the screen saw last, should the writer be busy every time it looks. */
     @Volatile private var last = 0f
 
-    fun put(timeUs: Long, value: Float) = write {
+    /** When the screen last asked for [levels]. */
+    @Volatile private var askedNanos = Long.MIN_VALUE
+
+    /** [bands]: how much of each of [Bands] sounds at that time; left out it is none. */
+    fun put(timeUs: Long, value: Float, bands: FloatArray? = null) = write {
         times.set(end, timeUs)
         values.set(end, value.toRawBits())
+        for (b in 0 until Bands.BANDS) levels.set(end * Bands.BANDS + b, (bands?.get(b) ?: 0f).toRawBits())
         end = (end + 1) % size
         if (count < size) count = count + 1
     }
@@ -196,6 +220,37 @@ class BeatTrack(private val size: Int = 512) {
         return last
     }
 
+    /** True while a screen wants [levels]: no need to work them out for a dark one. */
+    fun watched(nanos: Long): Boolean = askedNanos != Long.MIN_VALUE && nanos - askedNanos < WATCHED_NANOS
+
+    /** The bands heard at [nanos], into [out]; all 0 when nothing sounds. Asking keeps them coming. */
+    fun levels(nanos: Long, out: FloatArray) {
+        askedNanos = nanos
+        repeat(TRIES) {
+            val before = version.get()
+            if (before and 1 == 0) {
+                readLevels(nanos, out)
+                if (version.get() == before) return
+            }
+        }
+    }
+
+    private fun readLevels(nanos: Long, out: FloatArray) {
+        out.fill(0f)
+        val count = count
+        val end = end
+        if (!running || count == 0) return
+        val us = positionUs + passed(nanos)
+        for (back in 1..count) {
+            val i = (end - back + size) % size
+            val late = us - times.get(i)
+            if (late < 0) continue
+            // [SoundWave] smooths them; no need to do it here as well.
+            if (late <= STALE_US) for (b in out.indices) out[b] = Float.fromBits(levels.get(i * Bands.BANDS + b))
+            return
+        }
+    }
+
     private fun read(nanos: Long): Float {
         val count = count
         val end = end
@@ -224,5 +279,6 @@ class BeatTrack(private val size: Int = 512) {
         /** The player reports its position many times a second; without news it stopped. */
         const val LOST_US = 1_000_000L
         const val TRIES = 8
+        const val WATCHED_NANOS = 1_000_000_000L
     }
 }

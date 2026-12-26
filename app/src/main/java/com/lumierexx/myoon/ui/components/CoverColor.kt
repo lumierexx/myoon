@@ -128,6 +128,22 @@ internal fun rememberCoverLight(artworkUrl: String?): List<CoverLight.Tone> {
     return light
 }
 
+/** Brightness already measured, by artwork URL. */
+private val rims = LruCache<String, Float>(128)
+
+/** [CoverLight.rim] of [artworkUrl]; 0 until it is known. */
+@Composable
+internal fun rememberCoverRim(artworkUrl: String?): Float {
+    val context = LocalContext.current
+    val rim by produceState(artworkUrl?.let(rims::get) ?: 0f, artworkUrl) {
+        value = artworkUrl?.let(rims::get) ?: 0f
+        if (artworkUrl == null || rims.get(artworkUrl) != null) return@produceState
+        val pixels = Covers.candidates(artworkUrl).firstNotNullOfOrNull { coverPixels(context, it, SAMPLE) } ?: return@produceState
+        value = CoverLight.rim(pixels.argb, pixels.width).also { rims.put(artworkUrl, it) }
+    }
+    return rim
+}
+
 private val NoCoverLight = listOf(CoverLight.Tone(0xFF26272A.toInt(), 0.5f))
 
 /** Frames already found, by the address of the image itself: the bars are in that file only. */
