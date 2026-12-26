@@ -20,7 +20,13 @@ dependencies {
     api(project(":core"))
     implementation(libs.newpipe.extractor)
     implementation(libs.nanojson)
+    // Not the older versions NewPipe Extractor asks for, in the app too.
+    constraints {
+        implementation(libs.rhino)
+        implementation(libs.rhino.engine)
+    }
     api(libs.okhttp)
     testImplementation(libs.junit)
+    testImplementation(libs.rhino)
     testImplementation(libs.kotlinx.coroutines.test)
 }
