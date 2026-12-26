@@ -4,6 +4,7 @@ package com.lumierexx.myoon
 import android.content.Intent
 import android.os.Parcelable
 import android.speech.RecognizerIntent
+import android.view.KeyEvent
 
 /**
  * Reads the little Myōon wants from an intent another app made. Looking at one entry can
@@ -12,6 +13,7 @@ import android.speech.RecognizerIntent
  */
 internal object OutsideIntent {
     private const val MAX_TEXT = 4_000
+    private val PLAY_KEYS = listOf(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK)
 
     private object AndroidTypes : ClassLoader(Intent::class.java.classLoader) {
         override fun loadClass(name: String, resolve: Boolean): Class<*> = super.loadClass(name, resolve).also {
@@ -26,6 +28,12 @@ internal object OutsideIntent {
     fun spoken(result: Intent?): String? = result?.let { data ->
         read(data) { (getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) as List<*>?)?.firstOrNull()?.toString()?.take(MAX_TEXT) }
     }
+
+    /** Whether a service was started by "play" on a headset. */
+    fun isPlay(start: Intent): Boolean = start.action == Intent.ACTION_MEDIA_BUTTON && read(start) {
+        @Suppress("DEPRECATION")
+        getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)?.takeIf { it.action == KeyEvent.ACTION_DOWN }?.keyCode
+    } in PLAY_KEYS
 
     private fun <T> read(intent: Intent, block: Intent.() -> T?): T? = runCatching {
         intent.setExtrasClassLoader(AndroidTypes)
