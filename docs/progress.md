@@ -684,3 +684,21 @@ CPU dihitung dari satu inti, lagu yang sama. "Lama" adalah alpha11 untuk Pemutar
 - Gelombang di sampul terang: dulu yang bergerak hanya bayangan abu-abu, karena cahaya tidak terlihat di atas putih. Sekarang warnanya dilukis seperti tinta: warna sampul yang pekat, kuning menjadi oranye hangat, dan biru `#2F6BFF` untuk sampul tanpa warna. Tiga biru dibandingkan dalam gambar; `#1746D1` terlalu mirip bayangan di kartu gelap dan `#4B3FE0` terbaca ungu. Sampul gelap tidak berubah.
 - Lirik satu baris yang panjang tidak lagi melewati tepi kanan saat berganti. Penyebabnya: tulisan kecilnya diperbesar sampai 1,5 kali sambil memudar. Tes barunya gagal di kode lama dan lulus di kode baru.
 - Tes otomatis: `:core` 147, `:provider-youtube` 13 (5 butuh jaringan, dilewati), `:app` 140, semuanya lulus; lint 0 error; APK rilis ditandatangani kunci yang sama. Skema database tidak berubah.
+
+
+Satu commit per perbaikan, masing-masing dengan tes yang gagal di kode lama dan lulus di kode baru.
+
+- **Mesin JavaScript:** Rhino 1.9.3, dipastikan sampai ke APK rilis. Bagian yang dipakai diperiksa terhadap API Android 8.
+- **Data kiriman saat aplikasi dibuka:** hanya aksi, alamat, dan teks yang dibaca. Data "Bagikan" yang rusak diabaikan.
+- **File cadangan:** ukuran, jumlah, angka, dan teks dibatasi; file yang ditolak tidak mengubah koleksi; database yang sudah berisi data rusak dibenahi saat dibuka. Cadangan yang sah tidak lagi ditolak karena satu lagu tanpa judul atau nama playlist yang panjang.
+- **Pemutar:** hanya aplikasi yang dikenal yang bisa terhubung atau menekan tombol; timer tidur hanya milik Myōon.
+- **Login:** daftar situs tetap, formulir diperiksa sebelum dikirim, dan pindah ke situs lain menghentikan login dengan pesan.
+- **Data lagu:** judul, artis, album, dan durasi dibatasi saat disimpan, termasuk tag file audio di HP. Lirik yang membengkak saat diurai dianggap tidak ada.
+- **Log rilis** tidak lagi memuat ID lagu, nama file, atau alamat stream.
+- **Jawaban server** dibaca dengan batas ukuran.
+- **Ikut diperbaiki:** panel media sekarang menemukan lagu terakhir setelah HP dinyalakan ulang. Sebelumnya bagian itu tidak pernah jalan.
+- **Diperiksa ulang** oleh pemeriksa kedua yang hanya membaca kode. Temuannya (headset setelah HP dinyalakan ulang di Android 10 dan 11, lirik, nama playlist, login) sudah diperbaiki.
+- **Batas yang diketahui:** Android sendiri meneruskan tombol media dari aplikasi yang mengaku sebagai sistem. Lihat `docs/architecture.md`.
+- **Pembaruan:** koleksi contoh yang dibuat kode 1.1.0 dibuka dengan 1.1.1 lalu 1.2, dan langsung dengan 1.2. Semua baris tetap sama.
+- **Hasil R8:** kode provider dan library-nya diperkecil dengan R8 dan aturan rilis yang sama, lalu dijalankan di laptop sebagai kode Java (bukan di Android). Mencari, membuka, dan menerima suara tiga lagu berhasil, dan Rhino menjalankan skrip. Tanpa aturan penjaga Rhino, uji yang sama gagal.
+- Tes otomatis: `:core` 149, `:provider-youtube` 17, `:app` 231, semuanya lulus. Tes yang butuh jaringan dijalankan terpisah ke YouTube Music. Lint 0 error; APK rilis ditandatangani kunci yang sama. Skema database tidak berubah (5).

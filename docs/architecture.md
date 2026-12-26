@@ -53,7 +53,7 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - Service mendengarkan `registerDefaultNetworkCallback`. Saat jaringan `VALIDATED`, service memanggil `prepare()`.
   - Selama menunggu, session extra `myoon.auto_resume` membuat kartu error menampilkan "Lagu akan dilanjutkan otomatis saat kembali online".
   - Batasan: jika proses dimatikan sistem selama menunggu, tidak ada yang dilanjutkan.
-- **R8 (release).** Rhino dipertahankan utuh. Pola `timeago` NewPipe dan field pesan protobuf-lite juga dipertahankan (`app/proguard-rules.pro`).
+- **R8 (release).** Rhino dipertahankan utuh, dalam versi 1.9.3 yang dipaksa lewat `strictly` (NewPipe Extractor meminta 1.8.1). Pola `timeago` NewPipe dan field pesan protobuf-lite juga dipertahankan (`app/proguard-rules.pro`).
 - **Tanda tangan rilis.** `app/build.gradle.kts` membaca `keystore.properties` di root proyek (diabaikan Git; contoh tanpa rahasia ada di `keystore.properties.example`). Bisa juga menunjuk file lain dengan `-Pmyoon.signingProperties=<path>`, misalnya untuk build uji dengan kunci debug SDK. Jika file tidak ada atau `storeFile`, `keyAlias`, atau `storePassword` kosong, task `checkReleaseSigning` menghentikan build release dengan pesan jelas. Build tidak pernah diam-diam memakai kunci debug. Nilai di file itu tidak pernah dicetak ke log. Keystore PKCS12 memakai satu password, jadi `keyPassword` boleh dikosongkan.
 
 ### Suara dan musik di perangkat (2026-12-20)
@@ -159,18 +159,24 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 5). Skem
   - Pemutaran manual (`playTracks`, Lanjutkan) mengakhiri stasiun. Sesi tidak disimpan setelah proses mati; antreannya tetap kembali lewat `QueueStore`.
   - Saat stasiun aktif, tombol utama menjadi Jeda/Putar, supaya tidak ada tombol yang mengulang hal yang sama dengan "Ganti".
 
-## Keamanan (audit 2026-12-25)
+## Keamanan (audit 2026-12-25 dan 2026-12-26)
 
-- **Halaman login:** data WebView dihapus sebelum halaman dibuka, saat ditutup, ditolak, atau selesai, dan saat aplikasi dibuka lagi kalau proses mati di tengah login (`WebLoginData`). Hanya situs Google dan YouTube yang dibuka (`isGoogleHost`), alamatnya ditampilkan, dan layar ditandai `FLAG_SECURE`.
+- **Halaman login:** data WebView dihapus sebelum halaman dibuka, saat ditutup, ditolak, atau selesai, dan saat aplikasi dibuka lagi kalau proses mati di tengah login (`WebLoginData`). Yang dibuka hanya situs yang dilewati login (`isGoogleHost`: daftar tetap, ditambah `accounts.google` di negara yang didaftar Google sendiri). Formulir diperiksa sebelum dikirim. Kalau halaman pindah ke situs lain, login berhenti dengan pesan yang menyebut situsnya, dan datanya dihapus. Akun kantor atau sekolah dengan halaman login sendiri karena itu tidak bisa dipakai. Alamat ditampilkan, dan layar ditandai `FLAG_SECURE`.
 - **Keluar akun** menghapus sesi di HP. Sesi di Google dicabut pengguna sendiri dari akun Google; dialog keluar menjelaskannya.
-- **File cadangan dianggap tidak tepercaya:** ID lagu diperiksa, teks dipotong di 500 karakter, dan sampul hanya dari server gambar katalog atau MediaStore.
-- **MediaSession:** UI Myōon dikenali dari UID. Sistem, pendengar notifikasi, dan mobil mendapat kontrol normal. Aplikasi lain hanya bisa menekan tombol transport, tanpa membaca antrean atau metadata dan tanpa menambah lagu.
+- **File cadangan dianggap tidak tepercaya:** dibaca sepotong demi sepotong dengan batas ukuran, jumlah, dan kedalaman. ID lagu diperiksa, angka dan teks dibatasi (`Limits`), dan sampul hanya dari server gambar katalog atau MediaStore. Koleksi baru berubah setelah seluruh file diterima, dalam satu transaksi. Riwayat dari file hanya mengisi tempat yang kosong.
+- **Database:** `Repair` membenahi satu kali, saat database dibuka, data tidak masuk akal yang tersimpan oleh versi lama. Total durasi dihitung dengan batas, jadi tidak bisa meluap.
+- **Data lagu dari mana pun** (katalog, cadangan, tag file audio di HP) dipotong ke `Limits` saat disimpan (`Track.toEntity`), karena satu baris yang terlalu besar membuat seluruh daftarnya tidak terbaca.
+- **Pemutar:** `KnownApps` menentukan siapa yang boleh terhubung: Myōon sendiri, sistem, aplikasi dengan izin kontrol media, aplikasi yang diberi akses notifikasi oleh pengguna, dan Android Auto. Mereka bisa menekan tombol tetapi tidak menambah lagu, dan timer tidur hanya milik Myōon. Yang lain ditolak. Di bawah Android 13 pemeriksaan yang sama dilakukan sebelum isi pesan dibaca (`Door`). Tombol media dan perintah mulai hanya diterima dari alamat sesi ini (`SessionId`, acak per pemasangan) atau dari aplikasi yang dikenal.
+  - Pengecualian: di Android 10 dan 11, setelah HP dinyalakan ulang dan sebelum ada lagu yang berputar, sistem hanya mengenal nama service. Tombol "putar" tanpa alamat diterima dalam keadaan itu saja.
+  - Batas yang tidak bisa ditutup Myōon: Android tidak memeriksa aplikasi yang mengaku sebagai sistem saat mengirim tombol media, dan meneruskan tombol dari aplikasi apa pun selagi Myōon tertutup. Aplikasi seperti itu bisa menekan putar, jeda, atau lewati, tetapi tidak bisa membaca antrean, menambah lagu, atau memakai timer.
+- **Jawaban server** dibaca dengan batas ukuran, dan jawaban yang tidak bisa dibaca menjadi kegagalan biasa. Lirik yang terlalu panjang dianggap tidak ada, juga yang baru menjadi panjang saat diurai.
+- **Log** hanya memuat jenis error (`Throwable.kind()`, juga untuk Media3 lewat `QuietMediaLog`), tanpa judul, ID lagu, nama file, atau alamat. Laporan crash buatan Android sendiri tetap memuat pesan error-nya.
 - **Jaringan:** cleartext dimatikan secara eksplisit, termasuk untuk Android 8.
 - **Dependensi:** `gradle/verification-metadata.xml` memuat SHA-256 tiap artefak. Checksum dicatat dari unduhan pertama, jadi menjaga dari perubahan sesudahnya. Setelah mengubah versi, jalankan ulang tugas build dan tes dengan `--write-verification-metadata sha256`, tambahkan `aapt2` untuk Windows dan macOS, lalu periksa diff-nya.
 
 ## Pintu masuk dari luar aplikasi (1.2 C)
 
-- `AppRequest` menerjemahkan intent (pintasan, widget, `VIEW`, `SEND`) menjadi satu permintaan; `MainActivity` (`singleTask`) meneruskannya ke `MyoonAppUi`. Isi link diperiksa `MusicLink` di `:core`: hanya host YouTube, ID video 11 karakter, dan ID daftar yang sah.
+- `MainActivity` hanya membaca aksi, alamat, dan teks dari intent (`OutsideIntent`); isi lain tidak dibuka. `AppRequest` menerjemahkannya (pintasan, widget, `VIEW`, `SEND`) menjadi satu permintaan; `MainActivity` (`singleTask`) meneruskannya ke `MyoonAppUi`. Isi link diperiksa `MusicLink` di `:core`: hanya host YouTube, ID video 11 karakter, dan ID daftar yang sah.
 - `PlaybackService` adalah `MediaLibraryService` tanpa katalog yang bisa dijelajahi. Alasannya hanya supaya panel media sistem bisa menawarkan lagu terakhir setelah HP dinyalakan ulang (`onPlaybackResumption`, isinya dari `QueueStore`).
-- `PlayButtonReceiver` memulai service dari tombol putar saat aplikasi tertutup, hanya kalau ada lagu untuk dilanjutkan; tanpa itu Android menghentikan aplikasi karena service tidak segera memutar.
+- `PlayButtonReceiver` (tidak diekspor; tombol sistem tetap sampai) memulai service dari tombol putar saat aplikasi tertutup, hanya kalau ada lagu untuk dilanjutkan; tanpa itu Android menghentikan aplikasi karena service tidak segera memutar.
 - `NowPlaying` menyimpan lagu terakhir di SharedPreferences, supaya widget dan receiver bisa membacanya tanpa service maupun database.
