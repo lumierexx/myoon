@@ -93,6 +93,15 @@ class BackupTest {
         assertEquals(3, dao.allPlaylistTracks().size)
     }
 
+    /** The catalog has a few songs without a name; one of them must not cost the whole backup. */
+    @Test
+    fun aSongWithoutANameComesBackToo() = runTest {
+        fill(source)
+        source.library().upsertTracks(listOf(track("a").copy(title = " ").toEntity()))
+        BackupRepository(target).restore(BackupCodec.decode(BackupCodec.encode(BackupRepository(source).export())))
+        assertEquals(listOf(" ", "Title b", "Title c"), target.backup().referencedTracks().sortedBy { it.id }.map { it.title })
+    }
+
     @Test
     fun damagedFilesAreRejectedBeforeAnyChange() = runTest {
         fill(source)
