@@ -613,3 +613,25 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
   - Tombol jeda berubah sekejap jadi putar setelah lagu digeser, karena lagunya sedang memuat.
   - Baris lirik terpotong di tepi saat berpindah.
 - **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, geser sampul untuk ganti lagu, Mode Ringan di Pemutar baru, dan layar mati 15 menit.
+
+### 1.2 tahap F2A, perbaikan setelah uji pertama (alpha10, 2026-12-26)
+
+- **Yang berubah:** latar memakai 2–3 warna sampul yang tetap terpisah, dengan terang dihitung per warna; sampul 50% di layar tinggi; pita hitam bawaan gambar dibuang; tombol tetap jeda selama memuat; baris lirik memudar di tepi.
+- **Tes:** `:core` 119, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 129, semuanya lulus. Lint 0 error.
+- **Di HP uji (di atas data asli, 3 lagu):**
+  - Geser sampul mengganti lagu, dan tetap dijeda kalau sebelumnya dijeda. Tiga geseran yang dibatalkan kembali ke tempatnya.
+  - Pita hitam di sampul putih hilang. Tombol tetap jeda di setiap frame video setelah lagu digeser. Baris lirik tidak terpotong.
+  - Mode Ringan: latar diam sepenuhnya dan busur tetap bisa digeser. Pengaturannya sudah dikembalikan.
+  - Tidak ada crash.
+
+| Kelancaran | alpha7 | alpha9 | alpha10: frame terlambat |
+|---|---|---|---|
+| Pemutar, musik berjalan | 0,00% (3 kali) | 0,00% dan 0,22% | 0,17% |
+| Beranda digeser, dijeda, hanya saat bergerak | tidak diukur | 0,35% | 0,00% (0 dari 614) |
+
+- **Mode Ringan di Pemutar:** 79 dari 457 frame terlambat. Layarnya hanya digambar beberapa kali per detik, dan yang terlambat hampir selalu frame pertama setelah istirahat (40 dari 43); yang berurutan 7 dari 137. Tidak ada patokan versi lama untuk ini.
+- **Kontras teks paling redup di tepi latar:** 5,43 (sampul berwarna), 5,25 (gelap), 5,24 (putih). Batasnya 4,5.
+- **Belum beres:**
+  - Sampul berwarna pastel masih mendapat latar abu-abu, padahal neonnya berwarna.
+  - Bayangan kapsul dan tombol atas tampak bertepi kotak sekejap saat layar terang kembali setelah digeser.
+- **Belum diuji di HP:** tanda memuat setelah 500 ms (lagunya memuat terlalu cepat; baru dites di laptop), TalkBack, font 1,3 dan 2,0, dan layar mati 15 menit.
