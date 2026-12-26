@@ -192,22 +192,10 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     fun restoreFrom(uri: Uri) {
         viewModelScope.launch {
             val message = try {
-                val text = withContext(Dispatchers.IO) {
+                val data = withContext(Dispatchers.IO) {
                     val input = app.contentResolver.openInputStream(uri) ?: throw IOException("no stream")
-                    input.use { stream ->
-                        // Read at most MAX_BYTES + 1, so an oversized file is refused without loading it whole.
-                        val buffer = java.io.ByteArrayOutputStream()
-                        val chunk = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = stream.read(chunk)
-                            if (n < 0) break
-                            buffer.write(chunk, 0, n)
-                            if (buffer.size() > BackupCodec.MAX_BYTES) throw BackupFormatException("too large")
-                        }
-                        buffer.toString(Charsets.UTF_8.name())
-                    }
+                    input.use(BackupCodec::decode)
                 }
-                val data = withContext(Dispatchers.Default) { BackupCodec.decode(text) }
                 val r = backup.restore(data, app.appGraph.deviceMusic.scan())
                 val done = app.getString(R.string.restore_done, r.liked, r.playlistsNew, r.playlistsMerged, r.history)
                 if (r.deviceSkipped == 0) done else done + " " + app.getString(R.string.restore_device_skipped, r.deviceSkipped)
