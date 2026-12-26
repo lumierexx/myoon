@@ -231,7 +231,7 @@ private fun LyricsSeek(position: State<Long>, durationMs: Long, soundPrint: Stat
     val positionMs = position.value
     SeekBar(
         progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
-        onSeek = { onSeek(SeekMath.positionMs(it, durationMs)) },
+        onSeek = { if (durationMs > 0) onSeek(SeekMath.positionMs(it, durationMs)) },
         description = stringResource(R.string.a11y_seek),
         valueText = stringResource(R.string.a11y_time_of, formatDuration(positionMs), formatDuration(durationMs)),
         print = soundPrint?.value,

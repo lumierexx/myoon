@@ -161,6 +161,8 @@ class PlaybackService : MediaLibraryService() {
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 // Next, previous or another song chosen after an error (from any controller): play it.
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && player.playerError != null && player.playWhenReady) player.prepare()
+                // Moved while paused: Myōon may be closed before it plays from there.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) savePosition()
             }
 
             override fun onEvents(player: Player, events: Player.Events) {

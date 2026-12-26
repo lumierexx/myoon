@@ -125,9 +125,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (fast) controller?.let { _position.value = it.currentPosition }
     }
 
-    /** Seeks to [ms] in the current song (a tapped lyric line); a paused song stays paused. */
+    /**
+     * Seeks to [ms] in the current song (a tapped lyric line); a paused song stays paused. The song is named
+     * along with it: without that, Media3 refuses to seek in one that is not loaded yet, like the last queue's.
+     */
     fun seekTo(ms: Long) = withController { c ->
-        c.seekTo(ms)
+        c.seekTo(c.currentMediaItemIndex, ms)
         _position.value = ms
     }
     val position: StateFlow<Long> = _position.asStateFlow()
@@ -299,9 +302,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun seekToFraction(fraction: Float) = withController { c ->
         val duration = c.duration.takeIf { it > 0 } ?: _state.value.durationMs
-        val target = (duration * fraction).toLong()
-        c.seekTo(target)
-        _position.value = target
+        // Of an unknown length there is no part to go to.
+        if (duration > 0) seekTo((duration * fraction).toLong())
     }
 
     fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
