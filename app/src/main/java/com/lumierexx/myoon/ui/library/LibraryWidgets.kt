@@ -120,7 +120,7 @@ fun songCount(n: Int): String = pluralStringResource(R.plurals.song_count, n, n)
 /** "1 jam 32 mnt" / "4 mnt". */
 @Composable
 fun totalDuration(ms: Long): String {
-    val minutes = (ms / 60_000).toInt()
+    val minutes = ms / 60_000
     return if (minutes >= 60) {
         stringResource(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
     } else {

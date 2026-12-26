@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.data.db
+
+import android.util.Log
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.lumierexx.myoon.data.backup.BackupCodec
+
+/** What a song, playlist or play may hold. More makes lists unreadable or sums overflow. */
+object Limits {
+    const val TEXT = 500
+    const val PLAYLIST_NAME = 200
+    const val URL = 2_000
+    /** 31 days; the longest videos there are take 25. */
+    const val DURATION_MS = 2_678_400_000L
+    const val PLAYS = 1_000_000
+}
+
+/**
+ * Up to 1.1.0 a damaged or hostile backup file could leave rows beyond [Limits], and Myōon then closed at
+ * every start. Such rows are cut down once per database; songs with an impossible ID, which never played,
+ * are removed. Everything else stays as it is.
+ */
+internal object Repair : RoomDatabase.Callback() {
+    private const val DONE = "repaired"
+
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        try {
+            db.beginTransaction()
+            try {
+                if (db.query("SELECT 1 FROM settings WHERE `key` = '$DONE'").use { it.moveToFirst() }) return
+                repair(db)
+                db.execSQL("INSERT INTO settings (`key`, value) VALUES ('$DONE', '1')")
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        } catch (e: RuntimeException) {
+            // Storage full, for example: tried again at the next start.
+            Log.w("MyoonDatabase", "repair failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun repair(db: SupportSQLiteDatabase) {
+        fun oddId(column: String) = "length($column) > 64 OR $column GLOB '*[^A-Za-z0-9:_-]*'"
+        for (table in listOf("liked_tracks", "playlist_tracks", "play_history", "saved_queue")) db.execSQL("DELETE FROM $table WHERE ${oddId("trackId")}")
+        db.execSQL("DELETE FROM tracks WHERE ${oddId("id")}")
+        for (column in listOf("title", "artist", "album")) db.execSQL("UPDATE tracks SET $column = substr($column, 1, ${Limits.TEXT}) WHERE length($column) > ${Limits.TEXT}")
+        db.execSQL("UPDATE playlists SET name = substr(name, 1, ${Limits.PLAYLIST_NAME}) WHERE length(name) > ${Limits.PLAYLIST_NAME}")
+        db.execSQL("UPDATE tracks SET durationMs = NULL WHERE durationMs NOT BETWEEN 1 AND ${Limits.DURATION_MS}")
+        db.execSQL("UPDATE play_history SET playCount = max(1, min(playCount, ${Limits.PLAYS})) WHERE playCount NOT BETWEEN 1 AND ${Limits.PLAYS}")
+        // Covers from other servers, which would learn when a list is opened.
+        db.execSQL("UPDATE tracks SET artworkUrl = NULL WHERE length(artworkUrl) > ${Limits.URL}")
+        val elsewhere = ArrayList<String>()
+        db.query("SELECT id, artworkUrl FROM tracks WHERE artworkUrl IS NOT NULL").use {
+            while (it.moveToNext()) if (BackupCodec.safeCover(it.getString(1)) == null) elsewhere += it.getString(0)
+        }
+        for (id in elsewhere) db.execSQL("UPDATE tracks SET artworkUrl = NULL WHERE id = ?", arrayOf<Any>(id))
+    }
+}
