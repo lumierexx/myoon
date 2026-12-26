@@ -592,3 +592,24 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - Beban pengukuran memakai build sementara yang tidak disimpan di repo.
 - Tes `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 110 lulus. Lint 0 error. APK rilis 1.2.0-alpha8 jadi.
 - **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, layar pendek, lagu tanpa sampul, sampul putih, layar mati 15 menit, serta Lirik dan antrean dengan warna baru.
+
+### 1.2 tahap F2A: Pemutar "Busur" dan mini player (2026-12-26)
+
+- **Yang berubah:** Pemutar bersampul busur dengan seek bar neon di tepinya, waktu besar saat digeser, tiga baris lirik, tombol putar putih, dan kapsul kaca. Data dan aksi dipisah dari susunannya untuk tampilan Orbit dan Polos nanti. Rinciannya di [desain](design.md) dan [arsitektur](architecture.md).
+- **Ditemukan dan diperbaiki lewat tes di laptop:** huruf "g" dan "y" di lirik terpotong di font 2,0 karena Android membesarkan tinggi baris lebih sedikit dari hurufnya; waktu di bawah busur terpotong di font besar; area sentuh nama artis yang pendek kurang dari 48 dp.
+- **Tes:** `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 125 lulus. Lint 0 error. `AccessibilityTest` untuk perangkat sekarang bisa dikompilasi lagi, tetapi belum dijalankan.
+- **Di HP uji (alpha9, data asli, 3 lagu selama tahap 1 dan 2A):** geser busur, tarik mini player, tarik lirik, dan antrean bekerja. Tidak ada crash.
+
+| Kelancaran | alpha7 | alpha9: frame terlambat |
+|---|---|---|
+| Pemutar, musik berjalan | 0,00% (3 kali) | 0,00% dan 0,22% |
+| Beranda digeser, musik berjalan | 0,55% | 0,50% |
+| Beranda digeser, musik dijeda, hanya saat bergerak | tidak diukur | 0,35% (2 dari 569) |
+
+- **Kontras teks paling redup di HP uji:** 6,25 di sampul gelap, 5,95 di sampul berwarna, 5,25 di sampul putih. Batasnya 4,5.
+- **Belum beres:**
+  - Penggelap latar sama untuk semua sampul, jadi sampul berwarna tampak kusam.
+  - Sampul dengan pita hitam bawaan membuat dasar busur terpotong lurus.
+  - Tombol jeda berubah sekejap jadi putar setelah lagu digeser, karena lagunya sedang memuat.
+  - Baris lirik terpotong di tepi saat berpindah.
+- **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, geser sampul untuk ganti lagu, Mode Ringan di Pemutar baru, dan layar mati 15 menit.
