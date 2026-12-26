@@ -30,6 +30,17 @@ Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk haru
 - Dilarang melakukan DRM bypass, pembuatan PoToken, atau menyediakan fitur unduh/ekspor. Jika YouTube meminta login atau verifikasi bot saat memutar lagu, tampilkan error yang jelas tanpa mencari jalan memutar.
 - Pertahankan katalog YouTube Music. Penggantian ke Audius, Jamendo, Internet Archive, file lokal, pemutar embed, atau companion mode membutuhkan perubahan arahan eksplisit dari pengguna. Audio uji hanya untuk tahap pengembangan pemutar. "Musik di perangkat" (MediaStore Audio, izin audio saja) adalah pelengkap yang diminta pengguna (2026-12-20), bukan pengganti katalog: lagu lokal tidak dikirim ke katalog atau layanan lain kecuali judul/artis ke LRCLIB untuk lirik, dan Auto-DJ serta rekomendasi tetap dari YouTube Music.
 
+## Keamanan
+
+Keamanan pengguna adalah syarat wajib, setara dengan persyaratan di atas.
+
+- Minta izin sesedikit mungkin. Izin baru butuh alasan fitur yang jelas dan persetujuan pengguna.
+- Anggap semua data dari luar tidak tepercaya: jawaban server, link, isi `Intent`, aplikasi lain yang terhubung ke pemutar, file cadangan, dan playlist impor. Batasi ukuran dan jumlahnya, periksa isinya sebelum disimpan, dan pastikan data rusak tidak membuat aplikasi tertutup.
+- Jangan menambah pelacak, analitik, iklan, atau pelapor crash.
+- Cookie, token, password, dan kunci tidak pernah masuk log atau Git. Log rilis juga tidak memuat URL stream, judul, atau ID lagu.
+- Sebelum rilis, periksa celah yang diketahui di library, termasuk halaman keamanan proyek aslinya. Tahan rilis kalau ada celah serius yang belum ditutup.
+- Jangan menyebut aplikasi "aman 100%". Tulis juga apa yang belum diperiksa.
+
 ## Arsitektur
 
 Lihat [docs/architecture.md](docs/architecture.md). Pokoknya:
