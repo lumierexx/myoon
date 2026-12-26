@@ -41,6 +41,9 @@ data class LibraryUiState(
     val isEmpty: Boolean get() = liked.isEmpty() && playlists.isEmpty() && recent.isEmpty()
 }
 
+/** What came of "Cadangkan data" or "Pulihkan data". */
+data class DataNotice(val title: String, val body: String)
+
 class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     private val repo = app.appGraph.library
     private val backup = app.appGraph.backup
@@ -165,23 +168,33 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _dataNotice = MutableStateFlow<DataNotice?>(null)
+
+    /** The last result of a backup or a restore, until it is closed. Android ends a toast after two lines. */
+    val dataNotice: StateFlow<DataNotice?> = _dataNotice.asStateFlow()
+
+    fun closeDataNotice() {
+        _dataNotice.value = null
+    }
+
+    private fun notice(title: Int, body: String) = DataNotice(app.getString(title), body)
+
     /** "Cadangkan data": likes, playlists and history to the file the person picked. */
     fun backupTo(uri: Uri) {
         viewModelScope.launch {
-            val message = try {
+            _dataNotice.value = try {
                 val data = backup.export()
                 withContext(Dispatchers.IO) {
                     val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no stream")
                     out.bufferedWriter().use { it.write(BackupCodec.encode(data)) }
                 }
-                app.getString(R.string.backup_done, data.liked.size, data.playlists.size, data.history.size)
+                notice(R.string.backup_done, app.getString(R.string.backup_done_body, data.liked.size, data.playlists.size, data.history.size))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "backup failed: ${e.javaClass.simpleName}")
-                app.getString(R.string.backup_failed)
+                notice(R.string.backup_failed, app.getString(R.string.backup_failed_body))
             }
-            toast(message, long = true)
         }
     }
 
@@ -191,24 +204,23 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
      */
     fun restoreFrom(uri: Uri) {
         viewModelScope.launch {
-            val message = try {
+            _dataNotice.value = try {
                 val data = withContext(Dispatchers.IO) {
                     val input = app.contentResolver.openInputStream(uri) ?: throw IOException("no stream")
                     input.use(BackupCodec::decode)
                 }
                 val r = backup.restore(data, app.appGraph.deviceMusic.scan())
-                val done = app.getString(R.string.restore_done, r.liked, r.playlistsNew, r.playlistsMerged, r.history)
-                if (r.deviceSkipped == 0) done else done + " " + app.getString(R.string.restore_device_skipped, r.deviceSkipped)
+                val done = app.getString(R.string.restore_done_body, r.liked, r.playlistsNew, r.playlistsMerged, r.history)
+                notice(R.string.restore_done, if (r.deviceSkipped == 0) done else done + "\n\n" + app.getString(R.string.restore_device_skipped, r.deviceSkipped))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupFormatException) {
                 Log.w(TAG, "restore rejected: ${e.message}")
-                app.getString(R.string.restore_bad_file)
+                notice(R.string.restore_failed, app.getString(R.string.restore_bad_file))
             } catch (e: Exception) {
                 Log.w(TAG, "restore failed: ${e.javaClass.simpleName}")
-                app.getString(R.string.restore_unreadable)
+                notice(R.string.restore_failed, app.getString(R.string.restore_unreadable))
             }
-            toast(message, long = true)
         }
     }
 

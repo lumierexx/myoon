@@ -310,10 +310,14 @@
     <string name="profile_backup_sub">Suka, playlist, dan riwayat ke file</string>
     <string name="profile_restore">Pulihkan data</string>
     <string name="profile_restore_sub">Gabungkan dari file cadangan</string>
-    <string name="backup_done">Cadangan tersimpan: %1$d suka, %2$d playlist, %3$d riwayat.</string>
-    <string name="backup_failed">Cadangan gagal disimpan. Coba pilih lokasi lain.</string>
-    <string name="restore_done">Data dipulihkan: %1$d suka baru, %2$d playlist baru, %3$d playlist digabung, %4$d riwayat baru.</string>
+    <string name="backup_done">Cadangan tersimpan</string>
+    <string name="backup_done_body">%1$d suka\n%2$d playlist\n%3$d riwayat</string>
+    <string name="backup_failed">Cadangan gagal disimpan</string>
+    <string name="backup_failed_body">Coba pilih lokasi lain.</string>
+    <string name="restore_done">Data dipulihkan</string>
+    <string name="restore_done_body">%1$d suka baru\n%2$d playlist baru\n%3$d playlist digabung\n%4$d riwayat baru</string>
     <string name="restore_device_skipped">%1$d lagu dari perangkat dilewati karena filenya tidak ditemukan di HP ini. Izinkan akses musik, lalu pulihkan lagi.</string>
+    <string name="restore_failed">Data gagal dipulihkan</string>
     <string name="restore_bad_file">File ini bukan cadangan Myōon atau sudah rusak. Data tidak diubah.</string>
     <string name="restore_unreadable">File tidak bisa dibaca. Data tidak diubah.</string>
     <!-- Impor dari link -->

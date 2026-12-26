@@ -19,7 +19,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadows.ShadowToast
 
 /** "Pulihkan data" with files made to break it: refused with a message, and the collection stays as it was. */
 @RunWith(AndroidJUnit4::class)
@@ -65,14 +64,14 @@ class HostileFileTest {
         val uri = Uri.parse("content://files/backup.json")
         val source = Source(parts.toList(), broken)
         shadowOf(app.contentResolver).registerInputStream(uri, source)
-        ShadowToast.reset()
-        LibraryViewModel(app).restoreFrom(uri)
+        val library = LibraryViewModel(app)
+        library.restoreFrom(uri)
         val until = System.nanoTime() + 60_000_000_000
-        while (ShadowToast.getTextOfLatestToast() == null && System.nanoTime() < until) {
+        while (library.dataNotice.value == null && System.nanoTime() < until) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(5)
         }
-        return ShadowToast.getTextOfLatestToast().orEmpty() to source.read
+        return library.dataNotice.value?.body.orEmpty() to source.read
     }
 
     private fun refused(vararg parts: Pair<String, Int>): Long {
@@ -103,7 +102,7 @@ class HostileFileTest {
         refused("$start${rest}1},{\"trackId\":\"b\",\"playedAt\":1,\"playCount\":1}]}" to 1)
         refused("$start${rest}1}]" to 1)
         // The same file, whole.
-        assertEquals(app.getString(R.string.restore_done, 1, 0, 1, 1), restore("$start${rest}1}]}" to 1).first)
+        assertEquals(app.getString(R.string.restore_done_body, 1, 0, 1, 1), restore("$start${rest}1}]}" to 1).first)
         assertEquals(listOf("mine", "a"), own().liked.map { it.trackId }.sortedDescending())
     }
 

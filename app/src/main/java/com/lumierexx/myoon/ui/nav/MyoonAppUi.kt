@@ -110,6 +110,7 @@ import com.lumierexx.myoon.ui.library.CollectionActions
 import com.lumierexx.myoon.ui.library.CollectionFilter
 import com.lumierexx.myoon.ui.library.CollectionScreen
 import com.lumierexx.myoon.ui.library.LibraryEnvironment
+import com.lumierexx.myoon.ui.library.DataNoticeDialog
 import com.lumierexx.myoon.ui.library.LibraryViewModel
 import com.lumierexx.myoon.ui.account.AccountViewModel
 import com.lumierexx.myoon.ui.account.SignInScreen
@@ -799,6 +800,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onDismiss = { addTarget = null },
                 )
             }
+            DataNoticeDialog(library)
         }
         }
     }

@@ -69,6 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.Playlist
@@ -337,6 +338,15 @@ fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () ->
     }
 }
 
+/** The result of "Cadangkan data" or "Pulihkan data", over whatever page is open by then. */
+@Composable
+fun DataNoticeDialog(library: LibraryViewModel) {
+    val notice = library.dataNotice.collectAsStateWithLifecycle().value ?: return
+    MyoonDialog(notice.title, library::closeDataNotice, confirm = stringResource(R.string.action_close) to library::closeDataNotice, cancel = false) {
+        Text(notice.body, style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
+    }
+}
+
 /** Flat card dialog on an 80 % obsidian scrim. */
 @Composable
 internal fun MyoonDialog(
@@ -344,6 +354,8 @@ internal fun MyoonDialog(
     onDismiss: () -> Unit,
     confirm: Pair<String, () -> Unit>,
     confirmEnabled: Boolean = true,
+    /** False when there is nothing to call off, only something to read. */
+    cancel: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -363,7 +375,7 @@ internal fun MyoonDialog(
                 verticalArrangement = Arrangement.spacedBy(Space.lg),
             ) { content() }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.End)) {
-                DialogButton(stringResource(R.string.action_cancel), onDismiss, primary = false)
+                if (cancel) DialogButton(stringResource(R.string.action_cancel), onDismiss, primary = false)
                 DialogButton(confirm.first, confirm.second, primary = true, enabled = confirmEnabled)
             }
         }
