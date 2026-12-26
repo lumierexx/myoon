@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.lumierexx.myoon.core.playback.Eq
 import com.lumierexx.myoon.core.playback.EqSettings
 import com.lumierexx.myoon.core.playback.Loudness
+import com.lumierexx.myoon.kind
 import java.util.concurrent.ConcurrentHashMap
 
 /** Loudness of resolved songs by media ID, filled when a stream is resolved (any thread). */
@@ -129,7 +130,7 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
             b.enabled = settings.bass > 0
         } catch (e: Exception) {
             // No effects on this device or session (yet): playback goes on without them.
-            Log.w(TAG, "equalizer unavailable: ${e.message}")
+            Log.w(TAG, "equalizer unavailable: ${e.kind()}")
             a.effectsFailed = true
             a.levels = emptyList()
         }
@@ -156,7 +157,7 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
         }
         val e = a.enhancer ?: runCatching { LoudnessEnhancer(a.player.audioSessionId) }
             .onFailure {
-                Log.w(TAG, "loudness enhancer unavailable: ${it.message}")
+                Log.w(TAG, "loudness enhancer unavailable: ${it.kind()}")
                 a.boostFailed = true
             }
             .getOrNull()

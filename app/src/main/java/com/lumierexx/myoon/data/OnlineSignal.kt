@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.util.Log
+import com.lumierexx.myoon.kind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,6 @@ class OnlineSignal(context: Context) {
             }
         }
         runCatching { context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback) }
-            .onFailure { Log.w("MyoonOnline", "network callback unavailable: ${it.message}") }
+            .onFailure { Log.w("MyoonOnline", "network callback unavailable: ${it.kind()}") }
     }
 }

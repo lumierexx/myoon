@@ -4,7 +4,9 @@ package com.lumierexx.myoon.ui.account
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -195,6 +197,10 @@ private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onEl
                 settings.allowContentAccess = false
                 settings.setSupportMultipleWindows(false)
                 CookieManager.getInstance().setAcceptCookie(true)
+                webChromeClient = object : WebChromeClient() {
+                    /** Taken, or Android would write what the page says to its log. */
+                    override fun onConsoleMessage(consoleMessage: ConsoleMessage) = true
+                }
                 webViewClient = object : WebViewClient() {
                     /** Links and redirects: only within the sign-in. Checks inside the page, like "not a robot", may be elsewhere. */
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =

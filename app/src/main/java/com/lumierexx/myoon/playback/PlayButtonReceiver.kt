@@ -9,6 +9,7 @@ import androidx.annotation.RequiresApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaButtonReceiver
 import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.kind
 
 /**
  * "Play" while Myōon is closed (system media panel, headset, widget): starts the service with the last queue.
@@ -25,6 +26,6 @@ class PlayButtonReceiver : MediaButtonReceiver() {
 
     @RequiresApi(31)
     override fun onForegroundServiceStartNotAllowedException(context: Context, intent: Intent, e: ForegroundServiceStartNotAllowedException) {
-        Log.w("MyoonPlayback", "play refused in the background", e)
+        Log.w("MyoonPlayback", "play refused in the background: ${e.kind()}")
     }
 }

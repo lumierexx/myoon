@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.widget
 
+import com.lumierexx.myoon.kind
 import com.lumierexx.myoon.ui.components.shownName
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -75,7 +76,7 @@ class NowPlayingWidget : AppWidgetProvider() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "widget", e)
+                Log.w(TAG, "widget: ${e.kind()}")
             } finally {
                 pending?.finish()
             }

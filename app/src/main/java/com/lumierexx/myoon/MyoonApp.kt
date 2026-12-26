@@ -4,6 +4,9 @@ package com.lumierexx.myoon
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.annotation.OptIn
+import androidx.media3.common.util.Log as MediaLog
+import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -16,11 +19,13 @@ import kotlinx.coroutines.launch
 class MyoonApp : Application(), SingletonImageLoader.Factory {
     val graph: AppGraph by lazy { AppGraph(this) }
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        MediaLog.setLogger(QuietMediaLog)
         graph.dropOldAudioCache()
         graph.appScope.launch {
-            runCatching { Shortcuts.publish(this@MyoonApp) }.onFailure { Log.w("Myoon", "shortcuts not set", it) }
+            runCatching { Shortcuts.publish(this@MyoonApp) }.onFailure { Log.w("Myoon", "shortcuts not set: ${it.kind()}") }
         }
     }
 

@@ -16,6 +16,7 @@ import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.model.TrackKind
+import com.lumierexx.myoon.kind
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +51,7 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
         observe()
         scanJob?.cancel()
         scanJob = scope.launch {
-            val found = withContext(Dispatchers.IO) { runCatching { query() }.onFailure { Log.w(TAG, "scan failed", it) }.getOrNull() }
+            val found = withContext(Dispatchers.IO) { runCatching { query() }.onFailure { Log.w(TAG, "scan failed: ${it.kind()}") }.getOrNull() }
             if (found != null) {
                 _songs.value = found
                 Log.i(TAG, "device songs: ${found.size}")

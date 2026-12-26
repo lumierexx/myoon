@@ -46,6 +46,7 @@ import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.playback.NetworkResume
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
+import com.lumierexx.myoon.kind
 import com.lumierexx.myoon.widget.NowPlayingState
 import com.lumierexx.myoon.widget.isActive
 import kotlinx.coroutines.CoroutineScope
@@ -224,7 +225,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         graph.appScope.launch {
-            for (write in dbWrites) runCatching { write() }.onFailure { Log.w(TAG, "database write failed", it) }
+            for (write in dbWrites) runCatching { write() }.onFailure { Log.w(TAG, "database write failed: ${it.kind()}") }
         }
         restoreQueue(graph)
         watchNetwork()
@@ -242,7 +243,7 @@ class PlaybackService : MediaLibraryService() {
     private fun restoreQueue(graph: AppGraph) {
         scope.launch {
             val saved = runCatching { withContext(Dispatchers.IO) { graph.queueStore.load() } }
-                .onFailure { Log.w(TAG, "queue restore failed", it) }
+                .onFailure { Log.w(TAG, "queue restore failed: ${it.kind()}") }
                 .getOrNull()
             // A controller may already have set a new queue meanwhile: never overwrite it.
             if (saved != null && exo.mediaItemCount == 0) {
@@ -307,7 +308,7 @@ class PlaybackService : MediaLibraryService() {
         }
         runCatching { cm.registerDefaultNetworkCallback(callback) }
             .onSuccess { networkCallback = callback }
-            .onFailure { Log.w(TAG, "network callback unavailable", it) }
+            .onFailure { Log.w(TAG, "network callback unavailable: ${it.kind()}") }
     }
 
     private fun maybeResume() {
@@ -420,7 +421,7 @@ class PlaybackService : MediaLibraryService() {
             Util.stopForeground(this, /* removeNotification = */ true)
         } catch (e: RuntimeException) {
             // An ordinary start while Myōon is in the background: refused, and not needed either.
-            Log.i(TAG, "start not answered: ${e.javaClass.simpleName}")
+            Log.i(TAG, "start not answered: ${e.kind()}")
         }
     }
 
@@ -437,7 +438,7 @@ class PlaybackService : MediaLibraryService() {
         dbWrites.close()
         networkCallback?.let { cb ->
             runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
-                .onFailure { Log.w(TAG, "network callback unregister failed", it) }
+                .onFailure { Log.w(TAG, "network callback unregister failed: ${it.kind()}") }
         }
         crossfader?.release()
         crossfader = null
