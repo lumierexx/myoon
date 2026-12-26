@@ -22,7 +22,8 @@ data class RestoreResult(val liked: Int, val playlistsNew: Int, val playlistsMer
  *
  * The history holds [LibraryRepository.MAX_HISTORY] plays, and the next play drops the
  * oldest beyond that. So a file only fills the free places, with its newest plays, and
- * no date is later than today: this phone's own plays never go because of a file.
+ * no date is later than today: restoring drops none of this phone's plays, and the next
+ * play finds its place at the top.
  */
 class BackupRepository(private val db: MyoonDatabase, private val now: () -> Long = System::currentTimeMillis) {
     private val dao = db.backup()

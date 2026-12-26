@@ -62,7 +62,7 @@ class HostileBackupTest {
         }
     }
 
-    /** The next play keeps the newest 500 plays: a file must not push out the ones made on this phone. */
+    /** The next play keeps the newest 500 plays: the plays of a file must not leave the ones made on this phone no room. */
     @Test
     fun aFileFullOfFuturePlaysDoesNotEraseThePlaysOfThisPhone() = runBlocking {
         val clock = FakeClock(1_900_000_000_000)
@@ -81,6 +81,7 @@ class HostileBackupTest {
         library.recordPlay(track("new"))
         val shown = library.played(600).first()
         assertEquals(500, shown.size)
+        assertEquals("the oldest one makes room, as always", 449, shown.count { it.track.id.value.startsWith("own") })
         assertEquals(listOf("new", "own1"), shown.take(2).map { it.track.id.value })
         assertEquals(true, shown.all { it.playedAt <= clock.now })
         db.close()
