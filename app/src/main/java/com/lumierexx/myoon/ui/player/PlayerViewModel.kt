@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.lumierexx.myoon.core.playback.SoundPrint
 import android.app.Application
 import android.widget.Toast
 import android.content.ComponentName
@@ -119,6 +127,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         _position.value = ms
     }
     val position: StateFlow<Long> = _position.asStateFlow()
+
+    /** Shape of the current song's sound for the seek bar; null until something of it was heard. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val soundPrint: StateFlow<SoundPrint?> = state.map { it.current?.mediaId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else app.appGraph.soundPrints.of(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Bass sounding right now (0..1), for the light behind Pemutar and Lirik. */
+    fun beat(): Float = getApplication<Application>().appGraph.soundPrints.beats.at(System.nanoTime())
 
     private val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
     private val controllerFuture = MediaController.Builder(app, token)

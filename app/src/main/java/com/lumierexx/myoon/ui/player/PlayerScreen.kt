@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.core.playback.SoundPrint
 import com.lumierexx.myoon.ui.components.screenOver
 import com.lumierexx.myoon.ui.components.SeekMath
 import com.lumierexx.myoon.ui.components.rememberReduceMotion
@@ -174,6 +175,10 @@ fun PlayerScreen(
     onCardPlaced: (Rect) -> Unit = {},
     /** Another screen hides Pemutar completely: its background light rests. */
     covered: Boolean = false,
+    /** Shape of the song's sound for the seek bar. */
+    soundPrint: State<SoundPrint?>? = null,
+    /** Bass sounding right now (0..1), for the background light. */
+    beat: (() -> Float)? = null,
 ) {
     val current = state.current
     var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
@@ -202,7 +207,7 @@ fun PlayerScreen(
         val hero = minOf(screenHeight * 0.58f, screenHeight - cardSpace - CONTROLS_HEIGHT).coerceIn(240.dp, 640.dp)
         Box(Modifier.matchParentSize().then(if (liquidOn) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
             // Moving wash of the cover's colours behind everything, with a scrim for the controls.
-            CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize())
+            CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize(), beat = beat)
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
@@ -245,7 +250,7 @@ fun PlayerScreen(
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
                 state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError, autoResume = it.autoResume, device = deviceProblem) }
-                SeekBlock(state, position, actions)
+                SeekBlock(state, position, soundPrint, actions)
                 PrimaryControls(state, actions)
             }
         }
@@ -468,11 +473,11 @@ private fun SongName(title: String) {
 }
 
 @Composable
-private fun SeekBlock(state: PlayerUiState, position: State<Long>, actions: PlayerActions) {
+private fun SeekBlock(state: PlayerUiState, position: State<Long>, soundPrint: State<SoundPrint?>?, actions: PlayerActions) {
     val durationMs = state.durationMs
     // While the bar is dragged, the time under the finger.
     var scrub by remember { mutableStateOf<Float?>(null) }
-    // The only reader of the 500 ms position tick.
+    // The only reader of the 500 ms position tick, and of the print growing along with it.
     val positionMs = position.value
     val elapsed = formatDuration(scrub?.let { SeekMath.positionMs(it, durationMs) } ?: positionMs)
     val total = formatDuration(durationMs)
@@ -482,6 +487,8 @@ private fun SeekBlock(state: PlayerUiState, position: State<Long>, actions: Play
             onSeek = actions::seekToFraction,
             description = stringResource(R.string.a11y_seek),
             valueText = stringResource(R.string.a11y_time_of, elapsed, total),
+            print = soundPrint?.value,
+            durationMs = durationMs,
             onScrub = { scrub = it },
         )
         // Brighter than other small text: it stands on the cover's light, not on black.

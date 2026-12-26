@@ -107,6 +107,17 @@ data class MusicCheckEntity(
     val checkedAt: Long,
 )
 
+/**
+ * How loud a song is over time (core `SoundPrint`), noted down on this phone while it played.
+ * Only for drawing the seek bar: losing a row costs nothing. Added in schema 5.
+ */
+@Entity(tableName = "sound_prints")
+class SoundPrintEntity(
+    @PrimaryKey val trackId: String,
+    val levels: ByteArray,
+    val updatedAt: Long,
+)
+
 /** Recent searches. [key] is the lower-cased query, so "Tulus" and "tulus" are one entry. */
 @Entity(tableName = "search_history", indices = [Index("searchedAt")])
 data class SearchEntity(

@@ -60,6 +60,11 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 
 - `SoundFx` (app) mengatur setiap pemutar yang terpasang: pemutar utama dan pemutar ekor crossfade. Isinya normalisasi volume (`Loudness` di `:core`; pengurangan lewat volume pemutar, penguatan maksimal +4 dB lewat `LoudnessEnhancer`), `Equalizer`, dan `BassBoost`. Crossfade hanya mengatur level fade, yang dikalikan dengan gain lagu.
 - Loudness lagu dibaca resolver dari `playerConfig.audioConfig.loudnessDb` pada respons pemutar yang sudah diambil NewPipe (field `playerResponse`, dijaga aturan R8). Lagu tanpa data tidak diubah.
+- **Bentuk suara dan bas (1.2 E).** `SoundPrints` membungkus `AudioSink` pemutar utama dan pemutar ekor crossfade, lalu membaca PCM yang lewat tanpa mengubahnya. Tidak perlu izin mikrofon, dan tidak ada yang dikirim ke mana pun.
+  - `PcmEar` (`:core`) menghitung keras suara dan bas (di bawah 120 Hz) per 20 ms.
+  - `SoundPrint` menyimpan satu angka per setengah detik, bukan suaranya. `SoundShape` mengubahnya jadi bentuk seek bar dengan skala tersendiri untuk tiap lagu.
+  - `BeatTrack` mencocokkan bas dengan posisi yang sedang terdengar, karena suara ditulis ke buffer lebih dulu. Hanya pemutar utama yang menggerakkan cahaya.
+  - Hasilnya disimpan di tabel `sound_prints` (2.000 lagu terakhir, sekitar setengah kilobyte per lagu). Tabel ini ikut kosong saat riwayat putar dihapus, dan tidak masuk "Cadangkan data".
 - Lagu di perangkat memakai ID `local:<id MediaStore>` dan diputar langsung dari content URI. `RoutingProvider` tidak pernah meneruskan ID lokal ke katalog. `Mixer` dan `AutoPickFilter` tidak memakai lagu lokal untuk Auto-DJ, artis favorit, atau seed rekomendasi.
 
 ## UI (desain final, tahap 3B dan 4)
@@ -103,7 +108,7 @@ Acuan: [design.md](design.md).
 
 ## Data (tahap 4)
 
-Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 1). Skemanya diekspor ke `app/schemas/` sebagai dasar migrasi berikutnya. Semua data tinggal di perangkat (`allowBackup=false`).
+Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 5). Skemanya diekspor ke `app/schemas/` sebagai dasar migrasi berikutnya. Semua data tinggal di perangkat (`allowBackup=false`).
 
 | Tabel | Isi |
 | --- | --- |

@@ -97,7 +97,7 @@ class PlaybackService : MediaLibraryService() {
 
         // No audio cache: every play streams (seeks use range requests on the resolved URL).
         val dataSourceFactory = TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache)
-        val player = ExoPlayer.Builder(this)
+        val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true))
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(dataSourceFactory)
                     .setLoadErrorHandlingPolicy(NoRetryOnRefusalPolicy()),
@@ -118,7 +118,7 @@ class PlaybackService : MediaLibraryService() {
         sound = fx
         fx.attach(player)
         scope.launch { combine(prefs.normalize, prefs.eq) { a, b -> a to b }.collect { fx.refresh() } }
-        crossfader = Crossfader(this, player, dataSourceFactory, scope, fx) {
+        crossfader = Crossfader(this, player, graph.soundPrints.renderers(this, beats = false), dataSourceFactory, scope, fx) {
             Crossfader.Settings(
                 enabled = prefs.crossfade.value,
                 inCollections = prefs.crossfadeCollections.value,

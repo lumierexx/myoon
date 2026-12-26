@@ -128,7 +128,11 @@ class LibraryRepository(
         dao.trimHistory(MAX_HISTORY)
     }
 
-    suspend fun clearHistory() = dao.clearHistory()
+    /** The sound prints go too: they also tell which songs were played. */
+    suspend fun clearHistory() = db.withTransaction {
+        dao.clearHistory()
+        db.soundPrints().clear()
+    }
 
     /** Keeps the stored metadata of a song fresh (title, cover). */
     suspend fun remember(tracks: List<Track>) = dao.upsertTracks(tracks.map { it.toEntity() })

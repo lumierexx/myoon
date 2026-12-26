@@ -26,11 +26,14 @@ import androidx.room.RoomDatabase
         RelatedFetchEntity::class,
         LyricsEntity::class,
         MusicCheckEntity::class,
+        SoundPrintEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    // 2: related-song cache for Beranda and Auto-DJ; 3: lyrics cache; 4: music check (new tables only).
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    // 2: related-song cache for Beranda and Auto-DJ; 3: lyrics cache; 4: music check; 5: sound prints (new tables only).
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class MyoonDatabase : RoomDatabase() {
     abstract fun library(): LibraryDao
@@ -40,6 +43,7 @@ abstract class MyoonDatabase : RoomDatabase() {
     abstract fun lyrics(): LyricsDao
     abstract fun backup(): BackupDao
     abstract fun musicCheck(): MusicCheckDao
+    abstract fun soundPrints(): SoundPrintDao
 
     companion object {
         const val NAME = "myoon.db"

@@ -46,6 +46,7 @@ import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.Lyrics
+import com.lumierexx.myoon.core.playback.SoundPrint
 import com.lumierexx.myoon.ui.lyrics.LyricsActions
 import com.lumierexx.myoon.ui.lyrics.LyricsPeek
 import com.lumierexx.myoon.ui.lyrics.LyricsScreen
@@ -98,7 +99,21 @@ class PlayerCardTest {
             null
         } as T
 
-    private fun show(fontScale: Float = 1f, index: Int = 0, state: (PlayerUiState) -> PlayerUiState = { it }, words: LyricsUiState = lyrics) {
+    /** A pop song: soft intro, verse, chorus, verse, break, two choruses, outro. [heardMs]: played so far. */
+    private fun soundPrint(heardMs: Long = 200_000): SoundPrint {
+        val parts = listOf(0 to -27f, 14 to -16f, 54 to -9.5f, 88 to -15f, 120 to -23f, 136 to -8.5f, 184 to -22f)
+        val noise = java.util.Random(4)
+        val w = SoundPrint.Writer()
+        for (step in 0 until heardMs / 500) {
+            val phrase = Math.sin(step * Math.PI / 8).toFloat() * 0.8f + (if (step % 16 >= 14) 1.5f else 0f)
+            val db = parts.last { it.first <= step / 2 }.second + phrase + noise.nextGaussian().toFloat() * 1.8f
+            w.add(step * 500_000, 500_000, Math.pow(10.0, db / 10.0).toFloat())
+        }
+        w.close()
+        return w.snapshot()
+    }
+
+    private fun show(fontScale: Float = 1f, index: Int = 0, print: SoundPrint? = soundPrint(), state: (PlayerUiState) -> PlayerUiState = { it }, words: LyricsUiState = lyrics) {
         val actions = recorder<PlayerActions>()
         val lyricsActions = recorder<LyricsActions> { if (it == "close") open = false }
         rule.setContent {
@@ -117,6 +132,7 @@ class PlayerCardTest {
                     Box(Modifier.fillMaxSize()) {
                         PlayerScreen(
                             ui, position, liked = true, actions = actions, motion = p, onRelease = ::releasePlayer,
+                            soundPrint = remember { mutableStateOf(print) },
                             onCardPlaced = { m.mini = with(density) { peekCard(it) } },
                             bottomCard = {
                                 LyricsPeek(
@@ -129,6 +145,7 @@ class PlayerCardTest {
                             LyricsScreen(
                                 queue[index], words, position, 200_000, false, lyricsActions,
                                 Modifier.expandFromCard({ m.progress }, { m.mini }, 24.dp, fadeSpeed = HAND_OVER).nestedScroll(pullLyrics),
+                                soundPrint = remember { mutableStateOf(print) },
                                 queue = { QueueList(ui, actions, it) }, showQueue = queueShown, onShowQueue = { queueShown = it },
                                 pull = Modifier.draggable(rememberDraggableState { m.dragBy(it) }, Orientation.Vertical, onDragStopped = { release(it) }),
                             )
@@ -257,6 +274,12 @@ class PlayerCardTest {
         rule.waitForIdle()
         assertTrue("openEqualizer" in called)
         rule.onNodeWithText("Equalizer").assertDoesNotExist()
+    }
+
+    @Test
+    fun onTheFirstPlayTheShapeEndsAtThePosition() {
+        show(print = soundPrint(heardMs = 52_500))
+        shot("pa-first-play")
     }
 
     @Test

@@ -261,6 +261,26 @@ interface LyricsDao {
     suspend fun trim(keep: Int)
 }
 
+@Dao
+interface SoundPrintDao {
+    @Query("SELECT * FROM sound_prints WHERE trackId = :trackId")
+    suspend fun get(trackId: String): SoundPrintEntity?
+
+    @Upsert
+    suspend fun put(entity: SoundPrintEntity)
+
+    /** The song is played again: its row stays longer. */
+    @Query("UPDATE sound_prints SET updatedAt = :now WHERE trackId = :trackId")
+    suspend fun touch(trackId: String, now: Long)
+
+    /** Keeps the [keep] songs heard last. */
+    @Query("DELETE FROM sound_prints WHERE trackId NOT IN (SELECT trackId FROM sound_prints ORDER BY updatedAt DESC LIMIT :keep)")
+    suspend fun trim(keep: Int)
+
+    @Query("DELETE FROM sound_prints")
+    suspend fun clear()
+}
+
 /** Reading everything for "Cadangkan data" and merging for "Pulihkan data". */
 @Dao
 interface BackupDao {

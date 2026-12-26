@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
+import androidx.compose.animation.core.animate
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -48,9 +51,13 @@ fun rememberReduceMotion(): Boolean {
  * soft wash of its colours, turning slowly (one turn per 48 s) and breathing a little.
  * It moves only while the song plays, keeps its angle when paused, and stands still in
  * Mode ringan or with "remove animations". Only the layer changes (draw phase).
+ *
+ * [beat] (0..1, asked once per frame) makes it swell with the bass that sounds at that moment.
+ * The swell is kept gentle on purpose ([BEAT_ALPHA]): even on a white cover the brightness
+ * changes by less than a tenth, well under what counts as flashing.
  */
 @Composable
-fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, alpha: Float = 0.6f) {
+fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, alpha: Float = 0.6f, beat: (() -> Float)? = null) {
     val context = LocalContext.current
     val lightMode = LocalGlass.current.lightMode
     val running = playing && !lightMode && !rememberReduceMotion()
@@ -61,6 +68,14 @@ fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, alp
             val from = turn.value % 360f
             turn.snapTo(from)
             turn.animateTo(from + 360f, tween(48_000, easing = LinearEasing))
+        }
+    }
+    val pulse = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(running, beat) {
+        if (running && beat != null) {
+            while (true) withInfiniteAnimationFrameNanos { pulse.floatValue = beat() }
+        } else {
+            animate(pulse.floatValue, 0f, animationSpec = tween(300)) { v, _ -> pulse.floatValue = v }
         }
     }
     val source = rememberCoverSource(url)
@@ -80,16 +95,19 @@ fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, alp
                         val angle = turn.value
                         rotationZ = angle
                         // Big enough that the corners never show while it turns.
-                        val s = 2.3f + 0.12f * sin(Math.toRadians(angle * 2.0)).toFloat()
+                        val s = (2.3f + 0.12f * sin(Math.toRadians(angle * 2.0)).toFloat()) * (1 + BEAT_SCALE * pulse.floatValue)
                         scaleX = s
                         scaleY = s
-                        this.alpha = alpha
+                        this.alpha = alpha + BEAT_ALPHA * pulse.floatValue
                     }
                     .then(if (lightMode) Modifier else Modifier.blur(40.dp)),
             )
         }
     }
 }
+
+private const val BEAT_ALPHA = 0.2f
+private const val BEAT_SCALE = 0.06f
 
 /** Top colour of each menu: one hue each, faded into the black page (like a lamp above it). */
 object MenuTint {

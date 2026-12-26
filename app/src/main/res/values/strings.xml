@@ -208,7 +208,7 @@
     <string name="profile_history_sub">%1$s di riwayat</string>
     <string name="profile_about_sub">Versi %1$s · Lisensi &amp; kredit</string>
     <string name="history_clear_title">Hapus riwayat putar?</string>
-    <string name="history_clear_body">Daftar lagu yang pernah diputar di perangkat ini akan dihapus. Lagu Disukai dan playlist tidak berubah.</string>
+    <string name="history_clear_body">Daftar lagu yang pernah diputar di perangkat ini akan dihapus, termasuk bentuk suaranya di bar pemutar. Lagu Disukai dan playlist tidak berubah.</string>
 
     <!-- Beranda shelves -->
     <string name="home_quick_access">Akses cepat</string>

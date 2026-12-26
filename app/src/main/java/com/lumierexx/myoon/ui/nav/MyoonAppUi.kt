@@ -146,6 +146,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val state by vm.state.collectAsStateWithLifecycle()
     // Read only by the seek bar (and Lanjutkan on tap), so the tick does not recompose the shell.
     val position = vm.position.collectAsStateWithLifecycle()
+    // Handed on as they are, like the position: only the seek bar and the light read them.
+    val soundPrint = vm.soundPrint.collectAsStateWithLifecycle()
+    val beat = remember(vm) { { vm.beat() } }
     val searchState by search.state.collectAsStateWithLifecycle()
     val home: HomeViewModel = viewModel()
     val homeFeed by home.feed.collectAsStateWithLifecycle()
@@ -708,6 +711,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     actions = actions,
                     onCardPlaced = { lyricsMotion.mini = with(density) { peekCard(it) } },
                     covered = lyricsCovers,
+                    soundPrint = soundPrint,
+                    beat = beat,
                     bottomCard = {
                         // Lyrics still of the previous song count as loading.
                         val shown = when (val l = lyricsState) {
@@ -759,6 +764,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         durationMs = state.durationMs,
                         isPlaying = state.showsPause,
                         actions = lyricsActions,
+                        soundPrint = soundPrint,
+                        beat = beat,
                         queue = { QueueList(state, actions, it) },
                         showQueue = queueShown,
                         onShowQueue = { queueShown = it },

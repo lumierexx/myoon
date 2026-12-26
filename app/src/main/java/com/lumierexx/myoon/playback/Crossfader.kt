@@ -12,6 +12,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.PlayerMessage
+import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.lumierexx.myoon.core.playback.Crossfade
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +40,8 @@ import kotlinx.coroutines.launch
 class Crossfader(
     private val context: Context,
     private val main: ExoPlayer,
+    /** For the second player: the song's ending is part of its sound print too. */
+    private val tailRenderers: RenderersFactory,
     private val dataSourceFactory: DataSource.Factory,
     private val scope: CoroutineScope,
     /** Normalization and effects of both players; the fade only sets their level. */
@@ -115,7 +118,7 @@ class Crossfader(
         if (tailFor == item.mediaId && tail != null) return
         releaseTail()
         tailFor = item.mediaId
-        tail = ExoPlayer.Builder(context)
+        tail = ExoPlayer.Builder(context, tailRenderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),

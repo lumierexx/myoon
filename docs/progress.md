@@ -561,3 +561,14 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - Tes baru `PlayerCardTest` memakai sentuhan nyata di Robolectric, dengan gambar tiap keadaan.
 - Tes `:core` 86, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 93 lulus. Lint 0 error. APK rilis 1.2.0-alpha6 jadi.
 - **Belum diuji di HP:** kelancaran tarikan, kaca di atas sampul asli, dan TalkBack.
+
+### 1.2 tahap E: bentuk suara dan cahaya bas (2026-12-26)
+
+- **Seek bar** setebal keras-pelannya lagu, dan **cahaya Pemutar** (juga Lirik) mengikuti basnya. Keduanya dari suara lagu yang sebenarnya; cara kerjanya di [arsitektur](architecture.md).
+- **Diuji dengan lagu sungguhan:** rumus pertama menggambar lagu modern sebagai balok rata, karena kerasnya hampir sama dari awal sampai akhir. Rumus sekarang dipilih dari gambar tujuh lagu berlisensi bebas (tidak disimpan di repo).
+- **Data lama aman:** skema 5 hanya menambah tabel `sound_prints`. `MigrationTest` membuka database versi 4 berisi lagu disukai, playlist, dan riwayat; semuanya tetap ada.
+- **Beban:** membaca satu detik suara butuh sekitar 0,3 ms di laptop. Lagu yang diputar ulang tidak ditulis ulang ke database.
+- Tes baru: `SoundPrintsTest` (ExoPlayer asli dengan file suara; hanya speakernya tiruan), `SoundLooksTest` (tebal bar dan terang cahaya dari piksel), `SoundPrintTest`, `BeatTest`, dan `MigrationTest`.
+- `AppRequestTest` kadang gagal karena tes dan aplikasi memasang pintasan bersamaan di tiruan sistem Robolectric. Tesnya sekarang menunggu pintasan dari aplikasi.
+- Tes `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 105 lulus. Lint 0 error. APK rilis 1.2.0-alpha7 jadi.
+- **Belum diuji di HP:** kelancaran, baterai, dan ketepatan cahaya dengan suara, terutama lewat Bluetooth.

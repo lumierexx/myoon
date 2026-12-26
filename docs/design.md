@@ -59,9 +59,9 @@ Radius dalam dp:
   - kirim → memuat → hasil, kosong, atau gagal.
 - **Pemutar:**
   - Diganti pada 1.2 atas persetujuan pengguna (2026-12-25). `code.html` Pemutar tidak berlaku lagi untuk layar ini.
-  - **Sampul:** setinggi 58% layar (240–640 dp, selalu menyisakan tempat untuk kontrol), memudar ke cahaya warnanya sendiri yang berputar pelan.
+  - **Sampul:** setinggi 58% layar (240–640 dp, selalu menyisakan tempat untuk kontrol), memudar ke cahaya warnanya sendiri yang berputar pelan dan mengembang mengikuti bas lagu. Terangnya berubah kurang dari 10%, jadi tidak pernah berkedip; di Mode Ringan cahayanya diam.
   - **Judul:** 28 sp tebal di atas sampul, artis di bawahnya, tombol kaca suka dan ⋮ di kanan. Judul panjang berjalan dua kali lalu berhenti.
-  - **Seek bar:** garis 8 dp yang menebal jadi 16 dp saat digeser, tanpa thumb. Waktunya mengikuti jari. Ikon kecil di antara kedua waktu menandai acak, ulangi, atau timer yang aktif.
+  - **Seek bar:** pita perak yang tebalnya mengikuti keras-pelannya lagu (5–30 dp), tanpa thumb. Bagian yang belum pernah diputar berupa garis 8 dp, jadi pada putaran pertama bentuknya muncul bersama posisi lagu, dan pada putaran berikutnya langsung utuh. Bagian yang tipis menebal saat digeser. Waktunya mengikuti jari. Ikon kecil di antara kedua waktu menandai acak, ulangi, atau timer yang aktif.
   - **Kontrol:** sebelumnya, putar, berikutnya; ikon besar bersudut bulat tanpa lingkaran.
   - **Panel ⋮:** acak, ulangi, timer, perangkat, tambah ke playlist, Equalizer, dan bagikan.
   - **Kartu bawah (104 dp):** baris lirik yang sedang dinyanyikan dan tombol antrean. Ditarik ke atas atau diketuk untuk membuka Lirik; ditarik ke bawah menutup Pemutar.

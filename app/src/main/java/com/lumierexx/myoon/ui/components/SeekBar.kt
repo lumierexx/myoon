@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import kotlin.math.sqrt
+import kotlin.math.cos
+import kotlin.math.PI
+import kotlin.math.abs
+import com.lumierexx.myoon.core.playback.SoundShape
+import com.lumierexx.myoon.core.playback.SoundPrint
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.util.lerp
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -33,8 +44,10 @@ import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.ui.theme.MyoonColors
 
 /**
- * Seek bar of Pemutar and Lirik: a thick rounded track without a thumb, filled in silver up to
- * the position. It swells under the finger, inside a 48 dp touch band.
+ * Seek bar of Pemutar and Lirik, without a thumb: a ribbon as thick as the song is loud at each
+ * moment ([print]), silver up to the position. What was never played is a plain thick line, so on
+ * the first play the song's shape appears along with the position. It swells under the finger,
+ * inside a 48 dp touch band.
  */
 @Composable
 fun SeekBar(
@@ -44,6 +57,8 @@ fun SeekBar(
     valueText: String,
     modifier: Modifier = Modifier,
     playedColor: Color = MyoonColors.TextPrimary,
+    print: SoundPrint? = null,
+    durationMs: Long = 0,
     /** The fraction under the finger while dragging, null when the drag ends. */
     onScrub: (Float?) -> Unit = {},
 ) {
@@ -53,8 +68,12 @@ fun SeekBar(
     val swell = animateFloatAsState(if (dragging) 1f else 0f, spring(0.7f, 500f), label = "seekSwell")
     val seek by rememberUpdatedState(onSeek)
     val scrub by rememberUpdatedState(onScrub)
+    val shape = remember(print, durationMs) { Ribbon.thickness(print, durationMs) }
+    val ribbon = remember { Ribbon(shape) }
+    val still = LocalGlass.current.lightMode || rememberReduceMotion()
+    LaunchedEffect(shape) { ribbon.morph(shape, still) }
 
-    Canvas(
+    Spacer(
         modifier
             .fillMaxWidth()
             .height(48.dp)
@@ -90,15 +109,94 @@ fun SeekBar(
                     seek(target.coerceIn(0f, 1f))
                     true
                 }
+            }
+            .drawWithCache {
+                val outline = ribbon.outline(size, density, swell.value)
+                val played = SeekMath.split(size.width, shown).playedEnd
+                // Lit along the middle like a band of silver.
+                val reach = Ribbon.THICK * density
+                fun band(edge: Color, middle: Color) =
+                    Brush.verticalGradient(listOf(edge, middle, edge), size.height / 2 - reach, size.height / 2 + reach)
+                val ahead = band(MyoonColors.TextPrimary.copy(alpha = 0.10f), MyoonColors.TextPrimary.copy(alpha = 0.30f))
+                val done = band(MyoonColors.Primary, playedColor)
+                onDrawBehind {
+                    clipRect(left = played) { drawPath(outline, ahead) }
+                    clipRect(right = played) { drawPath(outline, done) }
+                }
             },
-    ) {
-        val h = lerp(8.dp.toPx(), 16.dp.toPx(), swell.value)
-        val top = (size.height - h) / 2f
-        val corner = CornerRadius(h / 2f)
-        drawRoundRect(MyoonColors.TextPrimary.copy(alpha = 0.18f), Offset(0f, top), Size(size.width, h), corner)
-        // Clipped, so the first seconds keep the round end of the track instead of a squeezed pill.
-        val played = SeekMath.split(size.width, shown).playedEnd
-        clipRect(right = played) { drawRoundRect(playedColor, Offset(0f, top), Size(size.width, h), corner) }
+    )
+}
+
+/** The outline of the seek bar, gliding from one shape to the next (more of the song heard, another song). */
+@Stable
+private class Ribbon(private var to: FloatArray) {
+    private var from = to
+    private val way = Animatable(1f)
+
+    /** [still]: Mode ringan or "remove animations", the new shape is simply there. */
+    suspend fun morph(next: FloatArray, still: Boolean) {
+        // Not for what nobody sees; small steps add up until they show.
+        if (next.indices.all { abs(next[it] - to[it]) < 0.3f }) return
+        val now = FloatArray(POINTS, ::at)
+        from = now
+        to = next
+        way.snapTo(0f)
+        if (still) way.snapTo(1f) else way.animateTo(1f, tween(MORPH_MS))
+    }
+
+    /** Half thickness (dp) at point [i]. */
+    private fun at(i: Int): Float = lerp(from[i], to[i], way.value)
+
+    fun outline(size: Size, density: Float, swell: Float): Path {
+        // Every 1.5 dp, and closer together at the round ends.
+        val end = (ROUNDING * density).coerceAtMost(size.width / 2)
+        val fine = 16
+        val coarse = ((size.width - 2 * end) / (1.5f * density)).toInt().coerceAtLeast(1)
+        val steps = 2 * fine + coarse
+        val xs = FloatArray(steps + 1) { k ->
+            when {
+                k <= fine -> end * k / fine
+                k < fine + coarse -> end + (size.width - 2 * end) * (k - fine) / coarse
+                else -> size.width - end * (steps - k) / fine
+            }
+        }
+        val half = FloatArray(steps + 1) { k ->
+            val place = (xs[k] / size.width * POINTS - 0.5f).coerceIn(0f, POINTS - 1f)
+            val i = place.toInt()
+            val smooth = (1 - cos(PI.toFloat() * (place - i))) / 2
+            val dp = lerp(at(i), at((i + 1).coerceAtMost(POINTS - 1)), smooth)
+            // Thin places swell most, so the finger always has something to hold.
+            val h = (dp + swell * LINE * (1 - (dp - LINE) / THICK).coerceIn(0f, 1f)) * density
+            // Round ends.
+            val edge = minOf(xs[k], size.width - xs[k])
+            if (edge >= h) h else sqrt(h * h - (h - edge) * (h - edge))
+        }
+        val middle = size.height / 2
+        return Path().apply {
+            moveTo(0f, middle)
+            for (k in 0..steps) lineTo(xs[k], middle - half[k])
+            for (k in steps downTo 0) lineTo(xs[k], middle + half[k])
+            close()
+        }
+    }
+
+    companion object {
+        private const val POINTS = 80
+        private const val MORPH_MS = 450
+
+        /** How far from the ends (dp) the outline may still be rounding off. */
+        private const val ROUNDING = 12f
+
+        /** Half thickness in dp: unknown, silent and loudest. */
+        private const val LINE = 4f
+        private const val THIN = 2.5f
+        const val THICK = 15f
+
+        fun thickness(print: SoundPrint?, durationMs: Long): FloatArray {
+            if (print == null) return FloatArray(POINTS) { LINE }
+            val heights = SoundShape.heights(print, durationMs, POINTS)
+            return FloatArray(POINTS) { if (heights[it].isNaN()) LINE else lerp(THIN, THICK, heights[it]) }
+        }
     }
 }
 

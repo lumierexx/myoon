@@ -61,8 +61,12 @@ class AppRequestTest {
 
     @Test
     fun theIconOffersFourShortcuts() {
-        Shortcuts.publish(context)
-        val all = ShortcutManagerCompat.getDynamicShortcuts(context).sortedBy { it.rank }
+        // The app sets them itself, in the background right after it starts. The stand-in for the
+        // system service here cannot be read while that happens, so wait for all four.
+        fun current() = runCatching { ShortcutManagerCompat.getDynamicShortcuts(context) }.getOrDefault(emptyList())
+        val until = System.nanoTime() + 5_000_000_000
+        while (current().size < 4 && System.nanoTime() < until) Thread.sleep(10)
+        val all = current().sortedBy { it.rank }
         assertEquals(listOf("Cari lagu", "Lanjutkan", "Lagu disukai", "Auto-DJ"), all.map { it.shortLabel.toString() })
         assertEquals(AppRequest.Resume, AppRequest.from(all[1].intent))
     }

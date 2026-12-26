@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.lyrics
 
+import com.lumierexx.myoon.core.playback.SoundPrint
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
@@ -125,6 +126,9 @@ fun LyricsScreen(
     onShowQueue: (Boolean) -> Unit = {},
     /** Pulls the screen back down, on the header. */
     pull: Modifier = Modifier,
+    /** As in Pemutar: the shape of the seek bar and the bass for the light. */
+    soundPrint: State<SoundPrint?>? = null,
+    beat: (() -> Float)? = null,
 ) {
     // While the bar is dragged (or a seek is on its way), the lines follow that time.
     var scrubMs by remember { mutableStateOf<Long?>(null) }
@@ -144,7 +148,7 @@ fun LyricsScreen(
     val name = stringResource(if (showQueue) R.string.card_queue else R.string.card_lyrics)
     Box(modifier.fillMaxSize().background(MyoonColors.Surface).screenOver(name)) {
         // The same light as Pemutar, darker, so the card grows into it without a break.
-        CoverGlow(current.artworkUrl, playing = isPlaying, modifier = Modifier.matchParentSize())
+        CoverGlow(current.artworkUrl, playing = isPlaying, modifier = Modifier.matchParentSize(), beat = beat)
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(listOf(MyoonColors.Surface.copy(alpha = 0.55f), MyoonColors.Surface.copy(alpha = 0.78f))),
@@ -204,7 +208,7 @@ fun LyricsScreen(
             }
             RowDivider()
             Column(Modifier.padding(top = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-                LyricsSeek(position, durationMs, onSeek = ::seekTo, onScrub = { f ->
+                LyricsSeek(position, durationMs, soundPrint, onSeek = ::seekTo, onScrub = { f ->
                     if (f != null) scrubMs = SeekMath.positionMs(f, durationMs) else if (pendingSeek == null) scrubMs = null
                 })
                 Row(
@@ -231,13 +235,15 @@ fun LyricsScreen(
 
 /** The Pemutar seek bar (48 dp touch band); only this scope reads the position tick. */
 @Composable
-private fun LyricsSeek(position: State<Long>, durationMs: Long, onSeek: (Long) -> Unit, onScrub: (Float?) -> Unit) {
+private fun LyricsSeek(position: State<Long>, durationMs: Long, soundPrint: State<SoundPrint?>?, onSeek: (Long) -> Unit, onScrub: (Float?) -> Unit) {
     val positionMs = position.value
     SeekBar(
         progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
         onSeek = { onSeek(SeekMath.positionMs(it, durationMs)) },
         description = stringResource(R.string.a11y_seek),
         valueText = stringResource(R.string.a11y_time_of, formatDuration(positionMs), formatDuration(durationMs)),
+        print = soundPrint?.value,
+        durationMs = durationMs,
         onScrub = onScrub,
     )
 }
