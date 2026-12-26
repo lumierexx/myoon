@@ -39,7 +39,7 @@ NewPipe Extractor (com.github.TeamNewPipe:NewPipeExtractor) v0.27.1
   - jsoup 1.24.1: MIT License
   - jsr305 3.0.2: BSD 3-Clause License
   - protobuf-javalite 4.36.2: BSD 3-Clause License
-  - Mozilla Rhino and rhino-engine 1.8.1: Mozilla Public License 2.0
+  - Mozilla Rhino and rhino-engine 1.9.3 (newer than NewPipe Extractor asks for): Mozilla Public License 2.0
 
 Coil (io.coil-kt.coil3: coil, coil-compose, coil-network-okhttp) 3.7.0
   Copyright Coil Contributors
