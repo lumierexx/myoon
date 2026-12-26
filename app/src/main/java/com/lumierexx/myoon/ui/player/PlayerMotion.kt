@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.util.lerp
+import com.lumierexx.myoon.ui.theme.Radius
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -71,14 +72,14 @@ class PlayerMotion(open: Boolean, private val scope: CoroutineScope) {
     var progress by mutableFloatStateOf(if (open) 1f else 0f)
         private set
 
-    /** Mini player and its round cover, in window coordinates; written by the dock. */
+    /** Mini player and its cover, in window coordinates; written by the dock. */
     var mini by mutableStateOf<Rect?>(null)
     var cover by mutableStateOf<Rect?>(null)
 
     /** Pemutar has to be on screen. */
     val visible by derivedStateOf { progress > 0f }
 
-    /** The round cover, relative to the top of Pemutar while that top still sits on the mini player. */
+    /** That cover, relative to the top of Pemutar while that top still sits on the mini player. */
     val coverStart: Rect? get() {
         val m = mini ?: return null
         return cover?.translate(0f, -m.top)
@@ -143,7 +144,7 @@ internal class PullDown(private val motion: PlayerMotion, private val onRelease:
 }
 
 /**
- * Dragging the card at the bottom of Pemutar: up opens [lyrics] out of it, down pulls Pemutar
+ * Dragging the sung lines in Pemutar: up opens [lyrics] out of it, down pulls Pemutar
  * itself away. Whatever has already left its place is moved back first.
  */
 @Composable
@@ -184,8 +185,8 @@ internal class CoverSwipe {
 }
 
 /**
- * The full-width cover growing out of the mini player's round one: at [progress] 0 its
- * middle square is shrunk to [from] and clipped to a circle, at 1 it is untouched.
+ * The full-width cover growing out of the mini player's small one: at [progress] 0 its middle
+ * square is shrunk to [from] with that cover's corners, at 1 it is untouched.
  */
 internal fun Modifier.growFromMini(progress: () -> Float, from: () -> Rect?): Modifier = graphicsLayer {
     val p = progress()
@@ -198,8 +199,11 @@ internal fun Modifier.growFromMini(progress: () -> Float, from: () -> Rect?): Mo
     translationX = (start.center.x - size.width / 2) * (1f - p)
     translationY = (start.center.y - size.height / 2) * (1f - p)
     clip = true
-    shape = CentreShape(Size(lerp(side, size.width, p), lerp(side, size.height, p)), lerp(side / 2, 0f, p))
+    shape = CentreShape(Size(lerp(side, size.width, p), lerp(side, size.height, p)), lerp(MINI_CORNER.toPx() * side / start.height, 0f, p))
 }
+
+/** Corners of the cover in the mini player. */
+internal val MINI_CORNER = Radius.cover
 
 private class CentreShape(private val box: Size, private val corner: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =

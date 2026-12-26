@@ -22,11 +22,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import com.lumierexx.myoon.ui.lyrics.peekCard
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.performSemanticsAction
+import com.lumierexx.myoon.ui.components.ArcTrack
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -47,6 +58,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.playback.SoundPrint
+import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.ui.lyrics.LyricsActions
 import com.lumierexx.myoon.ui.lyrics.LyricsPeek
 import com.lumierexx.myoon.ui.lyrics.LyricsScreen
@@ -65,7 +77,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 
-/** The card at the bottom of Pemutar and the options panel, wired as in the shell. */
+/** Pemutar with its sung lines, the seek bar along the cover and the capsule, wired as in the shell. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w393dp-h852dp-xhdpi")
@@ -77,10 +89,11 @@ class PlayerCardTest {
     private var open by mutableStateOf(false)
     private var queueShown by mutableStateOf(false)
     private val called = mutableListOf<String>()
+    private val sought = mutableListOf<Float>()
 
-    private fun drawn(vararg colors: Int) = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888).let { b ->
+    private fun drawn(vararg colors: Int, circle: Boolean = true) = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888).let { b ->
         val p = Paint().apply { shader = LinearGradient(0f, 0f, 640f, 640f, colors, null, Shader.TileMode.CLAMP) }
-        Canvas(b).apply { drawPaint(p); drawCircle(320f, 300f, 170f, Paint().apply { color = Color.rgb(25, 30, 45) }) }
+        Canvas(b).apply { drawPaint(p); if (circle) drawCircle(320f, 300f, 170f, Paint().apply { color = Color.rgb(25, 30, 45) }) }
         File.createTempFile("cover", ".png").also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }.let { "file://${it.path}" }
     private var cover = drawn(Color.rgb(20, 60, 120), Color.rgb(60, 220, 160), Color.rgb(240, 250, 220))
@@ -95,6 +108,7 @@ class PlayerCardTest {
                 "hashCode" -> return@newProxyInstance 1
             }
             called += method.name
+            if (method.name == "seekToFraction") sought += args[0] as Float
             on(method.name)
             null
         } as T
@@ -113,8 +127,8 @@ class PlayerCardTest {
         return w.snapshot()
     }
 
-    private fun show(fontScale: Float = 1f, index: Int = 0, print: SoundPrint? = soundPrint(), state: (PlayerUiState) -> PlayerUiState = { it }, words: LyricsUiState = lyrics) {
-        val actions = recorder<PlayerActions>()
+    private fun show(fontScale: Float = 1f, index: Int = 0, print: SoundPrint? = soundPrint(), state: (PlayerUiState) -> PlayerUiState = { it }, words: LyricsUiState = lyrics, beat: (() -> Float)? = null) {
+        val actions = recorder<PlayerActions> { if (it == "openQueue") { queueShown = true; open = true } }
         val lyricsActions = recorder<LyricsActions> { if (it == "close") open = false }
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -125,18 +139,17 @@ class PlayerCardTest {
                     fun release(v: Float) { open = m.settle(open, v, 1_200f) }
                     val p = remember { PlayerMotion(true, scope).also { player = it } }
                     fun releasePlayer(v: Float) { p.settle(true, v, 1_200f) }
-                    val density = LocalDensity.current
                     val pullLyrics = remember { PullDown(m) { release(it) } }
                     val position = remember { mutableLongStateOf(52_000L) }
                     val ui = state(PlayerUiState(queue = queue, currentIndex = index, previousIndex = index - 1, nextIndex = index + 1, durationMs = 200_000, isPlaying = false))
                     Box(Modifier.fillMaxSize()) {
                         PlayerScreen(
                             ui, position, liked = true, actions = actions, motion = p, onRelease = ::releasePlayer,
-                            soundPrint = remember { mutableStateOf(print) },
-                            onCardPlaced = { m.mini = with(density) { peekCard(it) } },
-                            bottomCard = {
+                            beat = beat,
+                            onLyricsPlaced = { m.mini = it },
+                            lyrics = { large ->
                                 LyricsPeek(
-                                    words, position, CARD_HEIGHT, onOpen = { queueShown = false; open = true }, onQueue = { queueShown = true; open = true },
+                                    words, position, large, onOpen = { queueShown = false; open = true },
                                     modifier = Modifier.pullCard(p, m, { if (!open) queueShown = false }, ::releasePlayer, ::release).handOver(m),
                                 )
                             },
@@ -186,14 +199,14 @@ class PlayerCardTest {
     }
 
     @Test
-    fun theCardIsPulledUpIntoLyricsAndTheHeaderPullsItBack() {
+    fun theLinesArePulledUpIntoLyricsAndTheHeaderPullsThemBack() {
         show()
         shot("p1-player")
         val card = motion.mini!!
-        assertTrue("card at the bottom: $card", card.bottom >= 852 * 2 - 1f && card.height > 180f)
+        assertTrue("three lines below the title: $card", card.top > 852 && card.height > 180f)
         rule.onRoot().performTouchInput { down(card.center); moveBy(Offset(0f, -60f)); moveBy(Offset(0f, -600f)); advanceEventTime(500); move() }
         rule.waitForIdle()
-        assertTrue("follows the finger: ${motion.progress}", motion.progress in 0.3f..0.6f)
+        assertTrue("follows the finger: ${motion.progress}", motion.progress in 0.3f..0.75f)
         shot("p2-pulling")
         rule.onRoot().performTouchInput { up() }
         rule.waitForIdle()
@@ -208,7 +221,7 @@ class PlayerCardTest {
     }
 
     @Test
-    fun pullingTheCardDownTakesPemutarAway() {
+    fun pullingTheLinesDownTakesPemutarAway() {
         show()
         rule.onRoot().performTouchInput { down(motion.mini!!.center); moveBy(Offset(0f, 40f)); moveBy(Offset(0f, 60f)) }
         rule.waitForIdle()
@@ -225,8 +238,8 @@ class PlayerCardTest {
         rule.onNodeWithContentDescription("Antrean putar").performClick()
         rule.waitForIdle()
         called.clear()
-        // Left of the controls of Lirik, but inside Pemutar's card under it.
-        val spot = Offset(motion.mini!!.left + 8f, motion.mini!!.center.y)
+        // At the edge of Lirik's own list, but on Pemutar's lines under it.
+        val spot = Offset(motion.mini!!.left + 20f, motion.mini!!.center.y)
         rule.onRoot().performTouchInput { down(spot); up() }
         rule.onRoot().performTouchInput { swipe(spot, spot + Offset(0f, 90f), 300) }
         rule.waitForIdle()
@@ -261,7 +274,7 @@ class PlayerCardTest {
     }
 
     @Test
-    fun switchesStayVisibleAndTheRestIsInOnePanel() {
+    fun switchesAreInTheCapsuleAndTheRestInOnePanel() {
         show(index = 1, state = { it.copy(shuffle = true, repeatMode = Player.REPEAT_MODE_ONE, sleepTimer = SleepTimer(SleepTimerOption.EndOfTrack)) }, words = LyricsUiState.Ready("song1", Lyrics.None))
         rule.onNodeWithContentDescription("Putar acak: aktif").assertIsDisplayed()
         rule.onNodeWithContentDescription("Ulangi: satu lagu").assertIsDisplayed()
@@ -277,28 +290,171 @@ class PlayerCardTest {
     }
 
     @Test
-    fun onTheFirstPlayTheShapeEndsAtThePosition() {
+    fun onTheFirstPlayTheShapeInLyricsEndsAtThePosition() {
         show(print = soundPrint(heardMs = 52_500))
+        rule.runOnIdle { open = true }
+        rule.waitForIdle()
         shot("pa-first-play")
     }
 
-    @Test
-    fun titleStaysReadableOnAWhiteCover() {
-        cover = drawn(Color.WHITE, Color.WHITE, Color.WHITE)
-        show()
-        shot("p9-white")
+    /** Where the seek bar is at [f], on the root: its ends are 24 dp from the sides, half its touch band below the cover. */
+    private fun arcPoint(f: Float): Offset {
+        val bar = rule.onNodeWithContentDescription("Posisi pemutaran").fetchSemanticsNode().boundsInRoot
+        val d = rule.density.density
+        val arc = ArcTrack.bowl(bar.width / 2, bar.height - 24 * d, bar.width * 0.85f, bar.width / 2 - 24 * d)
+        return arc.pointAt(f) + bar.topLeft
     }
 
     @Test
-    @Config(qualifiers = "w320dp-h568dp-xhdpi")
-    fun smallScreenWithLargeTextStillReachesEverything() {
-        show(fontScale = 1.6f)
-        shot("p6-small-large")
-        rule.onNodeWithContentDescription("Putar lagu").performScrollTo().assertIsDisplayed()
-        val play = rule.onNodeWithContentDescription("Putar lagu").fetchSemanticsNode().boundsInRoot
-        assertTrue("above the card: $play ${motion.mini}", play.bottom <= motion.mini!!.top + 1f)
+    fun theArcSeeksByTapAndDragAndLeavesOtherGesturesAlone() {
+        show()
+        rule.onRoot().performTouchInput { down(arcPoint(0.8f)); up() }
+        rule.waitForIdle()
+        assertEquals(0.8f, sought.single(), 0.01f)
+
+        // Along the arc: seeks once, on release, and shows the time meanwhile.
+        rule.onRoot().performTouchInput { down(arcPoint(0.26f)); for (i in 3..6) moveTo(arcPoint(i / 10f)) }
+        rule.waitForIdle()
+        shot("pb-scrub")
+        assertEquals("nothing sought yet", 1, sought.size)
+        rule.onNodeWithText("02:00", useUnmergedTree = true).assertExists()
+        rule.onRoot().performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals(0.6f, sought.last(), 0.02f)
+        rule.onNodeWithText("02:00", useUnmergedTree = true).assertDoesNotExist()
+
+        // Straight down from the arc: Pemutar follows, the song does not move.
+        val from = arcPoint(0.5f)
+        rule.onRoot().performTouchInput { down(from); moveBy(Offset(0f, 60f)); moveBy(Offset(0f, 60f)) }
+        rule.waitForIdle()
+        assertTrue("pulled down: ${player.progress}", player.progress < 1f)
+        rule.onRoot().performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals(2, sought.size)
+
+        // Sideways on the cover, away from the arc: another song, no seeking and no Lirik.
+        called.clear()
+        rule.onRoot().performTouchInput { swipe(Offset(600f, 300f), Offset(100f, 320f), 250) }
+        rule.waitForIdle()
+        assertEquals(listOf("skipTo"), called)
+        assertEquals(0f, motion.progress, 0f)
+    }
+
+    @Test
+    fun pullingTheLinesNeverSeeksOrChangesTheSong() {
+        show()
+        // Crooked, as thumbs pull.
+        val at = motion.mini!!.center
+        rule.onRoot().performTouchInput { swipe(at, at + Offset(180f, -700f), 400) }
+        rule.waitForIdle()
+        assertTrue(open)
+        assertEquals(emptyList<String>(), called)
+    }
+
+    @Test
+    fun theSeekBarReadsAndMovesForTalkBack() {
+        show()
+        val bar = rule.onNodeWithContentDescription("Posisi pemutaran")
+        bar.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "00:52 dari 03:20"))
+        bar.assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(0.26f, 0f..1f)))
+        bar.performSemanticsAction(SemanticsActions.SetProgress) { check(it(0.5f)) }
+        rule.waitForIdle()
+        assertEquals(0.5f, sought.single(), 0f)
+        assertEquals(1, reachable("Posisi pemutaran"))
+    }
+
+    @Test
+    fun everyButtonIsAtLeast48Dp() {
+        show()
+        val small = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter { it.size.width < 96 || it.size.height < 96 }
+            .map { it.config.getOrNull(SemanticsProperties.ContentDescription) to it.size }
+        assertEquals(emptyList<Any>(), small)
+    }
+
+    /** Brightest place in a strip without text, as WCAG luminance. */
+    private fun brightest(b: Bitmap, x: IntRange, y: IntRange): Double {
+        fun channel(v: Int) = (v / 255.0).let { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        return x.step(3).maxOf { px -> y.step(5).maxOf { py ->
+            val c = b.getPixel(px, py)
+            0.2126 * channel(Color.red(c)) + 0.7152 * channel(Color.green(c)) + 0.0722 * channel(Color.blue(c))
+        } }
+    }
+
+    @Test
+    fun textStaysReadableOnAWhiteCover() {
+        cover = drawn(Color.WHITE, Color.WHITE, Color.WHITE, circle = false)
+        rule.mainClock.autoAdvance = false
+        show(state = { it.copy(isPlaying = true) }, beat = { 1f })
+        repeat(15) { Thread.sleep(40); rule.mainClock.advanceTimeBy(100) }
+        val b = rule.onRoot().captureToImage().asAndroidBitmap()
+        System.getenv("MYOON_SHOTS")?.ifEmpty { null }?.let { dir -> File(dir, "p9-white.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        val light = brightest(b, 2..14, (b.height * 0.52f).toInt()..b.height - 10)
+        assertTrue("the light is there at all: $light", light > 0.003)
+        // The quietest text: lines before and after the sung one, 58 % of the text colour over that light.
+        val back = Math.pow(light, 1 / 2.4) * 1.055 - 0.055
+        val quiet = 0.58 * (244 / 255.0) + 0.42 * back
+        val text = Math.pow((quiet + 0.055) / 1.055, 2.4)
+        val contrast = (text + 0.05) / (light + 0.05)
+        assertTrue("contrast $contrast", contrast >= 4.5)
+    }
+
+    @Test
+    fun withoutACoverAndWithAnErrorNothingOverlaps() {
+        cover = "file:///does/not/exist.png"
+        show(state = { it.copy(failure = PlaybackFailure(Reason.NETWORK)) }, words = LyricsUiState.Ready("song0", Lyrics.None))
+        shot("pc-no-cover-error")
+        rule.onNodeWithText("Coba lagi").performScrollTo().performClick()
+        assertTrue("retry" in called)
+        inOrder()
+    }
+
+    /** Title, lines, controls and capsule stand below each other, whatever the text size. */
+    private fun inOrder() {
+        // Also what is scrolled out of sight.
+        fun SemanticsNode.place() = Rect(positionInRoot, size.toSize())
+        val title = rule.onNodeWithText(queue[0].title).fetchSemanticsNode().place()
+        val play = rule.onNodeWithContentDescription("Putar lagu").fetchSemanticsNode().place()
+        val capsule = rule.onNodeWithContentDescription("Antrean putar").fetchSemanticsNode().place()
+        val lines = motion.mini!!
+        assertTrue("$title $lines", title.bottom <= lines.top)
+        assertTrue("$lines $play", lines.bottom <= play.top)
+        assertTrue("$play $capsule", play.bottom <= capsule.top)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun aShortScreenShowsEverythingWithoutScrolling() {
+        show()
+        shot("p6-short")
+        inOrder()
+        rule.onNodeWithContentDescription("Antrean putar").assertIsDisplayed()
+        val capsule = rule.onNodeWithContentDescription("Antrean putar").fetchSemanticsNode().boundsInRoot
+        assertTrue("$capsule", capsule.bottom <= 1_280f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun aShortScreenWithTheLargestTextScrollsToEverything() {
+        show(fontScale = 2f)
+        shot("p7-short-large")
+        inOrder()
+        rule.onNodeWithContentDescription("Antrean putar").performScrollTo().assertIsDisplayed()
+        shot("p7-short-large-scrolled")
         rule.onNodeWithContentDescription("Putar lagu").performClick()
         assertTrue("togglePlay" in called)
-        shot("p7-small-scrolled")
+    }
+
+    @Test
+    fun largeTextKeepsItsOrder() {
+        show(fontScale = 1.3f)
+        shot("pd-font13")
+        inOrder()
+    }
+
+    @Test
+    fun theLargestTextKeepsItsOrder() {
+        show(fontScale = 2f)
+        shot("pe-font20")
+        inOrder()
     }
 }

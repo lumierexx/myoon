@@ -76,7 +76,7 @@ Acuan: [design.md](design.md).
   - `silverGlass`: Haze 2.3 dengan blur 28 dp, kilau, inner shadow, dan border. Solid di bawah API 31 atau saat Mode Ringan aktif.
   - `NowPlaying`: bar kecil di atas sampul lagu yang sedang diputar, digambar ulang hanya saat musik berjalan dan halamannya terlihat.
   - `FloatingDock`: `MiniPlayer` dan `NavPill` sebagai dua kapsul.
-  - `WavySeekBar`: target 48 dp, aksi `SetProgress`.
+  - Seek bar (`SeekBar` di Lirik, `NeonSeekBar` di Pemutar): target 48 dp, aksi `SetProgress`, dibaca "menit dari menit".
   - Lainnya: `TrackRow` dengan sampul Coil, `StatePanel`, `SkeletonBlock`, `PlaybackErrorCard`, dan `Symbols` (54 Material Symbols sebagai `ImageVector`).
 - **`ui/nav/MyoonAppUi`:**
   - Menu berisi Beranda, Cari, Auto-DJ, dan Koleksi.
@@ -92,7 +92,7 @@ Acuan: [design.md](design.md).
   - Lagu terkait diambil dari daftar "berikutnya" di halaman tonton lewat `CatalogProvider.related` (NewPipe, tanpa login, durasi 1–15 menit). Saat lagu di-resolve untuk diputar, daftar ini ikut tersimpan tanpa request tambahan.
   - `DiscoverRepository` menyimpan cache di Room (skema 2, migrasi otomatis: `related_tracks`, `related_fetches`). Tiap seed diambil paling banyak sekali per 12 jam, satu request dalam satu waktu. Cache yang lebih tua dari 30 hari dibuang. Setelah verifikasi bot atau permintaan login, request dihentikan sampai aplikasi dibuka ulang.
   - `Mixer` di `:core`: seed (lagu terakhir, paling sering diputar, terakhir disukai), artis favorit (putar = 1, suka = 3), pemilihan bergiliran tanpa lagu yang baru diputar atau disukai, dan maksimal 1 lagu per artis di Pilihan Cepat.
-- **Warna dari sampul:** `CoverAccent` (`:core`) mengambil hue dominan sampul 32×32 dan menurunkannya ke rentang redup desain (saturasi 0,25–0,55, kecerahan 0,58). Sampul abu-abu tetap silver. Warna ini hanya dipakai untuk tint Pemutar, garis gelombang pertama, kilau mini player, dan ikon equalizer-nya, dengan transisi 400 ms. Tombol dan navigasi tetap silver.
+- **Warna dari sampul:** `CoverAccent` (`:core`) mengambil hue dominan sampul 32×32 dan menurunkannya ke rentang redup desain (saturasi 0,25–0,55, kecerahan 0,58). Sampul abu-abu tetap silver. Warna ini dipakai untuk cahaya di atas halaman, kilau mini player, dan (dicerahkan oleh `rememberNeon`) seek bar neon Pemutar. Tombol dan navigasi tetap putih.
 - **`ui/search`:** `SearchViewModel` memilih keadaan layar dari kondisi:
   - riwayat (`LocalPrefs` di Room, maksimal 20);
   - saran (`CatalogProvider.suggestions`, debounce 250 ms);
@@ -102,8 +102,13 @@ Acuan: [design.md](design.md).
   - Penyebab exception tidak menyeberang session. Karena itu `PlaybackService` menaruh alasan gagal dari provider (`myoon.error_reason`) dan status timer tidur di session extras (`SessionContract`).
   - Timer diatur lewat custom command `SLEEP_TIMER`, yang hanya diterima dari paket Myōon sendiri.
   - Timer hidup di service dan memakai `elapsedRealtime`, jadi tetap jalan saat UI ditutup. Mode "akhir lagu ini" memakai `pauseAtEndOfMediaItems`.
-- **Pemutar (1.2):** hanya suka, ⋮, seek bar, dan tiga kontrol yang terlihat. Panel ⋮ memuat acak, ulangi, timer, perangkat (API 34+), tambah ke playlist, Equalizer, dan bagikan (tautan teks `music.youtube.com`).
-- **Kartu lirik (1.2):** Lirik dan antrean satu layar, digerakkan `PlayerMotion` kedua (0 = kartu, 1 = penuh) yang hanya dibaca saat menggambar. `pullCard` membagi satu gerakan: ke atas membuka Lirik, ke bawah menarik Pemutar. Pemutar dan Lirik memakai `screenOver`: sentuhan tidak tembus ke layar di bawahnya, dan TalkBack hanya membaca layar teratas.
+- **Pemutar (1.2):** data dan aksinya terpisah dari susunannya, supaya tampilan lain bisa ditambah tanpa menyalin logika.
+  - `PlayerScreen` mengumpulkan `PlayerUi` (keadaan, aksi, geseran, progres), cahaya latar, dan sheet.
+  - `PlayerParts.kt` berisi bagian bersama: sampul, judul, kontrol, kapsul, seek bar neon, waktu, dan error, lengkap dengan label TalkBack-nya.
+  - `ArcPlayer` (Busur) hanya mengatur letak bagian-bagian itu.
+  - `ArcTrack` adalah geometri murni (sudut ke posisi lagu dan sebaliknya) untuk busur maupun lingkaran penuh. `NeonSeekBar` menerima `ArcTrack` apa pun.
+  - Posisi lagu hanya dibaca saat menggambar, jadi pemutaran tidak menyusun ulang layar.
+- **Lirik dari Pemutar (1.2):** Lirik dan antrean satu layar, digerakkan `PlayerMotion` kedua (0 = tiga baris di Pemutar, 1 = penuh) yang hanya dibaca saat menggambar. `pullCard` membagi satu gerakan: ke atas membuka Lirik, ke bawah menarik Pemutar. Pemutar dan Lirik memakai `screenOver`: sentuhan tidak tembus ke layar di bawahnya, dan TalkBack hanya membaca layar teratas.
 - **Audio uji:** hanya di build debug. `DevFeatures` di `src/debug` dan `src/release`; asetnya di `src/debug/assets`.
 
 ## Data (tahap 4)

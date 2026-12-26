@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
@@ -23,22 +22,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 
 /** Dock menus, in design order. Items share the width equally. */
@@ -85,6 +89,8 @@ fun FloatingDock(
     /** Placed on the mini player and on its cover: the shell's drag and measuring. */
     miniModifier: Modifier = Modifier,
     miniCoverModifier: Modifier = Modifier,
+    /** Place in the song, 0..1; read while drawing only. */
+    miniProgress: () -> Float = { 0f },
 ) {
     val folded = compact && miniPlayer != null
     val progress = remember { Animatable(0f) }
@@ -131,7 +137,7 @@ fun FloatingDock(
                     onNext,
                     onOpenPlayer,
                     accent = rememberCoverAccent(miniPlayer.artworkUrl),
-                    compactProgress = p,
+                    progress = miniProgress,
                     modifier = Modifier.layoutId(MINI).then(miniModifier),
                     coverModifier = miniCoverModifier,
                 )
@@ -183,7 +189,11 @@ private const val NAV_ICON = "navIcon"
 private const val NAV_TAP = "navTap"
 private const val MINI = "mini"
 
-/** `silver-glass rounded-full px-md py-sm`: 40 dp round art, title · artist, status, pause, next. */
+/**
+ * Mini player: cover, title and artist, play/pause and next, and a thin line along the lower
+ * edge for the place in the song. While a song loads or waits for the network, that stands
+ * where the artist is.
+ */
 @Composable
 fun MiniPlayer(
     state: MiniPlayerState,
@@ -192,60 +202,52 @@ fun MiniPlayer(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     accent: Color = MyoonColors.Silver,
-    /** 0 = full dock, 1 = folded; read in draw only. */
-    compactProgress: () -> Float = { 0f },
+    /** Place in the song, 0..1; read while drawing only. */
+    progress: () -> Float = { 0f },
     coverModifier: Modifier = Modifier,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .silverGlass(CircleShape, sheen = miniPlayerSheen(accent), sheenDegrees = 120f, look = DockLook)
+            .drawWithContent {
+                drawContent()
+                val inset = size.height / 2
+                val y = size.height - 2.5.dp.toPx()
+                val way = size.width - 2 * inset
+                fun line(share: Float, alpha: Float) =
+                    drawLine(MyoonColors.TextPrimary.copy(alpha = alpha), Offset(inset, y), Offset(inset + way * share, y), 2.dp.toPx(), StrokeCap.Round)
+                line(1f, 0.16f)
+                val done = progress().coerceIn(0f, 1f)
+                if (done > 0f) line(done, 0.9f)
+            }
             .padding(horizontal = Space.md, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         val openLabel = stringResource(R.string.action_open_player)
+        val status = stringResource(
+            when {
+                state.isBuffering -> R.string.loading_track
+                state.isWaiting -> R.string.waiting_network
+                state.isPlaying -> R.string.now_playing
+                else -> R.string.paused
+            },
+        )
         Row(
             Modifier
                 .weight(1f)
-                .clip(CircleShape)
-                .pressClickable(pressedScale = PressScale.Wide, onClickLabel = openLabel, role = Role.Button, onClick = onOpen),
+                .clip(RoundedCornerShape(Radius.cover))
+                .pressClickable(pressedScale = PressScale.Wide, onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+                .semantics { stateDescription = status },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            Artwork(state.artworkUrl, Modifier.size(40.dp).then(coverModifier), CircleShape)
-            Box(Modifier.weight(1f)) {
-            // Folded dock: title and artist on two lines instead of "title · artist" and status.
-            Column(
-                Modifier
-                    .graphicsLayer { alpha = ((compactProgress() - 0.3f) / 0.7f).coerceIn(0f, 1f) }
-                    .clearAndSetSemantics { },
-            ) {
+            Artwork(state.artworkUrl, Modifier.size(44.dp).then(coverModifier), RoundedCornerShape(Radius.cover))
+            Column(Modifier.weight(1f)) {
                 OneLine(state.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
-                OneLine(state.artist, MyoonType.MetaSm, MyoonColors.TextSecondary)
-            }
-            Column(Modifier.graphicsLayer { alpha = (1f - compactProgress() / 0.5f).coerceIn(0f, 1f) }) {
-                OneLine(
-                    if (state.artist.isBlank()) state.title else "${state.title} · ${state.artist}",
-                    MyoonType.SongTitle,
-                    MyoonColors.TextPrimary,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Icon(Symbols.GraphicEq, null, tint = accent, modifier = Modifier.size(14.dp))
-                    OneLine(
-                        stringResource(
-                            when {
-                                state.isBuffering -> R.string.loading_track
-                                state.isWaiting -> R.string.waiting_network
-                                state.isPlaying -> R.string.now_playing
-                                else -> R.string.paused
-                            },
-                        ),
-                        MyoonType.MetaSm,
-                        MyoonColors.TextSecondary,
-                    )
-                }
-            }
+                val waits = state.isBuffering || state.isWaiting
+                if (waits || state.artist.isNotBlank()) OneLine(if (waits) status else state.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
             }
         }
         Row {

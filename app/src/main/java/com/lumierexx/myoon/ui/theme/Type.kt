@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.SectionHeading
@@ -37,6 +38,16 @@ object MyoonType {
     val LyricActive = style(32, 40, 700, -0.6)
     /** Song title of Pemutar. */
     val PlayerTitle = style(28, 34, 700, -0.7)
+    val PlayerArtist = style(15, 20, 500, 0.0)
+    /** The time while Pemutar's seek bar is dragged. */
+    val ScrubTime = style(56, 56, 700, -1.5).copy(fontFeatureSettings = "tnum")
+    /**
+     * The sung lines in Pemutar, and on a short screen. Line height in em: these stand in rows of
+     * a fixed height, and with a large system text size Android grows sp line heights less than
+     * the letters, which would cut them.
+     */
+    val LyricLine = style(22, 29, 700, -0.4).copy(lineHeight = 1.32.em)
+    val LyricLineSmall = style(19, 25, 700, -0.3).copy(lineHeight = 1.32.em)
     val SectionHeading = style(22, 28, 700, -0.5)
     val TitleLg = style(18, 24, 600, -0.1)
     val SongTitle = style(16, 21, 600, -0.1)
@@ -47,6 +58,7 @@ object MyoonType {
 
     /** Durations use tabular figures. */
     val MetaSmTabular = MetaSm.copy(fontFeatureSettings = "tnum")
+    val PlayerTime = LabelMd.copy(fontFeatureSettings = "tnum")
 }
 
 internal val MyoonMaterialTypography = Typography().let { t ->

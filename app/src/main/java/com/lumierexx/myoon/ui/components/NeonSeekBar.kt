@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import com.lumierexx.myoon.ui.theme.MyoonColors
+
+/**
+ * Seek bar bent along [track], an arc or a full ring: a glowing line up to the position, a thin
+ * dim one after it, and a dot between them. Only the [NEON_TOUCH] band round the track takes
+ * touches, and only a finger moving along it seeks; anything else belongs to what lies below.
+ *
+ * [progress], [color] and [valueText] are read while drawing or by TalkBack only, so playing on
+ * recomposes nothing. For TalkBack it is the same adjustable bar as [SeekBar].
+ */
+@Composable
+internal fun NeonSeekBar(
+    track: Density.(Size) -> ArcTrack,
+    progress: () -> Float,
+    onSeek: (Float) -> Unit,
+    /** The fraction under the finger while dragging, null when the drag ends. */
+    onScrub: (Float?) -> Unit,
+    color: () -> Color,
+    description: String,
+    valueText: () -> String,
+    modifier: Modifier = Modifier,
+) {
+    var dragged by remember { mutableStateOf<Float?>(null) }
+    val shown = { (dragged ?: progress()).coerceIn(0f, 1f) }
+    val still = LocalGlass.current.lightMode || rememberReduceMotion()
+    val swell = animateFloatAsState(if (dragged != null) 1f else 0f, tween(if (still) 0 else 200), label = "neonSwell")
+    val seek by rememberUpdatedState(onSeek)
+    val scrub by rememberUpdatedState(onScrub)
+    val shape by rememberUpdatedState(track)
+
+    Spacer(
+        modifier
+            .pointerInput(Unit) {
+                fun move(to: Float?) {
+                    dragged = to
+                    scrub(to)
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val arc = shape(size.toSize())
+                    if (arc.distance(down.position) > NEON_TOUCH.toPx() / 2) return@awaitEachGesture
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                        if (change == null || change.isConsumed) return@awaitEachGesture
+                        if (change.changedToUp()) {
+                            change.consume()
+                            seek(arc.fraction(change.position))
+                            return@awaitEachGesture
+                        }
+                        val way = change.position - down.position
+                        if (way.getDistance() > viewConfiguration.touchSlop) {
+                            if (!arc.isAlong(down.position, way)) return@awaitEachGesture
+                            change.consume()
+                            move(arc.follow(arc.fraction(down.position), change.position))
+                            break
+                        }
+                    }
+                    try {
+                        val lifted = drag(down.id) {
+                            it.consume()
+                            move(arc.follow(dragged ?: 0f, it.position))
+                        }
+                        if (lifted) dragged?.let(seek)
+                    } finally {
+                        move(null)
+                    }
+                }
+            }
+            .semantics {
+                contentDescription = description
+                stateDescription = valueText()
+                progressBarRangeInfo = ProgressBarRangeInfo(shown(), 0f..1f)
+                setProgress { target ->
+                    seek(target.coerceIn(0f, 1f))
+                    true
+                }
+            }
+            .drawWithCache {
+                val arc = track(size)
+                onDrawBehind { neon(arc, shown(), color(), swell.value) }
+            },
+    )
+}
+
+/** Height of the band round the track that takes touches. */
+internal val NEON_TOUCH = 48.dp
+
+/** Widths (dp) and strengths of the light, outside in: a glow without any blur. */
+private val GLOW = listOf(18f to 0.07f, 12f to 0.13f, 7.5f to 0.30f)
+
+private fun DrawScope.neon(arc: ArcTrack, fraction: Float, color: Color, swell: Float) {
+    val at = arc.angleAt(fraction)
+    val done = arc.sweepDeg * fraction
+    fun line(from: Float, sweep: Float, width: Float, color: Color) = drawArc(
+        color, from, sweep, useCenter = false,
+        topLeft = arc.center - Offset(arc.radius, arc.radius),
+        size = Size(arc.radius * 2, arc.radius * 2),
+        style = Stroke(width.dp.toPx(), cap = StrokeCap.Round),
+    )
+    line(at, arc.sweepDeg - done, 2f, MyoonColors.TextPrimary.copy(alpha = 0.32f))
+    for ((width, alpha) in GLOW) line(arc.startDeg, done, width + 3f * swell, color.copy(alpha = alpha))
+    line(arc.startDeg, done, 3.5f + swell, lerp(color, Color.White, 0.55f))
+    val dot = arc.pointAt(fraction)
+    drawCircle(color.copy(alpha = 0.35f), (11f + 5f * swell).dp.toPx(), dot)
+    drawCircle(Color.White, (7f + 3f * swell).dp.toPx(), dot)
+}

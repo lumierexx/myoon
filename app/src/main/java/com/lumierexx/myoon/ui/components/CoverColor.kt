@@ -6,9 +6,11 @@ import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -33,6 +35,18 @@ private val accents = LruCache<String, Int>(128)
 @Composable
 fun rememberCoverAccent(artworkUrl: String?): Color =
     animateColorAsState(rememberCoverTarget(artworkUrl), tween(400), label = "coverAccent").value
+
+/** The cover's colour as light: the same hue, bright and clear; silver stays silver. */
+@Composable
+internal fun rememberNeon(artworkUrl: String?): State<Color> =
+    animateColorAsState(neonOf(rememberCoverTarget(artworkUrl)), tween(400), label = "neon")
+
+internal fun neonOf(accent: Color): Color {
+    if (accent == MyoonColors.Silver) return accent
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(accent.toArgb(), hsv)
+    return Color.hsv(hsv[0], hsv[1].coerceIn(0.55f, 0.75f), 1f)
+}
 
 /** The colour [rememberCoverAccent] is on its way to; changes once per cover, never per frame. */
 @Composable

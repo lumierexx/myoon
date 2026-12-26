@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.ui.player
+
+import android.os.Build
+import android.os.SystemClock
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.lumierexx.myoon.R
+import com.lumierexx.myoon.core.model.Covers
+import com.lumierexx.myoon.ui.components.ArcTrack
+import com.lumierexx.myoon.ui.components.Artwork
+import com.lumierexx.myoon.ui.components.DeviceSongProblem
+import com.lumierexx.myoon.ui.components.IconButton48
+import com.lumierexx.myoon.ui.components.LocalGlass
+import com.lumierexx.myoon.ui.components.NeonSeekBar
+import com.lumierexx.myoon.ui.components.OneLine
+import com.lumierexx.myoon.ui.components.PlaybackErrorCard
+import com.lumierexx.myoon.ui.components.PressScale
+import com.lumierexx.myoon.ui.components.SeekMath
+import com.lumierexx.myoon.ui.components.Symbols
+import com.lumierexx.myoon.ui.components.androidxHeading
+import com.lumierexx.myoon.ui.components.formatDuration
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.rememberNeon
+import com.lumierexx.myoon.ui.components.rememberReduceMotion
+import com.lumierexx.myoon.ui.components.silverGlass
+import com.lumierexx.myoon.ui.theme.MyoonColors
+import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Space
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Everything a look of Pemutar needs: the song and the player as they are, what can be done
+ * with them, and the gestures in progress. Looks hold no state and no logic of their own.
+ */
+internal class PlayerUi(
+    val state: PlayerUiState,
+    val position: State<Long>,
+    val liked: Boolean,
+    val actions: PlayerActions,
+    val deviceProblem: DeviceSongProblem?,
+    val swipe: CoverSwipe,
+    val scrub: Scrub,
+    /** 0: still the mini player, 1: fully open. Read while drawing only. */
+    val open: () -> Float,
+    /** The mini player's cover, which Pemutar's cover grows out of. */
+    val coverStart: () -> Rect?,
+    val coverHaze: HazeState,
+    val coverBackdrop: LayerBackdrop?,
+    val onOptions: () -> Unit,
+    val onTimer: () -> Unit,
+) {
+    /** Place in the song, 0..1; reads the position tick, so call it while drawing. */
+    fun progress(): Float = if (state.durationMs > 0) (position.value.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+
+    /** Appears once the cover has left the mini player, and steps back while the seek bar is dragged. */
+    val controls: Modifier = Modifier.graphicsLayer {
+        alpha = ((open() - 0.3f) / 0.5f).coerceIn(0f, 1f) * (1f - 0.86f * scrub.dim)
+    }
+
+    /** As [controls], for what stays bright during a drag. */
+    val reveal: Modifier = Modifier.graphicsLayer { alpha = ((open() - 0.3f) / 0.5f).coerceIn(0f, 1f) }
+}
+
+/** The seek bar under a finger: where it points, and how far everything else has dimmed. */
+@Stable
+internal class Scrub(private val fade: State<Float>, private val finger: MutableState<Float?>) {
+    /** The last place pointed at, kept while the large time fades out. */
+    var last by mutableFloatStateOf(0f)
+        private set
+    val dim: Float get() = fade.value
+
+    fun to(fraction: Float?) {
+        if (fraction != null) last = fraction
+        finger.value = fraction
+    }
+}
+
+@Composable
+internal fun rememberScrub(): Scrub {
+    val finger = remember { mutableStateOf<Float?>(null) }
+    val still = LocalGlass.current.lightMode || rememberReduceMotion()
+    val fade = animateFloatAsState(if (finger.value != null) 1f else 0f, tween(if (still) 0 else SCRUB_MS), label = "scrubDim")
+    return remember { Scrub(fade, finger) }
+}
+
+private const val SCRUB_MS = 250
+
+/** The cover of the song and its neighbours, cut to [shape]; what the glass buttons on it refract. */
+@Composable
+internal fun PlayerCover(ui: PlayerUi, shape: Shape, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .then(if (ui.coverBackdrop != null) Modifier.layerBackdrop(ui.coverBackdrop) else Modifier)
+            .hazeSource(ui.coverHaze)
+            .clip(shape),
+    ) {
+        Box(Modifier.fillMaxSize().growFromMini(ui.open, ui.coverStart)) { SwipeCovers(ui.state, ui.swipe) }
+    }
+}
+
+/** Close on the left and the options on the right, glass over the cover. */
+@Composable
+internal fun PlayerTopButtons(ui: PlayerUi, modifier: Modifier = Modifier) {
+    val glass = LocalGlass.current
+    CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = ui.coverHaze, liquid = ui.coverBackdrop, lens = true)) {
+        Row(modifier.fillMaxWidth().then(ui.controls).statusBarsPadding().padding(horizontal = Space.page, vertical = Space.xs), horizontalArrangement = Arrangement.SpaceBetween) {
+            @Composable
+            fun button(icon: ImageVector, label: Int, onClick: () -> Unit) = IconButton48(
+                icon,
+                stringResource(label),
+                onClick,
+                iconSize = 24.dp,
+                tint = MyoonColors.TextPrimary,
+                background = Modifier.silverGlass(CircleShape),
+            )
+            button(Symbols.KeyboardArrowDown, R.string.action_close_player, ui.actions::close)
+            button(Symbols.MoreVert, R.string.action_song_options, ui.onOptions)
+        }
+    }
+}
+
+/** Title (at most two lines) and artist, with the heart beside them. */
+@Composable
+internal fun SongTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
+    val song = ui.state.current ?: return
+    Row(modifier.fillMaxWidth().then(ui.controls), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+        Column(Modifier.weight(1f)) {
+            Text(song.title, style = MyoonType.PlayerTitle, color = MyoonColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.androidxHeading())
+            val artistTap = song.artist.isNotBlank() && !song.mediaId.startsWith("local:")
+            // A full touch target; the space it needs is the space below the artist anyway.
+            Box(
+                Modifier
+                    .defaultMinSize(48.dp, 48.dp)
+                    .then(if (artistTap) Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = ui.actions::openArtist) else Modifier),
+            ) {
+                OneLine(song.subtitle, MyoonType.PlayerArtist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = 2.dp))
+            }
+        }
+        IconButton48(
+            if (ui.liked) Symbols.FavoriteFilled else Symbols.Favorite,
+            stringResource(if (ui.liked) R.string.action_unlike_a11y else R.string.action_like_a11y, song.title),
+            ui.actions::toggleLiked,
+            iconSize = 26.dp,
+            tint = MyoonColors.TextPrimary,
+            animateIcon = true,
+        )
+    }
+}
+
+/** Previous, play/pause, next: the screen's one white button between two plain icons. */
+@Composable
+internal fun PlayerControls(ui: PlayerUi, modifier: Modifier = Modifier) {
+    val state = ui.state
+    Row(
+        modifier.fillMaxWidth().then(ui.controls),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+    ) {
+        IconButton48(Symbols.PreviousRound, stringResource(R.string.action_previous), ui.actions::previous, haptic = true, iconSize = 40.dp, tint = MyoonColors.TextPrimary, size = 64.dp)
+        IconButton48(
+            if (state.showsPause) Symbols.PauseRound else Symbols.PlayRound,
+            stringResource(if (state.showsPause) R.string.action_pause else R.string.action_play),
+            ui.actions::togglePlay,
+            iconSize = 40.dp,
+            tint = MyoonColors.OnPrimary,
+            size = 72.dp,
+            background = Modifier.background(MyoonColors.Primary, CircleShape),
+            animateIcon = true,
+        )
+        IconButton48(Symbols.NextRound, stringResource(R.string.action_next), ui.actions::next, haptic = true, iconSize = 40.dp, tint = MyoonColors.TextPrimary, size = 64.dp)
+    }
+}
+
+/** Glass capsule: shuffle, repeat, timer, output and queue. What is on is bright and has a dot. */
+@Composable
+internal fun PlayerCapsule(ui: PlayerUi, height: Dp, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val state = ui.state
+    Row(
+        modifier.widthIn(max = 300.dp).fillMaxWidth().height(height).then(ui.controls).silverGlass(CircleShape).padding(horizontal = Space.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        @Composable
+        fun option(icon: ImageVector, description: String, on: Boolean, toggles: Boolean = false, onClick: () -> Unit) =
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                IconButton48(icon, description, onClick, iconSize = 22.dp, tint = if (on) MyoonColors.TextPrimary else MyoonColors.TextSecondary, haptic = toggles)
+                if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(4.dp).background(MyoonColors.TextPrimary, CircleShape))
+            }
+        option(Symbols.Shuffle, stringResource(if (state.shuffle) R.string.shuffle_on else R.string.shuffle_off), state.shuffle, toggles = true, ui.actions::toggleShuffle)
+        option(
+            if (state.repeatMode == Player.REPEAT_MODE_ONE) Symbols.RepeatOne else Symbols.Repeat,
+            stringResource(
+                when (state.repeatMode) {
+                    Player.REPEAT_MODE_ALL -> R.string.repeat_all
+                    Player.REPEAT_MODE_ONE -> R.string.repeat_one
+                    else -> R.string.repeat_off
+                },
+            ),
+            state.repeatMode != Player.REPEAT_MODE_OFF,
+            toggles = true,
+            ui.actions::cycleRepeat,
+        )
+        val left = state.sleepTimer?.label()
+        option(Symbols.Timer, if (left != null) stringResource(R.string.timer_active, left) else stringResource(R.string.timer_open), left != null, onClick = ui.onTimer)
+        // System output switcher (API 34+). Hidden where Android has none.
+        if (Build.VERSION.SDK_INT >= 34) {
+            option(Symbols.Devices, stringResource(R.string.output_devices), false) {
+                android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()
+            }
+        }
+        option(Symbols.QueueMusic, stringResource(R.string.queue_open), false, onClick = ui.actions::openQueue)
+    }
+}
+
+/** What went wrong with this song, if anything did. */
+@Composable
+internal fun PlayerError(ui: PlayerUi, modifier: Modifier = Modifier) {
+    val failure = ui.state.failure ?: return
+    PlaybackErrorCard(failure.reason, ui.actions::retry, ui.actions::dismissError, modifier.then(ui.controls), autoResume = failure.autoResume, device = ui.deviceProblem)
+}
+
+/** The seek bar in light, along [track]; for every look that has one. */
+@Composable
+internal fun PlayerNeon(ui: PlayerUi, track: Density.(Size) -> ArcTrack, modifier: Modifier = Modifier) {
+    val color = rememberNeon(ui.state.current?.artworkUrl)
+    val texts = LocalResources.current
+    val durationMs = ui.state.durationMs
+    NeonSeekBar(
+        track = track,
+        progress = ui::progress,
+        onSeek = ui.actions::seekToFraction,
+        onScrub = ui.scrub::to,
+        color = { color.value },
+        description = stringResource(R.string.a11y_seek),
+        valueText = { texts.getString(R.string.a11y_time_of, formatDuration((ui.progress() * durationMs).toLong()), formatDuration(durationMs)) },
+        modifier = modifier.then(ui.reveal),
+    )
+}
+
+/** The time under the finger, large; there only while the seek bar is dragged. */
+@Composable
+internal fun ScrubTime(ui: PlayerUi, modifier: Modifier = Modifier) {
+    val shown by remember(ui.scrub) { derivedStateOf { ui.scrub.dim > 0f } }
+    if (!shown) return
+    // Follows the text size of the phone, as long as an hour-long song still fits.
+    val size = with(LocalDensity.current) { minOf(MyoonType.ScrubTime.fontSize.toDp(), 76.dp).toSp() }
+    Text(
+        formatDuration(SeekMath.positionMs(ui.scrub.last, ui.state.durationMs)),
+        style = MyoonType.ScrubTime.copy(fontSize = size, lineHeight = size),
+        color = MyoonColors.TextPrimary,
+        maxLines = 1,
+        // TalkBack hears the time from the seek bar itself.
+        modifier = modifier.graphicsLayer { alpha = ui.scrub.dim }.semantics { hideFromAccessibility() },
+    )
+}
+
+/** Time played and length of the song. The only text that follows the position tick. */
+@Composable
+internal fun ElapsedTime(ui: PlayerUi, modifier: Modifier = Modifier) = SmallTime(ui, modifier) { ui.position.value }
+
+@Composable
+internal fun TotalTime(ui: PlayerUi, modifier: Modifier = Modifier) = SmallTime(ui, modifier) { ui.state.durationMs }
+
+@Composable
+private fun SmallTime(ui: PlayerUi, modifier: Modifier, ms: () -> Long) = Text(
+    formatDuration(ms()),
+    style = MyoonType.PlayerTime,
+    color = MyoonColors.TextPrimary.copy(alpha = 0.72f),
+    maxLines = 1,
+    modifier = modifier.then(ui.controls).clearAndSetSemantics { },
+)
+
+/** The current cover with its neighbours in play order waiting left and right of it. */
+@Composable
+private fun SwipeCovers(state: PlayerUiState, swipe: CoverSwipe) {
+    // Two songs on repeat have the same neighbour on both sides.
+    val places = listOf(-1 to state.previousIndex, 0 to state.currentIndex, 1 to state.nextIndex).filter { (side, i) -> side == 0 || i >= 0 }
+    places.forEach { (side, index) ->
+        val entry = state.queue.getOrNull(index)
+        // Same key as neighbour and as current song: its picture is kept, not loaded again.
+        key(index, places.count { it.second == index && it.first < side }) {
+            Artwork(
+                entry?.artworkUrl,
+                Modifier.fillMaxSize().graphicsLayer {
+                    translationX = swipe.offset + side * size.width
+                    alpha = if (side == 0 || swipe.offset != 0f) 1f else 0f
+                },
+                RectangleShape,
+                px = Covers.HERO_PX,
+            )
+        }
+    }
+}
+
+/** Swiping the cover: left for the next song, right for the previous one. */
+@Composable
+internal fun Modifier.swipeCover(state: PlayerUiState, swipe: CoverSwipe, onSkip: (Int) -> Unit): Modifier {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val fling = with(LocalDensity.current) { FLING.toPx() }
+    var width by remember { mutableIntStateOf(0) }
+    val now by rememberUpdatedState(state)
+    val current by rememberUpdatedState(swipe)
+    var settling by remember { mutableStateOf<Job?>(null) }
+    val drag = rememberDraggableState { dx -> current.dragBy(dx, now.previousIndex >= 0, now.nextIndex >= 0) }
+    return this
+        .onSizeChanged { width = it.width }
+        .draggable(
+            drag,
+            Orientation.Horizontal,
+            onDragStarted = {
+                settling?.cancel()
+                current.start()
+            },
+            onDragStopped = { velocity ->
+                val s = current
+                val step = MotionMath.swipe(s.offset, width.toFloat(), velocity, fling, now.previousIndex >= 0, now.nextIndex >= 0)
+                val target = if (step > 0) now.nextIndex else now.previousIndex
+                settling = scope.launch {
+                    if (step != 0) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        s.animateTo(-step * width.toFloat(), velocity)
+                        onSkip(target)
+                        // The new song replaces [s] at once. Still here: the player did not follow.
+                        delay(1_000)
+                    }
+                    s.animateTo(0f, if (step == 0) velocity else 0f)
+                }
+            },
+        )
+}
+
+/** Speed that decides a swipe or a pull by itself, per second. */
+internal val FLING = 600.dp
+
+/** Remaining time ("12:04") of a minute timer, ticking each second; "akhir lagu" otherwise. */
+@Composable
+internal fun SleepTimer.label(): String {
+    val ends = endsAtElapsed ?: return stringResource(R.string.timer_end_of_track)
+    val remaining by produceState(ends - SystemClock.elapsedRealtime(), ends) {
+        while (true) {
+            value = ends - SystemClock.elapsedRealtime()
+            delay(1_000)
+        }
+    }
+    return formatDuration(remaining.coerceAtLeast(0))
+}

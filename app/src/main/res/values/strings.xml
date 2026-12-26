@@ -81,7 +81,6 @@
     <string name="action_unlike_a11y">Hapus %1$s dari Lagu Disukai</string>
     <string name="action_add_to_playlist">Tambahkan ke playlist</string>
     <string name="action_song_options">Opsi lainnya</string>
-    <string name="song_options">Opsi Lagu</string>
     <string name="add_to_playlist_title">Tambahkan ke Playlist</string>
     <string name="add_to_playlist_row">%1$s (%2$d lagu)</string>
     <string name="playlist_new">Buat playlist baru</string>
@@ -211,7 +210,6 @@
     <string name="home_quick_access">Akses cepat</string>
     <string name="home_filter_songs">Lagu</string>
     <string name="home_recent">Baru Diputar</string>
-    <string name="home_liked">Lagu Disukai</string>
     <string name="home_similar_to">Mirip %1$s</string>
     <string name="home_quick_picks">Pilihan Cepat</string>
     <string name="home_favorite_artists">Artis Favorit</string>
@@ -247,7 +245,6 @@
     <string name="action_play_short">Putar</string>
     <string name="action_close">Tutup</string>
     <string name="home_play_autodj">Putar Auto-DJ</string>
-    <string name="home_see_all">Lihat semua</string>
 
     <!-- Player -->
     <string name="action_play">Putar lagu</string>
@@ -257,11 +254,6 @@
     <string name="action_close_player">Tutup pemutar</string>
     <string name="a11y_seek">Posisi pemutaran</string>
     <string name="a11y_time_of">%1$s dari %2$s</string>
-    <string name="option_shuffle">Acak</string>
-    <string name="option_repeat">Ulangi</string>
-    <string name="option_repeat_one">Ulangi satu</string>
-    <string name="option_timer">Timer</string>
-    <string name="option_devices">Perangkat</string>
     <string name="player_screen">Pemutar</string>
     <string name="card_lyrics">Lirik</string>
     <string name="card_open">Buka lirik penuh</string>

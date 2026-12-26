@@ -36,7 +36,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.ui.components.DockTab
 import com.lumierexx.myoon.ui.components.FloatingDock
 import com.lumierexx.myoon.ui.components.MiniPlayerState
-import com.lumierexx.myoon.ui.components.WavySeekBar
+import com.lumierexx.myoon.ui.components.SeekBar
 import com.lumierexx.myoon.ui.theme.MyoonTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,7 +109,9 @@ class AccessibilityTest {
         rule.onNodeWithContentDescription("Jeda lagu").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         rule.onNodeWithContentDescription("Lagu berikutnya").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         rule.onNodeWithText("Beranda").assertHeightIsAtLeast(48.dp)
-        rule.onNodeWithText("Sedang diputar").assertIsDisplayed()
+        // The title and artist open Pemutar; what the player is doing is read with them.
+        rule.onNodeWithText("Nada Uji Tiga (panjang)")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sedang diputar"))
     }
 
     @Test
@@ -126,7 +128,7 @@ class AccessibilityTest {
         var seeks by mutableIntStateOf(0)
         rule.setContent {
             MyoonTheme {
-                WavySeekBar(
+                SeekBar(
                     progress = progress,
                     onSeek = {
                         progress = it

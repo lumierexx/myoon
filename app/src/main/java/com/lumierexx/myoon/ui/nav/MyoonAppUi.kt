@@ -2,11 +2,9 @@
 package com.lumierexx.myoon.ui.nav
 
 import androidx.compose.runtime.derivedStateOf
-import com.lumierexx.myoon.ui.lyrics.peekCard
 import com.lumierexx.myoon.ui.player.pullCard
 import com.lumierexx.myoon.ui.player.PullDown
 import com.lumierexx.myoon.ui.player.QueueList
-import com.lumierexx.myoon.ui.player.CARD_HEIGHT
 import com.lumierexx.myoon.ui.components.animateAppLight
 import com.lumierexx.myoon.ui.components.TopTint
 import androidx.activity.compose.BackHandler
@@ -215,7 +213,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     // Restored open: its songs were never asked for in this process.
     LaunchedEffect(recapShown) { if (recapShown && account.recapTracks == null) accountVm.loadRecap() }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
-    // Lirik (or the queue next to it) is pulled up out of the card at the bottom of Pemutar.
+    // Lirik (or the queue next to it) is pulled up out of the sung lines in Pemutar.
     var queueShown by rememberSaveable { mutableStateOf(false) }
     val lyricsMotion = remember { PlayerMotion(lyricsOpen, motionScope) }
     LaunchedEffect(lyricsOpen) { lyricsMotion.show(lyricsOpen) }
@@ -390,6 +388,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun saveQueue(name: String) = library.saveAsPlaylist(name, vm.state.value.queue.map { it.toTrack() })
             override fun openEqualizer() {
                 eqOpen = true
+            }
+            override fun openQueue() {
+                queueShown = true
+                lyricsOpen = true
             }
             override fun openArtist() {
                 vm.state.value.current?.artist?.takeIf { it.isNotBlank() }?.let { openArtist(it) }
@@ -644,6 +646,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     onTogglePlay = vm::togglePlay,
                     onNext = vm::next,
                     onOpenPlayer = { playerOpen = true },
+                    miniProgress = { if (state.durationMs > 0) position.value.toFloat() / state.durationMs else 0f },
                     compact = dockScroll.compact && !talkBack && !profileOpen,
                     onExpand = dockScroll::expand,
                     // Pulling the mini player up opens Pemutar out of it.
@@ -696,43 +699,34 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     position = position,
                     liked = current?.mediaId in libraryState.likedIds,
                     actions = actions,
-                    onCardPlaced = { lyricsMotion.mini = with(density) { peekCard(it) } },
+                    onLyricsPlaced = { lyricsMotion.mini = it },
                     covered = lyricsCovers,
-                    soundPrint = soundPrint,
                     beat = beat,
-                    bottomCard = {
+                    lyrics = { large ->
                         // Lyrics still of the previous song count as loading.
                         val shown = when (val l = lyricsState) {
                             is LyricsUiState.Ready -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
                             is LyricsUiState.Failed -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
                             else -> l
                         }
-                        // Pemutar covers the tabs: blurring them would show their ghost through
-                        // the card, so the card uses the solid glass surface here.
-                        CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(hazeState = null)) {
-                            LyricsPeek(
-                                shown,
-                                position,
-                                CARD_HEIGHT,
-                                onOpen = {
-                                    queueShown = false
-                                    lyricsOpen = true
-                                },
-                                onQueue = {
-                                    queueShown = true
-                                    lyricsOpen = true
-                                },
-                                modifier = Modifier
-                                    .pullCard(
-                                        motion,
-                                        lyricsMotion,
-                                        onStart = { if (!lyricsOpen) queueShown = false },
-                                        onPlayerRelease = ::releasePlayer,
-                                        onLyricsRelease = ::releaseLyrics,
-                                    )
-                                    .handOver(lyricsMotion),
-                            )
-                        }
+                        LyricsPeek(
+                            shown,
+                            position,
+                            large,
+                            onOpen = {
+                                queueShown = false
+                                lyricsOpen = true
+                            },
+                            modifier = Modifier
+                                .pullCard(
+                                    motion,
+                                    lyricsMotion,
+                                    onStart = { if (!lyricsOpen) queueShown = false },
+                                    onPlayerRelease = ::releasePlayer,
+                                    onLyricsRelease = ::releaseLyrics,
+                                )
+                                .handOver(lyricsMotion),
+                        )
                     },
                 )
             }

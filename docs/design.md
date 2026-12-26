@@ -66,15 +66,19 @@ Jarak dalam dp:
   - kosong → riwayat;
   - mengetik → saran;
   - kirim → memuat → hasil, kosong, atau gagal.
-- **Pemutar:**
-  - Diganti pada 1.2 atas persetujuan pengguna (2026-12-25). `code.html` Pemutar tidak berlaku lagi untuk layar ini.
-  - **Sampul:** setinggi 58% layar (240–640 dp, selalu menyisakan tempat untuk kontrol), memudar ke cahaya warnanya sendiri yang berputar pelan dan mengembang mengikuti bas lagu. Terangnya berubah kurang dari 10%, jadi tidak pernah berkedip; di Mode Ringan cahayanya diam.
-  - **Judul:** 28 sp tebal di atas sampul, artis di bawahnya, tombol kaca suka dan ⋮ di kanan. Judul panjang berjalan dua kali lalu berhenti.
-  - **Seek bar:** pita perak yang tebalnya mengikuti keras-pelannya lagu (5–30 dp), tanpa thumb. Bagian yang belum pernah diputar berupa garis 8 dp, jadi pada putaran pertama bentuknya muncul bersama posisi lagu, dan pada putaran berikutnya langsung utuh. Bagian yang tipis menebal saat digeser. Waktunya mengikuti jari. Ikon kecil di antara kedua waktu menandai acak, ulangi, atau timer yang aktif.
-  - **Kontrol:** sebelumnya, putar, berikutnya; ikon besar bersudut bulat tanpa lingkaran.
-  - **Panel ⋮:** acak, ulangi, timer, perangkat, tambah ke playlist, Equalizer, dan bagikan.
-  - **Kartu bawah (104 dp):** baris lirik yang sedang dinyanyikan dan tombol antrean. Ditarik ke atas atau diketuk untuk membuka Lirik; ditarik ke bawah menutup Pemutar.
-- **Lirik:** tumbuh dari kartu itu, dengan tab Lirik dan Antrean. Baris yang dinyanyikan 1,14 kali lebih besar. Ditarik ke bawah untuk kembali.
+- **Pemutar, tampilan "Busur"** (2A, disetujui pengguna 2026-12-26). Tampilan Orbit dan Polos menyusul di tahap 2C.
+  - **Sampul:** 46% tinggi layar (240–480 dp), tepi bawahnya busur simetris dengan jari-jari 0,85 kali lebar layar. Digeser ke kiri atau kanan untuk ganti lagu.
+  - **Seek bar neon:** mengikuti tepi busur, berhenti 24 dp dari sisi layar. Bagian yang sudah diputar menyala dengan warna sampul, sisanya garis tipis redup, dan titik putih di antaranya. Area sentuhnya 48 dp di sepanjang garis, dan hanya gerakan yang searah garis yang menggeser lagu. Tepi sampul digelapkan supaya garisnya terlihat di sampul putih.
+  - **Saat digeser:** waktu tujuan tampil 56 sp di bawah tengah sampul, yang lain meredup, lalu kembali dalam 250 ms.
+  - **Judul:** 28 sp, maksimal 2 baris, rata kiri, artis bisa diketuk, tombol suka di kanannya.
+  - **Lirik:** tiga baris, yang dinyanyikan di tengah. Diketuk atau ditarik ke atas membuka Lirik; ditarik ke bawah menutup Pemutar.
+  - **Kontrol:** putar putih 72 dp, sebelumnya dan berikutnya ikon besar tanpa latar.
+  - **Kapsul kaca:** acak, ulangi, timer, perangkat, antrean. Yang aktif lebih terang dan diberi titik.
+  - **Tombol ⋮** di kanan atas sampul: tambah ke playlist, Equalizer, bagikan.
+  - Teks paling redup tetap 4,5 : 1 di atas sampul putih polos saat bas paling keras (dites).
+  - Layar pendek atau font besar: isinya digulir, tidak bertumpuk.
+- **Mini player:** sampul persegi membulat 44 dp, judul dan artis dua baris, garis kemajuan tipis di tepi bawah. Saat memuat atau menunggu jaringan, statusnya menggantikan artis.
+- **Lirik:** tumbuh dari tiga baris itu, dengan tab Lirik dan Antrean, dan seek bar berbentuk suara lagu (5–30 dp). Baris yang dinyanyikan 1,14 kali lebih besar. Ditarik ke bawah untuk kembali.
 - **Tentang:** ikon launcher, versi asli, satu kartu informasi, "Lisensi sumber terbuka", dan bagian "Catatan" yang sama dengan README. Mode Ringan hanya ada di Profil.
-- **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari kartu di bawah Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.
-- **Koreksi pengguna (jangan dikembalikan):** dock mengikuti foto rujukan pengguna (kaca lebih transparan, kapsul lensa saat digeser, mengecil saat scroll), dan seluruh layar Pemutar. Kartu lirik di bawahnya selalu tampil, termasuk saat lirik tidak tersedia.
+- **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari tiga baris lirik di Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.
+- **Koreksi pengguna (jangan dikembalikan):** dock mengikuti foto rujukan pengguna (kaca lebih transparan, kapsul lensa saat digeser, mengecil saat scroll), dan seluruh layar Pemutar. Tempat lirik di Pemutar selalu ada, termasuk saat lirik tidak tersedia.

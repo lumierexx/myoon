@@ -2,10 +2,8 @@
 package com.lumierexx.myoon.ui.lyrics
 
 import com.lumierexx.myoon.core.playback.SoundPrint
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithContent
 import com.lumierexx.myoon.ui.components.screenOver
@@ -25,6 +23,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
@@ -55,7 +54,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -87,7 +85,6 @@ import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.SkeletonBlock
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
-import com.lumierexx.myoon.ui.components.silverGlass
 import com.lumierexx.myoon.ui.player.QueueEntry
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -268,10 +265,10 @@ private fun PlainLyrics(text: String) {
 }
 
 /**
- * Synced lines, shared by Lirik and the card in Pemutar. The sung line is held at
- * [anchor] px from the top of the list (Lirik: a third down; the card shows only that line).
+ * Synced lines, shared by Lirik and Pemutar. The sung line is held at
+ * [anchor] px from the top of the list (Lirik: a third down; Pemutar: the middle one of three).
  *
- * The list glides to each new line over [GLIDE_MS]. The sung line brightens (40 % to full)
+ * The list glides to each new line over [GLIDE_MS]. The sung line brightens ([quiet] to full)
  * and grows a little over [LINE_MS] while the one before fades back, all in the draw
  * phase: a line change recomposes only the two lines involved, and the position tick
  * reaches nothing else. A new song, or a jump too far to glide (a seek, a return after
@@ -280,7 +277,7 @@ private fun PlainLyrics(text: String) {
  * [RESUME_MS] after it comes to rest.
  *
  * [singleLine] gives every line one fixed-height row, cut with an ellipsis, so the list
- * (and the card around it) keeps its height whatever the lines are.
+ * (and what is around it) keeps its height whatever the lines are.
  */
 @Composable
 internal fun SyncedLines(
@@ -291,6 +288,8 @@ internal fun SyncedLines(
     spacing: Dp = Space.xl,
     contentPadding: PaddingValues = PaddingValues(vertical = Space.xl),
     singleLine: Boolean = false,
+    /** Brightness of the lines that are not being sung. */
+    quiet: Float = 0.4f,
     anchor: (viewportPx: Int, rowPx: Int) -> Int = { viewport, _ -> viewport / 3 },
     onSeek: ((Long) -> Unit)? = null,
 ) {
@@ -301,7 +300,7 @@ internal fun SyncedLines(
     // Hidden until the first placement, so the list never shows at the top and then jumps.
     val veil = remember { Animatable(0f) }
     val density = LocalDensity.current
-    val rowHeight = with(density) { style.lineHeight.toDp() }
+    val rowHeight = style.rowHeight(density)
     val rowPx = with(density) { (rowHeight + spacing).roundToPx() }
     LaunchedEffect(listState) {
         var resume: Job? = null
@@ -351,7 +350,7 @@ internal fun SyncedLines(
             BasicText(
                 line.text,
                 style = style,
-                color = { MyoonColors.TextPrimary.copy(alpha = 0.4f + 0.6f * lit.value) },
+                color = { MyoonColors.TextPrimary.copy(alpha = quiet + (1f - quiet) * lit.value) },
                 maxLines = if (singleLine) 1 else Int.MAX_VALUE,
                 overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
                 modifier = Modifier
@@ -374,6 +373,10 @@ internal fun SyncedLines(
         }
     }
 }
+
+/** Height of one line of text in this style. */
+private fun TextStyle.rowHeight(density: Density): Dp =
+    with(density) { if (lineHeight.isEm) fontSize.toDp() * lineHeight.value else lineHeight.toDp() }
 
 /** Lines fade out at the top and bottom edge instead of being cut. */
 private fun Modifier.fadingEdges(edge: Dp = 32.dp): Modifier = this
@@ -410,72 +413,48 @@ private const val RESUME_MS = 3_000L
 private const val ACTIVE_SCALE = 1.14f
 
 /**
- * The card looking in at the bottom of Pemutar: the sung line (or what there is to say about
- * the lyrics) and the queue button. A tap or a pull opens Lirik; a second edge behind it
- * hints at the queue. It keeps its height whatever it shows.
+ * The sung line in Pemutar between the one before and the one after it, or what there is to
+ * say about the lyrics. A tap or a pull opens Lirik out of it. It keeps its height whatever it
+ * shows, so nothing around it moves while lyrics load. [large]: there is room for larger text.
  */
 @Composable
-fun LyricsPeek(state: LyricsUiState, position: State<Long>, height: Dp, onOpen: () -> Unit, onQueue: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(topStart = Radius.card, topEnd = Radius.card)
-    Box(modifier.fillMaxWidth().padding(horizontal = PEEK_MARGIN)) {
-        Box(
-            Modifier.matchParentSize().padding(horizontal = Space.lg)
-                .background(MyoonColors.TextPrimary.copy(alpha = 0.07f), shape),
-        )
-        Column(
-            Modifier
-                .padding(top = PEEK_EDGE)
-                .fillMaxWidth()
-                .silverGlass(shape)
-                .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClickLabel = stringResource(R.string.card_open), onClick = onOpen)
-                .navigationBarsPadding()
-                .height(height - PEEK_EDGE)
-                .padding(start = Space.lg, end = Space.sm),
-        ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = Space.sm).size(32.dp, 4.dp).background(MyoonColors.TextPrimary.copy(alpha = 0.3f), CircleShape))
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Text(stringResource(R.string.card_lyrics), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
-                    PeekLine(state, position)
-                }
-                IconButton48(Symbols.QueueMusic, stringResource(R.string.queue_open), onQueue, iconSize = 24.dp, tint = MyoonColors.TextPrimary)
-            }
-        }
-    }
-}
-
-private val PEEK_MARGIN = Space.md
-
-/** How far the edge behind the card looks out above it. */
-private val PEEK_EDGE = 7.dp
-
-/** The card itself inside the [slot] it was given: what Lirik grows out of. */
-internal fun Density.peekCard(slot: Rect): Rect =
-    Rect(slot.left + PEEK_MARGIN.toPx(), slot.top + PEEK_EDGE.toPx(), slot.right - PEEK_MARGIN.toPx(), slot.bottom)
-
-@Composable
-private fun PeekLine(state: LyricsUiState, position: State<Long>) {
-    val style = MyoonType.TitleLg
-    val row = with(LocalDensity.current) { style.lineHeight.toDp() }
-    val synced = ((state as? LyricsUiState.Ready)?.lyrics as? Lyrics.Synced)
-    if (synced != null) {
-        // Same lines as Lirik; a new song starts a fresh list (fades in).
-        key((state as LyricsUiState.Ready).trackId) {
-            SyncedLines(
-                synced.lines, position, style, Modifier.fillMaxWidth().height(row),
-                spacing = Space.sm, contentPadding = PaddingValues(0.dp), singleLine = true, anchor = { _, _ -> 0 },
-            )
-        }
-        return
-    }
-    Box(Modifier.fillMaxWidth().height(row), contentAlignment = Alignment.CenterStart) {
+fun LyricsPeek(state: LyricsUiState, position: State<Long>, large: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val style = if (large) MyoonType.LyricLine else MyoonType.LyricLineSmall
+    val gap = if (large) Space.sm else 2.dp
+    val row = style.rowHeight(LocalDensity.current)
+    Box(
+        // Text lines up with the page edge; the press highlight reaches a little further.
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.page - PEEK_INSET)
+            .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClickLabel = stringResource(R.string.card_open), onClick = onOpen)
+            .padding(horizontal = PEEK_INSET, vertical = Space.xs)
+            .height(row * 3 + gap * 2),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val quiet = MyoonColors.TextPrimary.copy(alpha = PEEK_QUIET)
         when (state) {
-            is LyricsUiState.Loading, LyricsUiState.Idle -> SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(16.dp), RoundedCornerShape(Radius.sm))
-            is LyricsUiState.Failed -> OneLine(stringResource(R.string.lyrics_failed_title), style, MyoonColors.TextSecondary)
+            is LyricsUiState.Loading, LyricsUiState.Idle -> SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(20.dp), RoundedCornerShape(Radius.sm))
+            is LyricsUiState.Failed -> OneLine(stringResource(R.string.lyrics_failed_title), MyoonType.PlayerArtist, quiet)
             is LyricsUiState.Ready -> when (val l = state.lyrics) {
-                is Lyrics.Plain -> OneLine(remember(l) { l.text.lines().firstOrNull { it.isNotBlank() }.orEmpty() }, style, MyoonColors.TextPrimary)
-                else -> OneLine(stringResource(R.string.lyrics_empty_title), style, MyoonColors.TextSecondary)
+                // Same lines as Lirik; a new song starts a fresh list (fades in).
+                is Lyrics.Synced -> key(state.trackId) {
+                    SyncedLines(
+                        l.lines, position, style, Modifier.fillMaxSize(),
+                        // One empty row above the first line and below the last: the sung one is always in the middle.
+                        spacing = gap, contentPadding = PaddingValues(vertical = row + gap), singleLine = true, quiet = PEEK_QUIET, anchor = { _, _ -> 0 },
+                    )
+                }
+                is Lyrics.Plain -> Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    remember(l) { l.text.lines().filter { it.isNotBlank() }.take(3) }.forEach { OneLine(it, style, quiet) }
+                }
+                Lyrics.None -> OneLine(stringResource(R.string.lyrics_empty_title), MyoonType.PlayerArtist, quiet)
             }
         }
     }
 }
+
+private val PEEK_INSET = Space.sm
+
+/** How bright the lines around the sung one are: still 4.5 : 1 on Pemutar's darkened light. */
+private const val PEEK_QUIET = 0.58f

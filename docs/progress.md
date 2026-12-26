@@ -587,6 +587,7 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 | Pemutar, musik berjalan | 0,00% (3 kali) | 0,00% dan 0,05% |
 
 - **Beranda saat musik dijeda lebih buruk dari patokan.** Pada pengukuran terpisah yang memisahkan jenis frame, 36 dari 41 frame pertama setelah layar diam terlambat, sedangkan saat bergerak 4 dari 1.700. Dugaan: garis latar alpha7 menggambar terus sehingga GPU tidak pernah melambat. Alpha7 belum diukur dengan cara terpisah ini, jadi dugaan itu belum terbukti.
+- **Penyebab frame pertama terlambat (dari rekaman yang sama):** frame pertama setelah diam hanya punya batas 16,7 ms, sedangkan saat bergerak 33 ms. Bagian GPU-nya 12–15 ms, saat bergerak sekitar 5 ms, karena GPU baru bangun. Pengguna menerima ini selama gerakannya mulus; tidak ada animasi latar yang ditambahkan untuk menutupinya.
 - **CPU saat layar mati**, satu lagu, pencatatan bentuk suara menyala dan mati bergantian tiap 30 detik: 15,8% berbanding 15,0% dari satu inti (sekitar 70 detik). Pengukuran kedua 15,2% berbanding 13,7%, tetapi layar sempat menyala di tengahnya. Selisihnya kecil dan sampelnya pendek; dampak ke baterai belum diukur.
 - Beban pengukuran memakai build sementara yang tidak disimpan di repo.
 - Tes `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 110 lulus. Lint 0 error. APK rilis 1.2.0-alpha8 jadi.
