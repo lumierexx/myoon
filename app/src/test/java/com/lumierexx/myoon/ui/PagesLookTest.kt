@@ -165,7 +165,7 @@ class PagesLookTest {
     }
     private val autoDj: @Composable () -> Unit = {
         AutoDjScreen(
-            AutoDjUiState(true, songs, songs[0], Mood.Chill), AutoDjPlayback(songs, 0, true), {}, {}, {}, {}, {}, {}, {}, {}, 150.dp,
+            AutoDjUiState(true, songs, songs[0], Mood.Chill), AutoDjPlayback(songs, 0, true), {}, {}, {}, {}, {}, {}, {}, {}, {}, 150.dp,
         )
     }
 

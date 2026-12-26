@@ -27,7 +27,7 @@ data class AutoDjSession(
 }
 
 /** Why a station could not be built or extended. */
-enum class AutoDjProblem { NoRelated, Blocked }
+enum class AutoDjProblem { NoRelated, Blocked, Refused }
 
 data class AutoDjState(
     val session: AutoDjSession? = null,
@@ -58,6 +58,24 @@ class AutoDjController(
 
     val isActive: Boolean get() = _state.value.session != null
 
+    private val _asked = MutableStateFlow(0)
+
+    /** Changes when the person asks for more songs of the running station; the player looks for them then. */
+    val asked: StateFlow<Int> = _asked.asStateFlow()
+
+    /** "Coba lagi" for the running station, after a refusal. */
+    fun askAgain() {
+        discover.askAgain()
+        dismissProblem()
+        _asked.update { it + 1 }
+    }
+
+    private fun problem(): AutoDjProblem = when {
+        discover.refused -> AutoDjProblem.Refused
+        discover.blocked -> AutoDjProblem.Blocked
+        else -> AutoDjProblem.NoRelated
+    }
+
     /**
      * The opening queue of a station: [base] then a batch of related songs. [avoid]
      * leaves out songs of the previous station ("Ganti"). Null when nothing fits.
@@ -67,6 +85,7 @@ class AutoDjController(
         // Another upload of a song from the previous station counts as the same song.
         val avoidSongs: Set<String> = (avoidTracks + base).mapTo(HashSet(), Mixer::songKey)
         _state.update { it.copy(building = true, problem = null) }
+        discover.askAgain()
         try {
             var related = AutoPickFilter.keep(discover.related(base.id), base)
             var picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
@@ -95,7 +114,7 @@ class AutoDjController(
             }
             picks = picks + fill(base, mood, avoid + base.id, listOf(base.artist), picks, avoidSongs)
             if (picks.isEmpty()) {
-                _state.update { it.copy(problem = if (discover.blocked) AutoDjProblem.Blocked else AutoDjProblem.NoRelated) }
+                _state.update { it.copy(problem = problem()) }
                 return null
             }
             return listOf(base) + picks
@@ -131,7 +150,7 @@ class AutoDjController(
         picks = picks + fill(session.base, session.mood, session.seen, queueArtists, picks, songs)
         Log.i(TAG, "refill +${picks.size}")
         if (picks.isEmpty()) {
-            if (discover.blocked) _state.update { it.copy(problem = AutoDjProblem.Blocked) }
+            if (discover.blocked) _state.update { it.copy(problem = problem()) }
             return emptyList()
         }
         // The station may have been stopped or replaced meanwhile.

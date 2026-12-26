@@ -11,14 +11,14 @@ interface StreamResolver {
 }
 
 /**
- * Why a stream could not be resolved. [Reason.LOGIN_REQUIRED] and
- * [Reason.BOT_CHECK] must be shown to the user as-is: Myōon never tries to
- * work around them.
+ * Why a stream could not be resolved. [Reason.LOGIN_REQUIRED],
+ * [Reason.BOT_CHECK] and [Reason.REFUSED] (HTTP 403, no reason given) must be
+ * shown to the user as-is: Myōon never tries to work around them.
  */
 class StreamResolveException(
     val reason: Reason,
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause) {
-    enum class Reason { NOT_FOUND, UNAVAILABLE, LOGIN_REQUIRED, BOT_CHECK, NETWORK, UNKNOWN }
+    enum class Reason { NOT_FOUND, UNAVAILABLE, LOGIN_REQUIRED, BOT_CHECK, REFUSED, NETWORK, UNKNOWN }
 }

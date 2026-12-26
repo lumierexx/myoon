@@ -6,12 +6,15 @@ import com.lumierexx.myoon.core.discover.Mood
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.model.TrackKind
+import com.lumierexx.myoon.core.provider.CatalogException
 import com.lumierexx.myoon.core.provider.CatalogProvider
+import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import kotlinx.coroutines.async
@@ -82,6 +85,51 @@ class AutoDjControllerTest {
         controller.start(base, null, queue)
         val more = controller.refill(queue.map { it.artist }).map { it.id.value }
         listOf("short", "vlog", "live", "episode", "aShort").forEach { assertFalse("$it in refill: $more", it in more) }
+    }
+
+    /** YouTube refuses to answer: Auto-DJ says so, and asks again only when the person does. */
+    @Test
+    fun aRefusalIsSaidAndOnlyThePersonAsksAgain() = runTest {
+        var refuses = true
+        var asked = 0
+        val catalog = object : CatalogProvider {
+            override var refusing = false
+            override fun forgetRefusal() {
+                refusing = false
+            }
+            override suspend fun search(query: String) = emptyList<Track>()
+            override suspend fun track(id: TrackId): Track? = null
+            override suspend fun related(id: TrackId): List<Track> {
+                asked++
+                refusing = refuses
+                if (refuses) throw CatalogException(Reason.REFUSED, "HTTP 403")
+                return related
+            }
+        }
+        val controller = AutoDjController(DiscoverRepository(db, catalog))
+        fun problem() = controller.state.value.problem
+
+        // "Mulai", then "Coba lagi": one question each.
+        for (times in 1..2) {
+            assertNull(controller.build(base, null, avoidTracks = related))
+            assertEquals(AutoDjProblem.Refused, problem())
+            assertEquals(times, asked)
+        }
+
+        // A running station looks for songs by itself whenever a song starts.
+        controller.start(base, null, listOf(base))
+        repeat(3) { assertEquals(emptyList<Track>(), controller.refill(emptyList())) }
+        assertEquals(AutoDjProblem.Refused, problem())
+        assertEquals(2, asked)
+
+        // "Coba lagi" there: the player looks again.
+        refuses = false
+        val before = controller.asked.value
+        controller.askAgain()
+        assertNull(problem())
+        assertTrue(controller.asked.value != before)
+        assertTrue(controller.refill(emptyList()).isNotEmpty())
+        assertEquals(3, asked)
     }
 
     @Test

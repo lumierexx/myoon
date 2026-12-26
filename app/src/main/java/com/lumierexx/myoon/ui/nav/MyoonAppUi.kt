@@ -534,6 +534,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onTogglePlay = vm::togglePlay,
                             onPlayQueueItem = vm::playQueueItem,
                             onDismissProblem = autoDj::dismissProblem,
+                            onAskAgain = autoDj::askAgain,
                             onAccount = { profileOpen = true },
                             onSearch = { tab = DockTab.Search },
                             bottomPadding = bottomPadding,

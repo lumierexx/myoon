@@ -159,6 +159,7 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
                         ImportProblem.Empty -> R.string.import_empty
                         ImportProblem.Network -> R.string.import_network
                         ImportProblem.BotCheck -> R.string.import_bot
+                        ImportProblem.Refused -> R.string.import_refused
                         ImportProblem.Unknown -> R.string.import_unknown
                     },
                 )

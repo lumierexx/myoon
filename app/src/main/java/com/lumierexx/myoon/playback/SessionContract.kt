@@ -2,7 +2,8 @@
 package com.lumierexx.myoon.playback
 
 import android.os.Bundle
-import androidx.media3.common.PlaybackException
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.SessionCommand
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 
@@ -29,11 +30,13 @@ object SessionContract {
     const val EXTRA_TIMER_ENDS_AT = "myoon.timer_ends_at"
     const val EXTRA_TIMER_END_OF_TRACK = "myoon.timer_end_of_track"
 
-    /** The provider's reason inside an ExoPlayer error, if any. */
-    fun providerReason(error: PlaybackException): Reason? {
+    /** The provider's reason inside a playback error, if any. A stream its server refuses is refused too. */
+    @OptIn(UnstableApi::class)
+    fun providerReason(error: Throwable): Reason? {
         var cause: Throwable? = error
         while (cause != null) {
             if (cause is TrackUnavailableException) return cause.resolveError.reason
+            if (TrackDataSource.isRefusal(cause)) return Reason.REFUSED
             cause = cause.cause
         }
         return null

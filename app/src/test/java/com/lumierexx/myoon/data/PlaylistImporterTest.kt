@@ -65,6 +65,8 @@ class PlaylistImporterTest {
         assertEquals(ImportOutcome.Failed(ImportProblem.NotFound), importer.import(link))
         catalog.answer = { throw CatalogException(Reason.BOT_CHECK, "bot") }
         assertEquals(ImportOutcome.Failed(ImportProblem.BotCheck), importer.import(link))
+        catalog.answer = { throw CatalogException(Reason.REFUSED, "HTTP 403") }
+        assertEquals(ImportOutcome.Failed(ImportProblem.Refused), importer.import(link))
         catalog.answer = { throw CatalogException(Reason.NETWORK, "offline") }
         assertEquals(ImportOutcome.Failed(ImportProblem.Network), importer.import(link))
         catalog.answer = { RemotePlaylist("Kosong", emptyList(), skipped = 4) }

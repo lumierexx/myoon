@@ -21,7 +21,7 @@ internal object Live {
         try {
             runBlocking { test(YouTubeMusicProvider(http)) }
         } catch (e: Throwable) {
-            if (failureReason(e) == Reason.BOT_CHECK) gate.refused = true
+            if (failureReason(e) in setOf(Reason.BOT_CHECK, Reason.REFUSED)) gate.refused = true
             throw e
         }
     }

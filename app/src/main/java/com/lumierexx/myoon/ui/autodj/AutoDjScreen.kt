@@ -106,6 +106,8 @@ fun AutoDjScreen(
     onTogglePlay: () -> Unit,
     onPlayQueueItem: (Int) -> Unit,
     onDismissProblem: () -> Unit,
+    /** "Coba lagi" for the running station. */
+    onAskAgain: () -> Unit,
     onAccount: () -> Unit,
     onSearch: () -> Unit,
     bottomPadding: Dp,
@@ -158,7 +160,7 @@ fun AutoDjScreen(
             }
             state.station.problem?.let { problem ->
                 item(key = "problem") {
-                    ProblemRow(problem, onDismissProblem, Modifier.padding(horizontal = Space.page).padding(top = Space.md))
+                    ProblemRow(problem, { if (active) onAskAgain() else start(false) }, onDismissProblem, Modifier.padding(horizontal = Space.page).padding(top = Space.md))
                 }
             }
             item(key = "moods") {
@@ -266,14 +268,22 @@ private fun StationCard(
 }
 
 @Composable
-private fun ProblemRow(problem: AutoDjProblem, onDismiss: () -> Unit, modifier: Modifier) {
+private fun ProblemRow(problem: AutoDjProblem, onRetry: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(if (problem == AutoDjProblem.Blocked) R.string.autodj_blocked else R.string.autodj_no_related),
-            style = MyoonType.BodyMd,
-            color = MyoonColors.Error,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(
+                stringResource(
+                    when (problem) {
+                        AutoDjProblem.Blocked -> R.string.autodj_blocked
+                        AutoDjProblem.Refused -> R.string.autodj_refused
+                        AutoDjProblem.NoRelated -> R.string.autodj_no_related
+                    },
+                ),
+                style = MyoonType.BodyMd,
+                color = MyoonColors.Error,
+            )
+            if (problem == AutoDjProblem.Refused) PillButton(stringResource(R.string.action_retry), onRetry, horizontalPadding = Space.lg)
+        }
         IconButton48(Symbols.Close, stringResource(R.string.action_close), onDismiss)
     }
 }

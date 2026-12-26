@@ -99,6 +99,8 @@ class AutoDjViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissProblem() = autoDj.dismissProblem()
 
+    fun askAgain() = autoDj.askAgain()
+
     private companion object {
         const val MAX_SEEDS = 6
     }

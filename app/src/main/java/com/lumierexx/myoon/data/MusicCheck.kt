@@ -55,7 +55,8 @@ class MusicCheck(
         val checked = dao.checked(ids.map { it.value }).toHashSet()
         val unknown = ids.filter { it.value !in checked }.take(MAX_CHECKS)
         if (unknown.isEmpty()) return@withLock
-        val verdicts = unknown.mapNotNull { id -> catalog.isMusic(id)?.let { MusicCheckEntity(id.value, it, now()) } }
+        // Refused at one song, the others are not asked for.
+        val verdicts = unknown.mapNotNull { id -> if (blocked()) null else catalog.isMusic(id)?.let { MusicCheckEntity(id.value, it, now()) } }
         if (verdicts.isNotEmpty()) dao.put(verdicts)
         val hidden = verdicts.count { !it.music }
         if (hidden > 0) Log.i(TAG, "checked ${verdicts.size}, hidden $hidden not-music")

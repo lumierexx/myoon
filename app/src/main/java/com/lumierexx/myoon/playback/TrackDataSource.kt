@@ -95,6 +95,10 @@ class TrackDataSource(
     companion object {
         fun isExpiredUrlError(e: Throwable): Boolean =
             e is HttpDataSource.InvalidResponseCodeException && e.responseCode == 403
+
+        /** The server does not hand the stream out: a 403 again with a new URL, or too many requests. */
+        fun isRefusal(e: Throwable): Boolean =
+            isExpiredUrlError(e) || e is HttpDataSource.InvalidResponseCodeException && e.responseCode == 429
     }
 }
 

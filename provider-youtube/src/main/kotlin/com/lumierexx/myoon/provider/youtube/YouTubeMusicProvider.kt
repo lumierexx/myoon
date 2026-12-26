@@ -59,7 +59,7 @@ class YouTubeMusicProvider(
 ) : CatalogProvider, StreamResolver {
 
     private val service = ServiceList.YouTube
-    private val downloader = OkHttpDownloader(client)
+    private val downloader = OkHttpDownloader(client, clock)
     @Volatile private var warmedAt = 0L
     private val known = object : LinkedHashMap<TrackId, Track>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TrackId, Track>) = size > 1_000
@@ -78,6 +78,10 @@ class YouTubeMusicProvider(
     init {
         NewPipe.init(downloader, LOCALIZATION, COUNTRY)
     }
+
+    override val refusing: Boolean get() = downloader.refused
+
+    override fun forgetRefusal() = downloader.forgetRefusal()
 
     /**
      * Opens the connections a song needs (DNS, TLS) before one is tapped, so the first play
@@ -173,6 +177,7 @@ class YouTubeMusicProvider(
     }
 
     override suspend fun suggestions(query: String): List<String> = withContext(io) {
+        if (refusing) return@withContext emptyList()
         try {
             service.suggestionExtractor.suggestionList(query).distinct().take(MAX_SUGGESTIONS)
         } catch (e: Throwable) {

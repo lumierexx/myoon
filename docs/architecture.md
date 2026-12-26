@@ -13,7 +13,7 @@ Pemisahan modul membuat aturan "NewPipe hanya di provider YouTube" ditegakkan ol
 ## Antarmuka provider (`:core`)
 
 - `CatalogProvider`: mencari lagu, mengambil detail lagu, dan mengambil lagu terkait.
-- `StreamResolver`: mengubah `TrackId` menjadi `ResolvedStream` (URL, waktu kedaluwarsa, header). Kegagalan dilaporkan dengan `StreamResolveException` beserta alasannya (`LOGIN_REQUIRED`, `BOT_CHECK`, dan lainnya), lalu ditampilkan apa adanya ke pengguna.
+- `StreamResolver`: mengubah `TrackId` menjadi `ResolvedStream` (URL, waktu kedaluwarsa, header). Kegagalan dilaporkan dengan `StreamResolveException` beserta alasannya (`LOGIN_REQUIRED`, `BOT_CHECK`, `REFUSED`, dan lainnya), lalu ditampilkan apa adanya ke pengguna.
 - `AccountProvider`: sesi login opsional. Aplikasi harus tetap bisa dipakai penuh dalam keadaan `SignedOut`. Sejak 1.1, `AccountCatalog` (`:core`) dan `YouTubeMusicAccount` (`:provider-youtube`) membaca playlist, lagu disukai, dan beranda akun. Satu-satunya tulisan adalah suka/batal suka. Sesi disimpan oleh `AccountRepository`/`SessionStore` (`:app`).
 
 ## Playback
@@ -33,7 +33,12 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 - **Antrean berisi ID, bukan URL.** `MediaItem` hanya membawa `mediaId` dan URI sintetis `myoon://track/<id>`. Saat controller mengirim item, `MediaSession.Callback.onAddMediaItems` membangun ulang item dari ID dan metadata katalog.
 - **URL di-resolve saat diputar.** `TrackDataSource` membuka URI sintetis, meminta URL ke `StreamUrlCache`, lalu membuka upstream.
 - **Cache URL sampai kedaluwarsa.** `StreamUrlCache` (`:core`) memakai ulang `ResolvedStream` selama `expiresAtMs` belum lewat, dengan margin keamanan, dan menggabungkan permintaan paralel untuk ID yang sama.
-- **Retry 403 satu kali.** Jika upstream membalas HTTP 403, entri cache dibuang, URL di-resolve ulang, dan pembukaan dicoba sekali lagi. Jika 403 terulang, error diteruskan ke pemutar.
+- **Retry 403 satu kali.** Jika upstream membalas HTTP 403, entri cache dibuang, URL di-resolve ulang, dan pembukaan dicoba sekali lagi. Jika 403 terulang, error diteruskan ke pemutar sebagai `REFUSED` dan URL kedua ikut dibuang, jadi "Coba lagi" mulai dengan URL baru.
+- **Penolakan ditampilkan, bukan diulang.** HTTP 403 dari halaman, pencarian, atau stream menjadi alasan `REFUSED` dengan pesan sendiri dan tombol "Coba lagi".
+  - `OkHttpDownloader` tidak mengirim apa pun ke alamat yang menolak selama 2 detik, karena extractor sebenarnya masih akan membuka halaman lain.
+  - `CatalogProvider.refusing` bernilai true sampai YouTube menjawab lagi. Selama itu Beranda, pemeriksa musik, isi ulang Auto-DJ, dan saran pencarian tidak bertanya sendiri. Yang diminta pengguna tetap dikirim.
+  - `NoRetryOnRefusalPolicy` dipakai oleh pemutar utama dan pemutar crossfade.
+  - Untuk akun, 403 berarti `Refused`, bukan sesi berakhir, jadi pengguna tidak dikeluarkan.
 - **Resolve hanya mengambil yang perlu.** Permintaan `next` milik extractor (video terkait dan komentar, sekitar 480 KB) dijawab lokal dengan JSON kosong lewat `OkHttpDownloader.withoutNext`, karena stream, durasi, dan kategori berasal dari respons `player`. Daftar terkait dan playlist tetap memakai jawaban asli.
 - **Koneksi disiapkan saat aplikasi dibuka.** `MainActivity.onStart` memanggil `YouTubeMusicProvider.warmUp()`: dua permintaan `generate_204` tanpa data lagu, akun, atau perangkat, paling sering sekali per 4 menit.
 - **Layar mati dan aplikasi lain.** `PlaybackService` adalah foreground service bertipe `mediaPlayback`. Notifikasi media dibuat otomatis oleh Media3. ExoPlayer memakai `WAKE_MODE_NETWORK`, audio focus, dan berhenti saat headset dicabut.

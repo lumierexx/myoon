@@ -21,7 +21,8 @@ import kotlinx.coroutines.sync.withLock
  *
  * Network use is kept small: a seed is fetched at most once per [maxAgeMs], one
  * request at a time, and after a bot check or login wall no more requests are made
- * until the app restarts (no workaround is tried).
+ * until the app restarts (no workaround is tried). After a refusal (HTTP 403) none are
+ * made until YouTube answers something the person asked for.
  */
 class DiscoverRepository(
     db: MyoonDatabase,
@@ -32,9 +33,18 @@ class DiscoverRepository(
     private val dao: DiscoverDao = db.discover()
     private val network = Mutex()
 
+    /** A bot check or login wall. */
     @Volatile
-    var blocked: Boolean = false
-        private set
+    private var walled = false
+
+    /** YouTube refuses to answer, without asking for a login or a captcha here. */
+    val refused: Boolean get() = !walled && catalog.refusing
+
+    /** Nothing is asked for by itself. */
+    val blocked: Boolean get() = walled || catalog.refusing
+
+    /** The person asks for songs: it is tried once more after a refusal. */
+    fun askAgain() = catalog.forgetRefusal()
 
     /** Changes whenever a related list is stored. */
     val changes: Flow<Int> = dao.fetchCount()
@@ -60,7 +70,7 @@ class DiscoverRepository(
                 tracks.ifEmpty { cached(seed) }
             } catch (e: CatalogException) {
                 if (e.reason == StreamResolveException.Reason.BOT_CHECK || e.reason == StreamResolveException.Reason.LOGIN_REQUIRED) {
-                    blocked = true
+                    walled = true
                 }
                 Log.w(TAG, "related failed: ${e.reason}")
                 cached(seed)

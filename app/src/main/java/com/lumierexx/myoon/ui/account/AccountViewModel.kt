@@ -86,6 +86,8 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
         refreshJob = viewModelScope.launch {
             val playlists = attempt { account.playlists() }
             _ui.update { it.copy(playlists = playlists) }
+            // Refused: the other two would be as well.
+            if (playlists is Load.Failed && playlists.problem == AccountProblem.Refused) return@launch
             val home = attempt { account.home() }
             if (home is Load.Ready) {
                 // Recommendations follow the same music-only rule as Auto-DJ: no Shorts, live or plain videos.

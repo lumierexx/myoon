@@ -123,8 +123,9 @@ class YouTubeMusicAccount(
         response.use { r ->
             when (r.code) {
                 in 200..299 -> Unit
-                401, 403 -> throw AccountException(AccountProblem.Expired, "HTTP ${r.code}")
-                429 -> throw AccountException(AccountProblem.Refused, "HTTP 429")
+                401 -> throw AccountException(AccountProblem.Expired, "HTTP 401")
+                // 403 is also what a whole internet connection gets that asked for too much: the session stays.
+                403, 429 -> throw AccountException(AccountProblem.Refused, "HTTP ${r.code}")
                 in 300..399 -> throw AccountException(AccountProblem.Expired, "Redirected (HTTP ${r.code})")
                 else -> throw AccountException(AccountProblem.Unknown, "HTTP ${r.code}")
             }

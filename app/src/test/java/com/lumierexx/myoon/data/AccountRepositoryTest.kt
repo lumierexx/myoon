@@ -141,6 +141,23 @@ class AccountRepositoryTest {
         assertEquals(1, webWipes)
     }
 
+    /** YouTube may refuse a whole internet connection for a while (HTTP 403): nobody has to sign in again for that. */
+    @Test
+    fun aRefusalKeepsTheSession() = runTest {
+        val catalog = Catalog()
+        val repo = repo(SoftCipher(), catalog)
+        repo.completeLogin(cookies)
+        catalog.likeAnswer = { throw AccountException(AccountProblem.Refused, "HTTP 403") }
+        try {
+            repo.setLiked(Track(TrackId("v1"), "t", "a"), true)
+            fail("expected failure")
+        } catch (e: AccountException) {
+            assertEquals(AccountProblem.Refused, e.problem)
+        }
+        assertEquals(AccountState.SignedIn("Akun Uji"), repo.state.value)
+        assertTrue(file.exists())
+    }
+
     @Test
     fun unreadableFileIsWipedAndExpiredSessionSignsOut() = runTest {
         file.writeBytes(ByteArray(40) { 7 })

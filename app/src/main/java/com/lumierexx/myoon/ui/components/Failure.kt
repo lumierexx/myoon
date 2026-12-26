@@ -10,7 +10,7 @@ import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 data class FailureText(val icon: ImageVector, @param:StringRes val title: Int, @param:StringRes val body: Int)
 
 /**
- * One clear reason per failure. Login and bot checks are stated as they are;
+ * One clear reason per failure. Login, bot checks and refusals are stated as they are;
  * Myōon never tries to get around them.
  */
 fun failureText(reason: Reason, forSearch: Boolean): FailureText = when (reason) {
@@ -20,6 +20,7 @@ fun failureText(reason: Reason, forSearch: Boolean): FailureText = when (reason)
         if (forSearch) R.string.fail_network_search else R.string.fail_network_play,
     )
     Reason.BOT_CHECK -> FailureText(Symbols.VerifiedUser, R.string.fail_bot_title, R.string.fail_bot_body)
+    Reason.REFUSED -> FailureText(Symbols.Block, R.string.fail_refused_title, R.string.fail_refused_body)
     Reason.LOGIN_REQUIRED -> FailureText(Symbols.Lock, R.string.fail_login_title, R.string.fail_login_body)
     Reason.UNAVAILABLE, Reason.NOT_FOUND -> FailureText(Symbols.Block, R.string.fail_unavailable_title, R.string.fail_unavailable_body)
     Reason.UNKNOWN -> FailureText(

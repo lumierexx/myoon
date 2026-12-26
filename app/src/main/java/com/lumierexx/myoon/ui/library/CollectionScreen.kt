@@ -56,6 +56,7 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.AccountCatalog
 import com.lumierexx.myoon.core.provider.AccountPlaylist
+import com.lumierexx.myoon.core.provider.AccountProblem
 import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.data.device.DeviceSong
 import com.lumierexx.myoon.ui.account.AccountUi
@@ -723,7 +724,7 @@ private fun LazyListScope.accountSection(
         }
         when (load) {
             Load.Loading -> item(key = "acc-detail-loading") { AccountLoading() }
-            is Load.Failed -> item(key = "acc-detail-failed") { AccountFailed { onOpen(playlist) } }
+            is Load.Failed -> item(key = "acc-detail-failed") { AccountFailed(load.problem) { onOpen(playlist) } }
             is Load.Ready -> if (load.value.isEmpty()) {
                 item(key = "acc-detail-empty") { AccountNote(R.string.account_playlist_empty) }
             } else {
@@ -744,7 +745,7 @@ private fun LazyListScope.accountSection(
     }
     when (val lists = account.playlists) {
         null, Load.Loading -> item(key = "acc-loading") { AccountLoading() }
-        is Load.Failed -> item(key = "acc-failed") { AccountFailed(onRefresh) }
+        is Load.Failed -> item(key = "acc-failed") { AccountFailed(lists.problem, onRefresh) }
         is Load.Ready -> {
             val cards = listOf(AccountPlaylist(AccountCatalog.LIKED, "")) + lists.value.filter { it.id != AccountCatalog.LIKED }
             itemsIndexed(cards, key = { _, p -> "acc-p:${p.id}" }) { i, p ->
@@ -795,11 +796,12 @@ private fun AccountLoading() {
 }
 
 @Composable
-private fun AccountFailed(onRetry: () -> Unit) {
+private fun AccountFailed(problem: AccountProblem, onRetry: () -> Unit) {
+    val refused = problem == AccountProblem.Refused
     StatePanel(
-        Symbols.Error,
-        stringResource(R.string.account_load_failed),
-        stringResource(R.string.account_failed_network),
+        if (refused) Symbols.Block else Symbols.Error,
+        stringResource(if (refused) R.string.fail_refused_title else R.string.account_load_failed),
+        stringResource(if (refused) R.string.fail_refused_body else R.string.account_failed_network),
         Modifier.padding(horizontal = Space.page).padding(top = Space.lg),
         action = stringResource(R.string.account_retry) to onRetry,
     )

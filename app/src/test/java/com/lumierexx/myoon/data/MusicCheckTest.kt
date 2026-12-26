@@ -63,4 +63,13 @@ class MusicCheckTest {
         MusicCheck(db, catalog, blocked = { true }).check(listOf(played("vlog").track))
         assertEquals(emptyList<String>(), catalog.asked)
     }
+
+    @Test
+    fun refusedAtOneSongTheOthersAreNotAskedFor() = runTest {
+        val catalog = Catalog(mapOf("first" to true, "second" to null, "third" to true))
+        MusicCheck(db, catalog, blocked = { "second" in catalog.asked }).check(listOf("first", "second", "third").map { played(it).track })
+        assertEquals(listOf("first", "second"), catalog.asked)
+        // What was answered before the refusal is kept.
+        assertEquals(listOf("first"), db.musicCheck().checked(listOf("first", "second", "third")))
+    }
 }

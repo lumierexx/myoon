@@ -26,8 +26,6 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
@@ -111,12 +109,10 @@ class PlaybackService : MediaLibraryService() {
         val graph = appGraph
 
         // No audio cache: every play streams (seeks use range requests on the resolved URL).
-        val dataSourceFactory = TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache)
+        val sources = DefaultMediaSourceFactory(TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache))
+            .setLoadErrorHandlingPolicy(NoRetryOnRefusalPolicy())
         val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true))
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(dataSourceFactory)
-                    .setLoadErrorHandlingPolicy(NoRetryOnRefusalPolicy()),
-            )
+            .setMediaSourceFactory(sources)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -133,7 +129,9 @@ class PlaybackService : MediaLibraryService() {
         sound = fx
         fx.attach(player)
         scope.launch { combine(prefs.normalize, prefs.eq) { a, b -> a to b }.collect { fx.refresh() } }
-        crossfader = Crossfader(this, player, graph.soundPrints.renderers(this, beats = false), dataSourceFactory, scope, fx) {
+        // "Coba lagi" on the Auto-DJ page: more songs for the running station.
+        scope.launch { graph.autoDj.asked.collect { maybeRefillAutoDj() } }
+        crossfader = Crossfader(this, player, graph.soundPrints.renderers(this, beats = false), sources, scope, fx) {
             Crossfader.Settings(
                 enabled = prefs.crossfade.value,
                 inCollections = prefs.crossfadeCollections.value,
@@ -638,22 +636,6 @@ class PlaybackService : MediaLibraryService() {
 
         override fun onPlaybackSuppressionReasonChanged(reason: Int) {
             Log.i(TAG, "suppression=$reason")
-        }
-    }
-
-    /**
-     * Never retry when the provider refused the track (login / bot check), nor a 403:
-     * [TrackDataSource] already looked the URL up again once. A dropped connection is retried.
-     */
-    private class NoRetryOnRefusalPolicy : DefaultLoadErrorHandlingPolicy() {
-        override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
-            var cause: Throwable? = loadErrorInfo.exception
-            while (cause != null) {
-                if (cause is TrackUnavailableException && cause.resolveError.reason != Reason.NETWORK) return C.TIME_UNSET
-                if (TrackDataSource.isExpiredUrlError(cause)) return C.TIME_UNSET
-                cause = cause.cause
-            }
-            return super.getRetryDelayMsFor(loadErrorInfo)
         }
     }
 }

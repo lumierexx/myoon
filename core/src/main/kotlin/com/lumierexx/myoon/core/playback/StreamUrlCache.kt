@@ -15,7 +15,8 @@ import kotlinx.coroutines.sync.withLock
  * Policy (see docs/architecture.md):
  * - a cached stream is valid while `now < expiresAtMs - safetyMarginMs`;
  * - when opening a URL fails with an "expired" error (HTTP 403), the entry is
- *   dropped and the ID is resolved again exactly once.
+ *   dropped and the ID is resolved again exactly once. A second URL that fails
+ *   the same way is dropped too, so the next play starts with a new one.
  */
 class StreamUrlCache(
     private val resolver: StreamResolver,
@@ -59,7 +60,13 @@ class StreamUrlCache(
         } catch (e: Throwable) {
             if (!isExpired(e)) throw e
             invalidate(id, first)
-            open(get(id))
+            val second = get(id)
+            try {
+                open(second)
+            } catch (again: Throwable) {
+                if (isExpired(again)) invalidate(id, second)
+                throw again
+            }
         }
     }
 

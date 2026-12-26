@@ -65,6 +65,8 @@
     <string name="fail_network_auto">Koneksi terputus. Lagu akan dilanjutkan otomatis saat kembali online.</string>
     <string name="fail_bot_title">YouTube meminta verifikasi</string>
     <string name="fail_bot_body">YouTube mengira permintaan ini dari bot dan meminta verifikasi. Myōon tidak bisa melewatinya. Kalau memakai VPN, coba matikan dulu.</string>
+    <string name="fail_refused_title">YouTube menolak permintaan</string>
+    <string name="fail_refused_body">Ini bisa terjadi kalau terlalu banyak permintaan datang dari internet atau VPN yang sama. Tunggu beberapa menit, lalu coba lagi.</string>
     <string name="fail_login_title">Perlu login</string>
     <string name="fail_login_body">YouTube meminta login untuk lagu ini (misalnya karena batasan usia). Myōon tidak bisa memutarnya tanpa login.</string>
     <string name="fail_unavailable_title">Tidak tersedia</string>
@@ -237,6 +239,7 @@
     <string name="autodj_empty_title">Belum ada dasar lagu</string>
     <string name="autodj_empty_body">Putar atau sukai beberapa lagu dulu. Auto-DJ menyusun stasiun dari situ.</string>
     <string name="autodj_no_related">Lagu terkait tidak ditemukan. Coba dasar lagu lain.</string>
+    <string name="autodj_refused">Auto-DJ belum bisa mencari lagu karena YouTube menolak permintaan. Tunggu beberapa menit, lalu coba lagi.</string>
     <string name="autodj_blocked">YouTube meminta verifikasi, jadi Auto-DJ berhenti menambah lagu.</string>
     <string name="autodj_replace_title">Ganti antrean?</string>
     <string name="autodj_replace_body">Antrean yang sedang diputar akan diganti dengan stasiun Auto-DJ.</string>
@@ -335,6 +338,7 @@
     <string name="import_empty">Tidak ada lagu yang bisa diputar di playlist ini.</string>
     <string name="import_network">Tidak ada koneksi internet. Coba lagi.</string>
     <string name="import_bot">YouTube meminta verifikasi bot. Impor dihentikan, coba lagi nanti.</string>
+    <string name="import_refused">YouTube menolak permintaan ini. Tunggu beberapa menit, lalu coba lagi.</string>
     <string name="import_unknown">Impor gagal. Coba lagi nanti.</string>
     <string name="dock_expand">Tampilkan menu</string>
     <!-- Lirik -->
