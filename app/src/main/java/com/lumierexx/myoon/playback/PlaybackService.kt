@@ -1,21 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.playback
 
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Bundle
+import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -61,6 +68,10 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: MediaSession? = null
     private lateinit var exo: ExoPlayer
+    private val apps by lazy { KnownApps(applicationContext) }
+    private val notifications by lazy {
+        DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) }
+    }
 
     // Session extras: provider failure reason and sleep timer (see SessionContract).
     private var errorReason: String? = null
@@ -168,16 +179,13 @@ class PlaybackService : MediaSessionService() {
             }
         })
 
-        setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this).build().apply {
-                setSmallIcon(R.drawable.ic_notification)
-            },
-        )
+        setMediaNotificationProvider(notifications)
 
         session = MediaSession.Builder(this, player)
+            .setId(SessionId.of(this))
             // Square covers through Coil for the notification and lock screen.
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
-            .setCallback(SessionCallback(graph, scope, ::setSleepTimer))
+            .setCallback(SessionCallback(graph, apps, scope, ::setSleepTimer))
             .setSessionActivity(
                 PendingIntent.getActivity(
                     this,
@@ -307,7 +315,47 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
+    /** The way older media apps use refuses nobody by itself, so there the [Door] stands on every Android version. */
+    override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)?.let {
+        if (Build.VERSION.SDK_INT < 33 || intent?.action != SERVICE_INTERFACE) Door(it, apps) else it
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    /**
+     * Any app can start this service. Only a start that carries the [SessionId] counts: the buttons Media3 makes.
+     * Of any other, nothing is read.
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val own = intent?.data == SessionId.address(this)
+        if (intent != null && !own && !isPlaybackOngoing) answerForegroundStart()
+        return super.onStartCommand(intent.takeIf { own }, flags, startId)
+    }
+
+    /** Media3 starts the service itself, to play in the foreground. */
+    override fun startForegroundService(service: Intent): ComponentName? =
+        super.startForegroundService(Intent(service).setData(SessionId.address(this)))
+
+    /**
+     * The start may have been one "for the foreground", also by another app: Android then closes Myōon unless the
+     * service gets there. It does so for a moment, with a notification that is over before it shows.
+     */
+    private fun answerForegroundStart() {
+        try {
+            val channel = notifications.notificationChannelInfo
+            Util.ensureNotificationChannel(getSystemService(NotificationManager::class.java), channel.id, channel.name)
+            val notification = NotificationCompat.Builder(this, channel.id)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
+                .build()
+            Util.setForegroundServiceNotification(this, START_NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK, "mediaPlayback")
+            Util.stopForeground(this, /* removeNotification = */ true)
+        } catch (e: RuntimeException) {
+            // An ordinary start while Myōon is in the background: refused, and not needed either.
+            Log.i(TAG, "start not answered: ${e.javaClass.simpleName}")
+        }
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Keep playing when swiped away from recents; stop only if idle.
@@ -341,32 +389,40 @@ class PlaybackService : MediaSessionService() {
      */
     private class SessionCallback(
         private val graph: AppGraph,
+        private val apps: KnownApps,
         private val scope: CoroutineScope,
         private val setSleepTimer: (minutes: Int, endOfTrack: Boolean) -> Unit,
     ) : MediaSession.Callback {
         /**
-         * Only Myōon's own UI may set the sleep timer. The system, notification listeners and
-         * cars get the normal controls. Any other app may only press the transport buttons: it
-         * cannot read what is playing or put songs in the queue.
+         * Myōon's own screen gets everything. [KnownApps] get the normal controls, but the queue is the person's
+         * and the sleep timer Myōon's. An app that is neither cannot connect.
+         *
+         * Except with the session's token, which Android gives only to system apps and apps with notification
+         * access: some phones control music from an app of their own that Android does not name to Myōon. It
+         * keeps the transport buttons.
          */
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            if (controller.uid != Process.myUid()) {
-                // Cars are told apart by package name, so that name must be verified.
-                val known = controller.isTrusted || session.isMediaNotificationController(controller) ||
-                    controller.isPackageNameVerified && (session.isAutoCompanionController(controller) || session.isAutomotiveController(controller))
-                if (known) return super.onConnect(session, controller)
-                return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                    .setAvailableSessionCommands(SessionCommands.EMPTY)
-                    .setAvailablePlayerCommands(TRANSPORT_ONLY)
-                    .build()
+            val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            val name = controller.packageName.takeIf { controller.isPackageNameVerified }
+            return when {
+                controller.uid == Process.myUid() -> {
+                    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                    if (!session.isMediaNotificationController(controller)) commands.add(SessionContract.SLEEP_TIMER)
+                    result.setAvailableSessionCommands(commands.build()).build()
+                }
+                controller.isTrusted || apps.has(controller.uid, name) -> result.setAvailablePlayerCommands(
+                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                        .removeAll(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS).build(),
+                ).build()
+                controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION ->
+                    result.setAvailableSessionCommands(SessionCommands.EMPTY).setAvailablePlayerCommands(TRANSPORT_ONLY).build()
+                else -> MediaSession.ConnectionResult.reject().also { Log.i(TAG, "connection refused: uid=${controller.uid}") }
             }
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                .add(SessionContract.SLEEP_TIMER)
-                .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                .setAvailableSessionCommands(commands)
-                .build()
         }
+
+        /** Android passes on the keys of headsets, and those any app sends. True: done with, so nothing happens. */
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean =
+            !apps.has(controllerInfo.uid, controllerInfo.packageName)
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -416,6 +472,7 @@ class PlaybackService : MediaSessionService() {
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
         ).build()
+        const val START_NOTIFICATION = 1002
         const val POSITION_SAVE_INTERVAL_MS = 15_000L
 
         /** A dropped or missing connection: the only failure Myōon may retry by itself. */
