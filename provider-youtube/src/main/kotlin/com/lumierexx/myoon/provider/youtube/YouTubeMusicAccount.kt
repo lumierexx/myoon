@@ -125,8 +125,10 @@ class YouTubeMusicAccount(
                 else -> throw AccountException(AccountProblem.Unknown, "HTTP ${r.code}")
             }
             try {
+                if (r.body.source().request(OkHttpDownloader.MAX_BYTES + 1)) throw IOException("Answer too large")
                 JsonParser.`object`().from(r.body.string())
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Errors too: nested without end, an answer overflows the stack.
                 throw AccountException(AccountProblem.Unknown, "Unreadable response", e)
             }
         }

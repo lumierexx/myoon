@@ -10,7 +10,7 @@ import com.lumierexx.myoon.data.db.LyricsEntity
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import java.io.IOException
 
-/** A lyrics service. Both calls throw [IOException] when the service cannot be reached. */
+/** A lyrics service. Both calls throw [IOException] when the service cannot be reached or understood. */
 interface LyricsSource {
     /** The exact record for these names and length, or null. */
     suspend fun get(title: String, artist: String, durationSec: Long?): LyricsCandidate?
