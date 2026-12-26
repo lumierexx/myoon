@@ -202,9 +202,16 @@ private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onEl
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage) = true
                 }
                 webViewClient = object : WebViewClient() {
-                    /** Links and redirects: only within the sign-in. Checks inside the page, like "not a robot", may be elsewhere. */
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                        if (request.isForMainFrame) !isAllowed(request.url) else request.url.scheme != "https"
+                    /**
+                     * Links and redirects: only within the sign-in. A link that was tapped just stays closed; a page that
+                     * goes elsewhere by itself is the end. Checks inside the page, like "not a robot", may be elsewhere.
+                     */
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        if (!request.isForMainFrame) return request.url.scheme != "https"
+                        if (isAllowed(request.url)) return false
+                        if (request.isRedirect || !request.hasGesture()) elsewhere(request.url)
+                        return true
+                    }
 
                     /** Forms are not asked about above; here they are stopped before anything is sent. Not on the main thread. */
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -214,6 +221,12 @@ private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onEl
                     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = check(url)
 
                     override fun onPageFinished(view: WebView, url: String) = check(url)
+
+                    private fun elsewhere(uri: Uri) {
+                        if (done) return
+                        done = true
+                        onElsewhere(uri.host)
+                    }
 
                     private fun check(url: String) {
                         if (done) return
@@ -225,8 +238,7 @@ private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onEl
                             return
                         }
                         if (!isAllowed(uri) && uri.scheme != "about") {
-                            done = true
-                            onElsewhere(uri.host)
+                            elsewhere(uri)
                             return
                         }
                         if (uri.host == YouTubeMusicAccount.HOST) {
