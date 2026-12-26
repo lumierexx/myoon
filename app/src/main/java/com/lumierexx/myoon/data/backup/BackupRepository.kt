@@ -30,7 +30,8 @@ data class RestoreResult(
  *
  * The history holds [LibraryRepository.MAX_HISTORY] plays, and the next play drops the
  * oldest beyond that. So a file only fills the free places, with its newest plays, and
- * no date is later than today: this phone's own plays never go because of a file.
+ * no date is later than today: restoring drops none of this phone's plays, and the next
+ * play finds its place at the top.
  *
  * Songs from the phone's own files are numbered by each phone, so the same number can be
  * another file here: they are looked up among this phone's songs and otherwise left out.

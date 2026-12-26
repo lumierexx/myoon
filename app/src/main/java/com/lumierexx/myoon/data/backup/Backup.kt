@@ -229,14 +229,14 @@ object BackupCodec {
             var songs: Set<String>? = null
             fields { key ->
                 when (key) {
-                    "name" -> name = json.nextString().trim().ifEmpty { "Playlist" }
+                    "name" -> name = Limits.playlistName(json.nextString()).ifEmpty { "Playlist" }
                     "createdAt" -> createdAt = json.nextLong()
                     "playedAt" -> playedAt = optional { nextLong() }
                     "tracks" -> songs = items(MAX_PLAYLIST_SONGS - playlistSongs) { json.nextString() }.also { playlistSongs += it.size }.toSet()
                     else -> skip()
                 }
             }
-            require(name.isNotEmpty() && name.length <= Limits.PLAYLIST_NAME)
+            require(name.isNotEmpty())
             return BackupPlaylist(name, createdAt!!, playedAt, songs!!.toList())
         }
 

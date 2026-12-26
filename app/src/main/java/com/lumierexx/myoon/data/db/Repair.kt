@@ -15,6 +15,8 @@ object Limits {
     const val DURATION_MS = 2_678_400_000L
     const val PLAYS = 1_000_000
 
+    fun playlistName(text: String): String = text.trim().take(PLAYLIST_NAME).trim()
+
     /** The latest time a like or a play can have. A clock before 2026-12-26, when this was written, is not set yet. */
     fun latest(now: Long): Long = maxOf(now, 1_798_243_200_000)
 }
@@ -51,7 +53,7 @@ internal object Repair : RoomDatabase.Callback() {
         for (table in listOf("liked_tracks", "playlist_tracks", "play_history", "saved_queue")) db.execSQL("DELETE FROM $table WHERE ${oddId("trackId")}")
         db.execSQL("DELETE FROM tracks WHERE ${oddId("id")}")
         for (column in listOf("title", "artist", "album")) db.execSQL("UPDATE tracks SET $column = substr($column, 1, ${Limits.TEXT}) WHERE ${size(column)} > ${Limits.TEXT}")
-        db.execSQL("UPDATE playlists SET name = substr(name, 1, ${Limits.PLAYLIST_NAME}) WHERE ${size("name")} > ${Limits.PLAYLIST_NAME}")
+        db.execSQL("UPDATE playlists SET name = trim(substr(name, 1, ${Limits.PLAYLIST_NAME})) WHERE ${size("name")} > ${Limits.PLAYLIST_NAME}")
         db.execSQL("UPDATE tracks SET durationMs = NULL WHERE durationMs NOT BETWEEN 1 AND ${Limits.DURATION_MS}")
         db.execSQL("UPDATE play_history SET playCount = max(1, min(playCount, ${Limits.PLAYS})) WHERE playCount NOT BETWEEN 1 AND ${Limits.PLAYS}")
         // Dates after today stay on top for ever, and what is new falls out of the history.

@@ -104,6 +104,18 @@ class BackupTest {
         assertEquals(listOf(" ", "Title b", "Title c"), target.backup().referencedTracks().sortedBy { it.id }.map { it.title })
     }
 
+    /** Albums saved as a playlist have longer names than a person would type. */
+    @Test
+    fun aPlaylistWithALongNameComesBackToo() = runTest {
+        val name = "Konser ".repeat(40)
+        val short = name.take(200).trim()
+        // As 1.1.0 saved it, and as it is saved now.
+        source.library().insertPlaylist(PlaylistEntity(name = name, createdAt = 5))
+        LibraryRepository(source).createPlaylistWith("Album $name", listOf(track("a")))
+        repeat(2) { BackupRepository(target).restore(BackupCodec.decode(BackupCodec.encode(BackupRepository(source).export()))) }
+        assertEquals(listOf(short, "Album $name".take(200).trim()), target.backup().allPlaylists().map { it.name })
+    }
+
     @Test
     fun damagedFilesAreRejectedBeforeAnyChange() = runTest {
         fill(source)

@@ -6,6 +6,7 @@ import com.lumierexx.myoon.core.discover.Played
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.data.db.LikedEntity
+import com.lumierexx.myoon.data.db.Limits
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.db.PlaylistEntity
 import com.lumierexx.myoon.data.db.PlaylistSummary
@@ -66,7 +67,7 @@ class LibraryRepository(
 
     /** Creates a playlist; blank names are refused (returns null). */
     suspend fun createPlaylist(name: String): Long? {
-        val clean = name.trim().takeIf { it.isNotEmpty() } ?: return null
+        val clean = Limits.playlistName(name).takeIf { it.isNotEmpty() } ?: return null
         return dao.insertPlaylist(PlaylistEntity(name = clean, createdAt = now()))
     }
 
@@ -83,7 +84,7 @@ class LibraryRepository(
     }
 
     suspend fun renamePlaylist(id: Long, name: String): Boolean {
-        val clean = name.trim().takeIf { it.isNotEmpty() } ?: return false
+        val clean = Limits.playlistName(name).takeIf { it.isNotEmpty() } ?: return false
         dao.renamePlaylist(id, clean)
         return true
     }
