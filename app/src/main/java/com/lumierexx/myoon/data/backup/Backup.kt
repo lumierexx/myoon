@@ -196,7 +196,7 @@ object BackupCodec {
             fields { key ->
                 when (key) {
                     "id" -> id = json.nextString()
-                    "title" -> title = json.nextString().also { require(it.isNotBlank()) }.take(Limits.TEXT)
+                    "title" -> title = json.nextString().take(Limits.TEXT)
                     "artist" -> artist = json.nextString().take(Limits.TEXT)
                     "album" -> album = optional { nextString() }?.take(Limits.TEXT)
                     // An impossible length is an unknown one.
@@ -229,7 +229,7 @@ object BackupCodec {
             var songs: Set<String>? = null
             fields { key ->
                 when (key) {
-                    "name" -> name = json.nextString().trim()
+                    "name" -> name = json.nextString().trim().ifEmpty { "Playlist" }
                     "createdAt" -> createdAt = json.nextLong()
                     "playedAt" -> playedAt = optional { nextLong() }
                     "tracks" -> songs = items(MAX_PLAYLIST_SONGS - playlistSongs) { json.nextString() }.also { playlistSongs += it.size }.toSet()

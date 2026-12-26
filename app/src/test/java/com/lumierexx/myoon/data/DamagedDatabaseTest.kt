@@ -76,6 +76,26 @@ class DamagedDatabaseTest {
         assertEquals(4, db.backup().historyEntry("good")!!.playCount)
     }
 
+    /** SQLite counts the letters of a text only up to a zero character, however much comes after it. */
+    @Test
+    fun lengthHiddenBehindAZeroIsFound() = opened(4, fill = {
+        val rest = "\u0000" + "x".repeat(3_000_000)
+        song("good")
+        song("big", title = "T$rest")
+        song("id$rest")
+        song("id\u0000&list=1")
+        song("cover", art = cover + rest)
+        put("playlists", "id" to 8L, "name" to "N$rest", "createdAt" to 6L)
+    }) { db ->
+        val library = LibraryRepository(db)
+        val songs = library.playlistTracks(7).first()
+        assertEquals(listOf("good", "big", "cover"), songs.map { it.id.value })
+        assertEquals(listOf("Judul", "T", "Judul"), songs.map { it.title })
+        assertEquals(listOf(cover, cover, null), songs.map { it.artworkUrl })
+        assertEquals(listOf("Malam", "N"), library.playlists.first().sortedBy { it.id }.map { it.name })
+        assertEquals(3, BackupRepository(db).export().liked.size)
+    }
+
     /** Plays dated after today filled the history, and every new play fell out of it at once. */
     @Test
     fun playsFromTheFutureMakeRoomAgain() = opened(4, fill = {

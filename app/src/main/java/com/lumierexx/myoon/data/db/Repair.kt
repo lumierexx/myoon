@@ -45,11 +45,13 @@ internal object Repair : RoomDatabase.Callback() {
     }
 
     private fun repair(db: SupportSQLiteDatabase) {
-        fun oddId(column: String) = "length($column) > 64 OR $column GLOB '*[^A-Za-z0-9:_-]*'"
+        // In bytes: length() and substr() of a text end at a zero character, but what comes after it is still in the row.
+        fun size(column: String) = "length(CAST($column AS BLOB))"
+        fun oddId(column: String) = "${size(column)} > 64 OR ${size(column)} <> length($column) OR $column GLOB '*[^A-Za-z0-9:_-]*'"
         for (table in listOf("liked_tracks", "playlist_tracks", "play_history", "saved_queue")) db.execSQL("DELETE FROM $table WHERE ${oddId("trackId")}")
         db.execSQL("DELETE FROM tracks WHERE ${oddId("id")}")
-        for (column in listOf("title", "artist", "album")) db.execSQL("UPDATE tracks SET $column = substr($column, 1, ${Limits.TEXT}) WHERE length($column) > ${Limits.TEXT}")
-        db.execSQL("UPDATE playlists SET name = substr(name, 1, ${Limits.PLAYLIST_NAME}) WHERE length(name) > ${Limits.PLAYLIST_NAME}")
+        for (column in listOf("title", "artist", "album")) db.execSQL("UPDATE tracks SET $column = substr($column, 1, ${Limits.TEXT}) WHERE ${size(column)} > ${Limits.TEXT}")
+        db.execSQL("UPDATE playlists SET name = substr(name, 1, ${Limits.PLAYLIST_NAME}) WHERE ${size("name")} > ${Limits.PLAYLIST_NAME}")
         db.execSQL("UPDATE tracks SET durationMs = NULL WHERE durationMs NOT BETWEEN 1 AND ${Limits.DURATION_MS}")
         db.execSQL("UPDATE play_history SET playCount = max(1, min(playCount, ${Limits.PLAYS})) WHERE playCount NOT BETWEEN 1 AND ${Limits.PLAYS}")
         // Dates after today stay on top for ever, and what is new falls out of the history.
@@ -58,7 +60,7 @@ internal object Repair : RoomDatabase.Callback() {
             db.execSQL("UPDATE $table SET $column = $latest WHERE $column > $latest")
         }
         // Covers from other servers, which would learn when a list is opened.
-        db.execSQL("UPDATE tracks SET artworkUrl = NULL WHERE length(artworkUrl) > ${Limits.URL}")
+        db.execSQL("UPDATE tracks SET artworkUrl = NULL WHERE ${size("artworkUrl")} > ${Limits.URL}")
         val elsewhere = ArrayList<String>()
         db.query("SELECT id, artworkUrl FROM tracks WHERE artworkUrl IS NOT NULL").use {
             while (it.moveToNext()) if (BackupCodec.safeCover(it.getString(1)) == null) elsewhere += it.getString(0)
