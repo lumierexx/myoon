@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* optional; playback works either way */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // First of all: ViewModels are handed everything in the intent, and any app can start this screen.
+        intent = OutsideIntent.cleaned(intent)
         super.onCreate(savedInstanceState)
         // Always dark: light system-bar icons on a transparent bar.
         enableEdgeToEdge(

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lumierexx.myoon.OutsideIntent
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.search.SearchScope
 import com.lumierexx.myoon.ui.components.FilterChip
@@ -226,9 +227,7 @@ private fun VoiceSearchButton(onResult: (String) -> Unit) {
     }
     val available = remember { intent.resolveActivity(context.packageManager) != null }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let(onResult)
-        }
+        if (result.resultCode == Activity.RESULT_OK) OutsideIntent.spoken(result.data)?.let(onResult)
     }
     if (available) IconButton48(Symbols.Mic, stringResource(R.string.search_voice), { launcher.launch(intent) })
 }
