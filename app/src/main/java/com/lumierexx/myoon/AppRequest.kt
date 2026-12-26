@@ -35,6 +35,7 @@ sealed interface AppRequest {
                 .setAction(ACTIONS.entries.first { it.value == request }.key)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+        /** Another app's intent goes through [OutsideIntent.cleaned] first. */
         fun from(intent: Intent?): AppRequest? {
             // Opened again from the recent apps: the old link was already handled.
             if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null

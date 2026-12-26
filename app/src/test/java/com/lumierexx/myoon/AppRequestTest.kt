@@ -5,6 +5,8 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
+import android.speech.RecognizerIntent
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,11 +15,13 @@ import com.lumierexx.myoon.core.importing.RemotePlaylist
 import com.lumierexx.myoon.core.model.CatalogCollection
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
+import com.lumierexx.myoon.security.fromAnotherApp
 import com.lumierexx.myoon.ui.browse.BrowseViewModel.Companion.completedBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class AppRequestTest {
@@ -45,6 +49,36 @@ class AppRequestTest {
         assertNull(AppRequest.from(shared.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)))
         assertEquals(AppRequest.UnknownLink, AppRequest.from(Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, "halo")))
         assertEquals(AppRequest.UnknownLink, AppRequest.from(Intent(Intent.ACTION_SEND)))
+    }
+
+    @Test
+    @Config(sdk = [26, 31, 36])
+    fun ofAnotherAppsIntentOnlyLinkAndTextAreKept() {
+        fun sent(intent: Intent) = OutsideIntent.cleaned(
+            intent.putExtra(Intent.EXTRA_STREAM, Uri.parse("content://app/cover")).putExtra("more", Bundle()).putExtra("n", 7).fromAnotherApp(),
+        )
+        val shared = sent(Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, android.text.SpannableString("Lagu bagus $link")))
+        assertEquals(song, AppRequest.from(shared))
+        assertEquals(setOf(Intent.EXTRA_TEXT), shared.extras!!.keySet())
+        val opened = sent(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertEquals(song, AppRequest.from(opened))
+        assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK, opened.flags)
+        assertNull(opened.extras)
+        assertEquals(AppRequest.Search, AppRequest.from(sent(AppRequest.intent(context, AppRequest.Search))))
+    }
+
+    @Test
+    @Config(sdk = [26, 31, 36])
+    fun spokenWordsAreTextOrNothing() {
+        fun heard(list: ArrayList<*>) = OutsideIntent.spoken(
+            Intent().putExtra(RecognizerIntent.EXTRA_RESULTS, list).putExtra("confidence", floatArrayOf(1f)).fromAnotherApp(),
+        )
+        assertEquals("pelajaran hindia", heard(arrayListOf("pelajaran hindia", "pelajaran")))
+        assertNull(heard(arrayListOf<String>()))
+        // No text at all: refused, or shown as it is, but never an error.
+        heard(arrayListOf(7))
+        assertNull(OutsideIntent.spoken(null))
+        assertNull(OutsideIntent.spoken(Intent()))
     }
 
     @Test

@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
     private val requests = Channel<AppRequest>(Channel.UNLIMITED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // First of all: ViewModels are handed everything in the intent, and any app can start this screen.
+        intent = OutsideIntent.cleaned(intent)
         super.onCreate(savedInstanceState)
         // Always dark: light system-bar icons on a transparent bar.
         enableEdgeToEdge(
@@ -54,8 +56,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        AppRequest.from(intent)?.let(requests::trySend)
+        val clean = OutsideIntent.cleaned(intent)
+        super.onNewIntent(clean)
+        AppRequest.from(clean)?.let(requests::trySend)
     }
 
     override fun onStart() {
