@@ -720,3 +720,16 @@ Satu commit per perbaikan, masing-masing dengan tes yang gagal di kode lama dan 
   - 1.1.1 masih meminta lirik untuk file tanpa nama artis, lalu gagal. 1.2 sudah tidak memintanya.
 - **Belum diperiksa:** widget di layar utama, layar kunci, headset dan Bluetooth sungguhan, panel media setelah HP dinyalakan ulang, login sungguhan, Android Auto, streaming lewat data seluler, streaming di 1.1.1, serta Android 8, 11, dan 12 di perangkat asli.
 - **Uji jaringan otomatis** sekarang dibatasi (`Live.ask`, aturan di `AGENTS.md`): satu per satu, jeda 3 detik, berhenti pada penolakan pertama.
+
+## 2026-12-26: 1.2.0-alpha15, tiga temuan dari uji alpha14
+
+Satu commit per perbaikan, masing-masing dengan tes yang gagal kalau perbaikannya dicabut.
+
+- **Posisi sebelum putar:** posisi yang digeser setelah aplikasi dibuka ulang sekarang dipakai saat lagu diputar, dan tersimpan juga kalau aplikasi ditutup lagi sebelum diputar. Mengetuk baris lirik ikut benar.
+- **Pesan hasil pemulihan dan cadangan** tampil sebagai dialog yang menunggu dibaca, bukan pesan singkat yang terpotong setelah dua baris. Diperiksa di layar kecil dengan huruf dua kali lebih besar.
+- **Penolakan YouTube (HTTP 403)** punya pesan sendiri dan tombol "Coba lagi" di Pemutar, Cari, halaman artis dan album, playlist akun, Auto-DJ, dan impor playlist. Sebelumnya tertulis "Tidak tersedia" atau "Terjadi kesalahan".
+  - Setelah ditolak, aplikasi tidak bertanya sendiri sampai YouTube menjawab lagi. Dulu satu pencarian yang ditolak masih mengirim 3 sampai 5 permintaan.
+  - Penolakan tidak lagi mengeluarkan pengguna dari akunnya.
+  - Diuji dengan server tiruan di laptop. Penolakan sungguhan dari YouTube tidak dipancing.
+- Tes otomatis: `:core` 149, `:provider-youtube` 21 (5 uji jaringan dilewati), `:app` 253, semuanya lulus. Lint 0 error; APK rilis ditandatangani kunci yang sama. Izin dan skema database (5) tidak berubah.
+- **Belum dipasang atau diperiksa di HP.** Tiga perbaikan ini tidak masuk ke 1.1.1; di sana dicatat sebagai kekurangan yang diketahui.
