@@ -53,8 +53,8 @@ class LrclibSource(
                     read(r.body.string())
                 } catch (e: JSONException) {
                     throw IOException("LRCLIB answer unreadable", e)
-                } catch (e: StackOverflowError) {
-                    // Nested without end.
+                } catch (e: VirtualMachineError) {
+                    // Nested without end, or more than fits in memory.
                     throw IOException("LRCLIB answer unreadable", e)
                 }
             }

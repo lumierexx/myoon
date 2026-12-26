@@ -15,6 +15,7 @@ import android.util.Log
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.model.TrackKind
+import com.lumierexx.myoon.data.db.Limits
 import com.lumierexx.myoon.kind
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -103,11 +104,13 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
             "${MediaStore.Audio.Media.DATE_ADDED} DESC",
         )?.use { c ->
             fun str(col: String) = c.getColumnIndex(col).takeIf { it >= 0 }?.let(c::getString)
+            /** A tag inside the file: of any length. */
+            fun tag(col: String) = str(col)?.take(Limits.TEXT)
             fun long(col: String) = c.getColumnIndex(col).takeIf { it >= 0 }?.let(c::getLong) ?: 0L
             while (c.moveToNext()) {
                 val id = long(MediaStore.Audio.Media._ID)
                 val name = str(MediaStore.Audio.Media.DISPLAY_NAME)?.substringBeforeLast('.')
-                val title = str(MediaStore.Audio.Media.TITLE)?.takeIf { it.isNotBlank() } ?: name ?: continue
+                val title = tag(MediaStore.Audio.Media.TITLE)?.takeIf { it.isNotBlank() } ?: name ?: continue
                 @Suppress("DEPRECATION") val path = str(MediaStore.Audio.Media.DATA)
                 val folder = if (Build.VERSION.SDK_INT >= 29) str(MediaStore.Audio.Media.RELATIVE_PATH)?.trimEnd('/')
                 else path?.let { File(it).parent?.substringAfterLast("/0/", it) }
@@ -115,9 +118,9 @@ class DeviceMusic(private val context: Context, private val scope: CoroutineScop
                     track = Track(
                         id = TrackId(TrackId.LOCAL_PREFIX + id),
                         title = title,
-                        artist = known(str(MediaStore.Audio.Media.ARTIST)).orEmpty(),
-                        album = known(str(MediaStore.Audio.Media.ALBUM)),
-                        durationMs = long(MediaStore.Audio.Media.DURATION).takeIf { it > 0 },
+                        artist = known(tag(MediaStore.Audio.Media.ARTIST)).orEmpty(),
+                        album = known(tag(MediaStore.Audio.Media.ALBUM)),
+                        durationMs = long(MediaStore.Audio.Media.DURATION).takeIf { it in 1..Limits.DURATION_MS },
                         // Read by DeviceCoverFetcher from the file's own tags.
                         artworkUrl = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString(),
                         kind = TrackKind.Song,

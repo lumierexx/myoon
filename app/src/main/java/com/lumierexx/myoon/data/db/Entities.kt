@@ -24,7 +24,11 @@ data class TrackEntity(
     fun toTrack() = Track(TrackId(id), title, artist, album, durationMs, artworkUrl)
 }
 
-fun Track.toEntity() = TrackEntity(id.value, title, artist, album, durationMs, artworkUrl)
+/** Within [Limits], wherever the song comes from: a row too long to read would make every list with it unreadable. */
+fun Track.toEntity() = TrackEntity(
+    id.value, title.take(Limits.TEXT), artist.take(Limits.TEXT), album?.take(Limits.TEXT),
+    durationMs?.takeIf { it in 1..Limits.DURATION_MS }, artworkUrl?.takeIf { it.length <= Limits.URL },
+)
 
 @Entity(tableName = "liked_tracks", indices = [Index("likedAt")])
 data class LikedEntity(
