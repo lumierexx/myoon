@@ -16,19 +16,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -198,7 +191,7 @@ fun MiniPlayer(
     onNext: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color = MyoonColors.Primary,
+    accent: Color = MyoonColors.Silver,
     /** 0 = full dock, 1 = folded; read in draw only. */
     compactProgress: () -> Float = { 0f },
     coverModifier: Modifier = Modifier,

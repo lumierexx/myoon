@@ -84,7 +84,6 @@ import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.OneLine
-import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.SkeletonBlock
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
@@ -206,7 +205,6 @@ fun LyricsScreen(
                     }
                 }
             }
-            RowDivider()
             Column(Modifier.padding(top = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 LyricsSeek(position, durationMs, soundPrint, onSeek = ::seekTo, onScrub = { f ->
                     if (f != null) scrubMs = SeekMath.positionMs(f, durationMs) else if (pendingSeek == null) scrubMs = null
@@ -418,7 +416,7 @@ private const val ACTIVE_SCALE = 1.14f
  */
 @Composable
 fun LyricsPeek(state: LyricsUiState, position: State<Long>, height: Dp, onOpen: () -> Unit, onQueue: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(topStart = Radius.x2l, topEnd = Radius.x2l)
+    val shape = RoundedCornerShape(topStart = Radius.card, topEnd = Radius.card)
     Box(modifier.fillMaxWidth().padding(horizontal = PEEK_MARGIN)) {
         Box(
             Modifier.matchParentSize().padding(horizontal = Space.lg)

@@ -5,21 +5,17 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.audiofx.Equalizer
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -33,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -45,16 +40,14 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.playback.Eq
 import com.lumierexx.myoon.core.playback.EqPreset
 import com.lumierexx.myoon.core.playback.EqSettings
+import com.lumierexx.myoon.ui.components.BackHeader
 import com.lumierexx.myoon.ui.components.FilterChip
-import com.lumierexx.myoon.ui.components.IconButton48
-import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
-import com.lumierexx.myoon.ui.components.androidxHeading
+import com.lumierexx.myoon.ui.components.card
 import com.lumierexx.myoon.ui.library.ToggleRow
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
-import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 import kotlin.math.roundToInt
 
@@ -101,20 +94,7 @@ fun EqualizerScreen(
             .navigationBarsPadding()
             .padding(bottom = Space.xl),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = Space.lg, bottom = Space.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton48(Symbols.ArrowBack, stringResource(R.string.action_back), onClose, iconSize = 24.dp)
-            Text(
-                stringResource(R.string.eq_title),
-                style = MyoonType.LabelMd,
-                color = MyoonColors.TextSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).androidxHeading(),
-            )
-            Spacer(Modifier.width(48.dp))
-        }
+        BackHeader(stringResource(R.string.eq_title), onClose)
         Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.xl)) {
             if (bands == null) {
                 StatePanel(Symbols.Equalizer, stringResource(R.string.eq_unsupported_title), stringResource(R.string.eq_unsupported_body))
@@ -137,7 +117,6 @@ fun EqualizerScreen(
                     val levels = Eq.levels(settings, bands.centersHz, bands.range)
                     Card(Modifier.padding(vertical = Space.sm)) {
                         bands.centersHz.forEachIndexed { i, hz ->
-                            if (i > 0) RowDivider()
                             LevelSlider(
                                 label = frequencyLabel(hz),
                                 valueMb = levels[i],
@@ -151,8 +130,8 @@ fun EqualizerScreen(
                             StrengthSlider(stringResource(R.string.eq_bass_boost), settings.bass, settings.enabled, onBass)
                         }
                     }
-                    Text(stringResource(R.string.eq_headroom_note), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
                 }
+                Text(stringResource(R.string.eq_headroom_note), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
             }
         }
     }
@@ -173,14 +152,7 @@ private fun frequencyLabel(hz: Float): String =
 
 @Composable
 private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(Radius.x2l)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MyoonColors.SurfaceSecondary, shape)
-            .border(1.dp, MyoonColors.Outline, shape),
-    ) { content() }
+    Column(modifier.fillMaxWidth().card()) { content() }
 }
 
 @Composable

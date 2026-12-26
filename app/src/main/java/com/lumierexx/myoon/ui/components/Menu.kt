@@ -114,7 +114,7 @@ fun MyoonMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
             expanded = expanded,
             onDismissRequest = onDismiss,
             containerColor = MyoonColors.SurfaceSecondary,
-            shape = RoundedCornerShape(Radius.lg),
+            shape = RoundedCornerShape(Radius.card),
             border = androidx.compose.foundation.BorderStroke(1.dp, MyoonColors.Outline),
         ) {
             items.forEach { item ->
@@ -148,7 +148,7 @@ fun MyoonMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
 fun MyoonMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Pair<String, () -> Unit>>) =
     MyoonMenu(expanded, onDismiss, items.map { (label, action) -> MenuItem(label, onClick = action) })
 
-private val MenuShape = RoundedCornerShape(Radius.x2l)
+private val MenuShape = RoundedCornerShape(Radius.card)
 
 /** Darker smoke than the dock: menu text sits on it, whatever the page shows. */
 private val MenuSmoke = Color(14, 14, 17).copy(alpha = 0.72f)

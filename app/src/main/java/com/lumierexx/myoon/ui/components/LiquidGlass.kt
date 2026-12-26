@@ -23,7 +23,7 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
 
 /**
  * Liquid glass for every glass surface (Backdrop library, Apache-2.0): dock, mini player,
- * the dock's drag lens, Pemutar's round buttons and the glass cards.
+ * the dock's drag lens, menus and the buttons over a cover.
  *
  * The page behind is refracted at the rim like thick glass (lens), lightly blurred, and
  * covered with the same smoke tint and silver sheen as the frosted dock, so the colours
@@ -32,8 +32,8 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
  *
  * Only on Android 13+ (RuntimeShader) and outside Mode ringan; anywhere else glass stays
  * the frosted glass of [silverGlass]. Each area provides its own backdrop through
- * [LocalGlass]: the dock refracts the page, Pemutar's buttons the cover, cards and controls
- * inside a page the page background (a page cannot refract a recording of itself).
+ * [LocalGlass]: the dock refracts the page, Pemutar's buttons the cover (a page cannot
+ * refract a recording of itself).
  */
 object LiquidGlass {
     /** The one switch: false brings back the frosted dock everywhere. */

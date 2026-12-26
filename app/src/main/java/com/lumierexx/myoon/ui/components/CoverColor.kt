@@ -6,7 +6,6 @@ import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
@@ -27,17 +26,22 @@ private val accents = LruCache<String, Int>(128)
 
 /**
  * The atmosphere colour of [artworkUrl]: the cover's muted dominant hue, or silver
- * when there is no cover or it is grey. Only the atmosphere (tint, waves, mini-player
- * sheen and its equalizer icon) uses it; buttons and navigation stay silver.
+ * when there is no cover or it is grey. Only the atmosphere (the light at the top of the
+ * app, Pemutar, the mini player's sheen) uses it; buttons and navigation stay white.
  * Cross-fades in 400 ms like the design's artwork cross-fade.
  */
 @Composable
-fun rememberCoverAccent(artworkUrl: String?): Color {
+fun rememberCoverAccent(artworkUrl: String?): Color =
+    animateColorAsState(rememberCoverTarget(artworkUrl), tween(400), label = "coverAccent").value
+
+/** The colour [rememberCoverAccent] is on its way to; changes once per cover, never per frame. */
+@Composable
+internal fun rememberCoverTarget(artworkUrl: String?): Color {
     val context = LocalContext.current
     val online = LocalOnline.current
-    val target by produceState(initialValue = cachedAccent(artworkUrl) ?: MyoonColors.Primary, artworkUrl) {
+    val target by produceState(initialValue = cachedAccent(artworkUrl) ?: MyoonColors.Silver, artworkUrl) {
         if (artworkUrl == null) {
-            value = MyoonColors.Primary
+            value = MyoonColors.Silver
             return@produceState
         }
         cachedAccent(artworkUrl)?.let { value = it; return@produceState }
@@ -51,7 +55,7 @@ fun rememberCoverAccent(artworkUrl: String?): Color {
                 if (result != null) break
             }
             if (result != null) break
-            value = MyoonColors.Primary
+            value = MyoonColors.Silver
             awaitCoverRetry(online, if (candidates.any { it.startsWith("http") }) round++ else 1)
         }
         val image = checkNotNull(result).image
@@ -63,16 +67,15 @@ fun rememberCoverAccent(artworkUrl: String?): Color {
             CoverAccent.fromPixels(pixels) ?: 0
         }
         accents.put(artworkUrl, argb)
-        value = if (argb == 0) MyoonColors.Primary else Color(argb)
+        value = if (argb == 0) MyoonColors.Silver else Color(argb)
     }
-    val animated: State<Color> = animateColorAsState(target, tween(400), label = "coverAccent")
-    return animated.value
+    return target
 }
 
 private fun cachedAccent(url: String?): Color? {
     url ?: return null
     val argb = accents.get(url) ?: return null
-    return if (argb == 0) MyoonColors.Primary else Color(argb)
+    return if (argb == 0) MyoonColors.Silver else Color(argb)
 }
 
 private const val SAMPLE = 32

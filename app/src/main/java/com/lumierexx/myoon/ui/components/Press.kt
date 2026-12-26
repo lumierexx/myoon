@@ -140,7 +140,7 @@ private class PressScaleNode(var source: InteractionSource, var pressedScale: Fl
                     launch {
                         // Let the dip finish first, so even a quick tap is seen.
                         previous?.join()
-                        scale.animateTo(1f, spring(0.45f, Spring.StiffnessMediumLow))
+                        scale.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
                     }
                 }
             }

@@ -30,14 +30,12 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.ui.components.Artwork
-import com.lumierexx.myoon.ui.components.IconButton48
+import com.lumierexx.myoon.ui.components.BackHeader
 import com.lumierexx.myoon.ui.components.PillButton
 import com.lumierexx.myoon.ui.components.PillStyle
-import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.SectionHeading
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
-import com.lumierexx.myoon.ui.components.androidxHeading
 import com.lumierexx.myoon.ui.library.trackMenu
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -86,18 +84,10 @@ fun RecapScreen(
         contentPadding = PaddingValues(bottom = bottomPadding),
     ) {
         item(key = "top") {
-            Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    IconButton48(Symbols.ArrowBack, stringResource(R.string.action_back), onClose, iconSize = 24.dp)
-                    Text(
-                        stringResource(R.string.home_recap_title),
-                        style = MyoonType.SectionHeading,
-                        color = MyoonColors.TextPrimary,
-                        modifier = Modifier.androidxHeading(),
-                    )
-                }
+            BackHeader(stringResource(R.string.home_recap_title), onClose)
+            Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
-                    Artwork(playlist.artworkUrl, Modifier.size(96.dp), RoundedCornerShape(Radius.default))
+                    Artwork(playlist.artworkUrl, Modifier.size(96.dp), RoundedCornerShape(Radius.cover))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         SectionHeading(playlist.name)
                         Text(stringResource(R.string.account_filter), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
@@ -134,7 +124,6 @@ fun RecapScreen(
         }
         itemsIndexed(tracks, key = { _, t -> "recap:${t.id.value}" }) { i, t ->
             Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.lg else 0.dp)) {
-                if (i > 0) RowDivider()
                 TrackRow(
                     track = t,
                     onClick = { onPlay(tracks, i) },

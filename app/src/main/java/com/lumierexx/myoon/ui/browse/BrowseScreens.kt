@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,7 +24,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +54,6 @@ import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PillButton
 import com.lumierexx.myoon.ui.components.PillStyle
 import com.lumierexx.myoon.ui.components.PressScale
-import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.SectionHeading
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
@@ -101,7 +98,7 @@ private fun ArtistScreen(page: BrowsePage, artist: CatalogArtist, currentTrackId
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
                     Artwork(artist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl, Modifier.size(96.dp), CircleShape)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        SectionHeading(artist.name)
+                        Text(artist.name, style = MyoonType.PageHeading, color = MyoonColors.TextPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.androidxHeading())
                         Text(stringResource(R.string.artist_label), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
                     }
                 }
@@ -111,7 +108,7 @@ private fun ArtistScreen(page: BrowsePage, artist: CatalogArtist, currentTrackId
         if (tracks.isEmpty()) {
             songsState(page, actions, R.string.artist_loading, R.string.artist_empty_title, R.string.artist_empty_body)
         } else {
-            item(key = "heading") { SmallHeading(stringResource(R.string.artist_popular)) }
+            item(key = "heading") { SectionHeading(stringResource(R.string.artist_popular), Modifier.padding(horizontal = Space.page).padding(top = Space.x2l)) }
             val shown = if (all) tracks else tracks.take(FIRST_SONGS)
             songRows(shown, currentTrackId, numbered = false) { i -> actions.play(tracks, i, false) }
             if (shown.size < tracks.size) {
@@ -128,7 +125,7 @@ private fun ArtistScreen(page: BrowsePage, artist: CatalogArtist, currentTrackId
         if (page.albums.isNotEmpty()) {
             item(key = "albums") {
                 Column {
-                    SmallHeading(stringResource(R.string.artist_albums))
+                    SectionHeading(stringResource(R.string.artist_albums), Modifier.padding(horizontal = Space.page).padding(top = Space.x2l))
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = Space.page),
                         horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -142,7 +139,7 @@ private fun ArtistScreen(page: BrowsePage, artist: CatalogArtist, currentTrackId
                                     .pressClickable(role = Role.Button) { actions.open(album) },
                                 verticalArrangement = Arrangement.spacedBy(Space.sm),
                             ) {
-                                Artwork(album.artworkUrl, Modifier.size(132.dp), RoundedCornerShape(Radius.xl))
+                                Artwork(album.artworkUrl, Modifier.size(132.dp), RoundedCornerShape(Radius.cover))
                                 Text(album.name, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -161,12 +158,12 @@ private fun AlbumScreen(page: BrowsePage, item: CatalogCollection, currentTrackI
         item(key = "top") {
             Header(actions.back) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                    Artwork(item.artworkUrl, Modifier.size(208.dp), RoundedCornerShape(Radius.x2l))
+                    Artwork(item.artworkUrl, Modifier.size(208.dp), RoundedCornerShape(Radius.card))
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                         Text(
                             // From a link the name arrives with the songs.
                             item.name.ifBlank { stringResource(if (item.isAlbum) R.string.browse_album else R.string.browse_playlist) },
-                            style = MyoonType.SectionHeading,
+                            style = MyoonType.PageHeading,
                             color = MyoonColors.TextPrimary,
                             textAlign = TextAlign.Center,
                             maxLines = 3,
@@ -256,18 +253,9 @@ private fun PlayButtons(tracks: List<Track>, collection: Boolean, actions: Brows
     }
 }
 
-@Composable
-private fun SmallHeading(text: String) = Text(
-    text,
-    style = MyoonType.LabelMd,
-    color = MyoonColors.TextSecondary,
-    modifier = Modifier.padding(horizontal = Space.page).padding(top = Space.xl).androidxHeading(),
-)
-
 private fun LazyListScope.songRows(tracks: List<Track>, currentTrackId: String?, numbered: Boolean, onPlay: (Int) -> Unit) {
     itemsIndexed(tracks, key = { _, t -> "song:${t.id.value}" }) { i, t ->
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.page).padding(top = if (i == 0) Space.sm else 0.dp)) {
-            if (i > 0) RowDivider()
             TrackRow(
                 track = t,
                 onClick = { onPlay(i) },
@@ -315,7 +303,6 @@ private fun subtitle(item: CatalogCollection): String {
 fun LazyListScope.catalogItems(items: List<CatalogItem>, onOpen: (CatalogItem) -> Unit) {
     itemsIndexed(items, key = { _, item -> BrowsePage.keyOf(item) }) { i, item ->
         Column(Modifier.padding(horizontal = Space.page)) {
-            if (i > 0) RowDivider()
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -326,12 +313,11 @@ fun LazyListScope.catalogItems(items: List<CatalogItem>, onOpen: (CatalogItem) -
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.md),
             ) {
-                Artwork(item.artworkUrl, Modifier.size(56.dp), if (item is CatalogArtist) CircleShape else RoundedCornerShape(Radius.default))
+                Artwork(item.artworkUrl, Modifier.size(56.dp), if (item is CatalogArtist) CircleShape else RoundedCornerShape(Radius.cover))
                 Column(Modifier.weight(1f)) {
                     OneLine(item.name, MyoonType.SongTitle, MyoonColors.TextPrimary)
                     OneLine(if (item is CatalogCollection) subtitle(item) else stringResource(R.string.artist_label), MyoonType.ArtistName, MyoonColors.TextSecondary)
                 }
-                Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
             }
         }
     }

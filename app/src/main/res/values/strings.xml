@@ -140,6 +140,7 @@
     <string name="queue_saved">Antrean disimpan ke %1$s (%2$d lagu)</string>
     <string name="playlist_added">Ditambahkan ke %1$s</string>
     <string name="playlist_already">Sudah ada di %1$s</string>
+    <string name="playlist_add_a11y">Tambah playlist</string>
     <string name="playlist_create_title">Buat Playlist Baru</string>
     <string name="playlist_rename_title">Ganti Nama Playlist</string>
     <string name="playlist_name_hint">Nama playlist...</string>
@@ -196,14 +197,10 @@
 
     <!-- Profil -->
     <string name="profile_title">Profil</string>
-    <string name="profile_back">Kembali</string>
-    <string name="profile_name">Tanpa akun</string>
-    <string name="profile_subtitle">Perangkat Lokal · data tidak dikirim ke mana pun</string>
     <string name="profile_stats">Ringkasan koleksi</string>
     <string name="profile_stat_liked">Disukai</string>
     <string name="profile_stat_playlists">Playlist</string>
     <string name="profile_stat_history">Riwayat</string>
-    <string name="profile_liked_sub">%1$s tersimpan</string>
     <string name="profile_clear_history">Hapus riwayat putar</string>
     <string name="profile_history_sub">%1$s di riwayat</string>
     <string name="profile_about_sub">Versi %1$s · Lisensi &amp; kredit</string>
@@ -215,19 +212,15 @@
     <string name="home_filter_songs">Lagu</string>
     <string name="home_recent">Baru Diputar</string>
     <string name="home_liked">Lagu Disukai</string>
-    <string name="home_for_you">Rekomendasi untukmu</string>
     <string name="home_similar_to">Mirip %1$s</string>
     <string name="home_quick_picks">Pilihan Cepat</string>
     <string name="home_favorite_artists">Artis Favorit</string>
     <string name="home_continue">Lanjutkan Mendengarkan</string>
     <string name="home_remaining">Sisa %1$s · %2$s</string>
     <string name="action_play_track">Putar %1$s</string>
-    <string name="autodj_subtitle">Sesi berkelanjutan dari musik pilihan</string>
-    <string name="autodj_station_active">Stasiun Aktif</string>
-    <string name="autodj_station_new">Stasiun Baru</string>
     <string name="station_name">%1$s · %2$s</string>
     <string name="station_name_plain">%1$s</string>
-    <string name="station_base">Dasar: %1$s — %2$s</string>
+    <string name="station_base">Dasar: %2$s · %1$s</string>
     <string name="station_flavour_focus">Instrumental &amp; Tenang</string>
     <string name="station_flavour_chill">Akustik &amp; Hangat</string>
     <string name="station_flavour_energetic">Ritme &amp; Semangat</string>
@@ -243,7 +236,6 @@
     <string name="autodj_mood">Suasana</string>
     <string name="autodj_seed">Pilih Dasar Lagu</string>
     <string name="autodj_queue">Antrean Stasiun</string>
-    <string name="autodj_now_playing">Sedang diputar · %1$s</string>
     <string name="autodj_empty_title">Belum ada dasar lagu</string>
     <string name="autodj_empty_body">Putar atau sukai beberapa lagu dulu. Auto-DJ menyusun stasiun dari situ.</string>
     <string name="autodj_no_related">Lagu terkait tidak ditemukan. Coba dasar lagu lain.</string>
@@ -297,7 +289,6 @@
     <string name="about_title">Tentang Myōon</string>
     <string name="about_version">Versi %1$s (Build %2$d)</string>
     <string name="about_tagline">Pemutar musik Android native yang dirancang untuk ketenangan, kejernihan audio, dan fokus penuh pada musik.</string>
-    <string name="about_info">Informasi Aplikasi</string>
     <string name="about_architecture">Arsitektur</string>
     <string name="about_architecture_value">Kotlin · Jetpack Compose</string>
     <string name="about_audio_engine">Mesin Audio</string>
@@ -305,7 +296,6 @@
     <string name="about_typography">Tipografi</string>
     <string name="about_catalog">Katalog</string>
     <string name="about_catalog_value">YouTube Music</string>
-    <string name="about_light_mode">Mode Ringan</string>
     <!-- Profil writes it in sentence case (design). -->
     <string name="profile_light_mode">Mode ringan</string>
     <string name="about_light_mode_off">Mati · Kaca buram aktif</string>
@@ -336,7 +326,6 @@
     <string name="restore_unreadable">File tidak bisa dibaca. Data tidak diubah.</string>
     <!-- Impor dari link -->
     <string name="import_title">Impor dari link</string>
-    <string name="import_a11y">Impor playlist dari link</string>
     <string name="import_body">Tempel link playlist YouTube Music yang publik atau tidak publik. Lagu disimpan sebagai playlist di HP ini, tanpa login.</string>
     <string name="import_hint">music.youtube.com/playlist?list=…</string>
     <string name="import_field_a11y">Link playlist</string>
@@ -374,7 +363,6 @@
     <string name="account_sign_out">Keluar dari akun</string>
     <string name="account_sign_out_title">Keluar dari YouTube Music?</string>
     <string name="account_sign_out_body">Cookie, kunci enkripsi, dan data halaman login dihapus dari HP ini. Untuk mencabut sesinya di Google juga, buka Akun Google → Keamanan → Perangkat Anda. Koleksi lokal, riwayat, dan playlist di HP tetap ada.</string>
-    <string name="account_signed_in_as">Masuk sebagai %1$s</string>
     <string name="account_unnamed">akun YouTube Music</string>
     <string name="account_profile_subtitle">YouTube Music · koleksi lokal tetap di HP ini</string>
     <string name="account_signed_out">Sudah keluar dari akun</string>

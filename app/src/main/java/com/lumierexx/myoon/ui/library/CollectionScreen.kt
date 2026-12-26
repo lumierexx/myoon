@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
-import com.lumierexx.myoon.ui.components.pressClickable
-import com.lumierexx.myoon.ui.components.PressScale
-
-import com.lumierexx.myoon.ui.components.rememberFilterSwap
-import com.lumierexx.myoon.ui.components.filterSwap
-import com.lumierexx.myoon.ui.components.FilterChip
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,11 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -61,39 +52,41 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
-import com.lumierexx.myoon.ui.components.glassControl
+import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.AccountCatalog
 import com.lumierexx.myoon.core.provider.AccountPlaylist
+import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.data.device.DeviceSong
 import com.lumierexx.myoon.ui.account.AccountUi
 import com.lumierexx.myoon.ui.account.Load
-import com.lumierexx.myoon.core.model.Track
-import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.ui.components.AccountButton
 import com.lumierexx.myoon.ui.components.Artwork
-import com.lumierexx.myoon.ui.components.BackgroundWaves
+import com.lumierexx.myoon.ui.components.FilterChip
+import com.lumierexx.myoon.ui.components.HeaderButton
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.MyoonMenu
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PageHeader
 import com.lumierexx.myoon.ui.components.PillButton
 import com.lumierexx.myoon.ui.components.PillStyle
-import com.lumierexx.myoon.ui.components.RowDivider
+import com.lumierexx.myoon.ui.components.PressScale
 import com.lumierexx.myoon.ui.components.SectionHeading
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
-import com.lumierexx.myoon.ui.components.WaveSets
+import com.lumierexx.myoon.ui.components.filterSwap
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.rememberFilterSwap
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
-import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.flow.Flow
 
 /** Koleksi chips. Album and Artis arrive with the catalog pages (stage 5), not before. */
 enum class CollectionFilter(val label: Int) {
@@ -172,7 +165,6 @@ fun CollectionScreen(
     val swap = rememberFilterSwap(filter, { it.ordinal }, listState)
     val shownFilter = swap.shown
     Box(modifier.fillMaxSize()) {
-        BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding(), animate = !listState.isScrollInProgress)
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().statusBarsPadding().filterSwap(swap, listState, "sortbar"),
@@ -180,25 +172,21 @@ fun CollectionScreen(
         ) {
             item(key = "header") {
                 PageHeader(stringResource(R.string.collection_title)) {
-                    IconButton48(
-                        Symbols.Link,
-                        stringResource(R.string.import_a11y),
-                        {
-                            importError = null
-                            importOpen = true
-                        },
-                        iconSize = 22.dp,
-                        tint = MyoonColors.TextPrimary,
-                        background = Modifier.glassControl(CircleShape),
-                    )
-                    IconButton48(
-                        Symbols.Add,
-                        stringResource(R.string.playlist_create_title),
-                        { creating = true },
-                        iconSize = 22.dp,
-                        tint = MyoonColors.TextPrimary,
-                        background = Modifier.glassControl(CircleShape),
-                    )
+                    var adding by remember { mutableStateOf(false) }
+                    Box {
+                        HeaderButton(Symbols.Add, stringResource(R.string.playlist_add_a11y), { adding = true })
+                        MyoonMenu(
+                            adding,
+                            { adding = false },
+                            listOf(
+                                stringResource(R.string.playlist_new) to { creating = true },
+                                stringResource(R.string.import_title) to {
+                                    importError = null
+                                    importOpen = true
+                                },
+                            ),
+                        )
+                    }
                     AccountButton(actions::openProfile)
                 }
             }
@@ -353,7 +341,6 @@ fun CollectionScreen(
                         }
                         else -> itemsIndexed(cards, key = { _, c -> "list:${c.key}" }) { i, card ->
                             Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.lg else 0.dp)) {
-                                if (i > 0) RowDivider()
                                 ListCard(card) { onCard(card) }
                             }
                         }
@@ -423,7 +410,7 @@ private fun CollectionSearchField(field: TextFieldState, modifier: Modifier = Mo
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .glassControl(CircleShape)
+            .background(MyoonColors.Card, CircleShape)
             .padding(horizontal = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
@@ -485,7 +472,6 @@ private fun LazyListScope.songList(
         tracks.isEmpty() -> item(key = "$key-nomatch") { NoMatch(query) }
         else -> itemsIndexed(tracks, key = { _, t -> "$key:${t.id.value}" }) { i, t ->
             Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.sm else 0.dp)) {
-                if (i > 0) RowDivider()
                 TrackRow(
                     track = t,
                     onClick = { actions.play(tracks, i, collection = key == "liked") },
@@ -500,7 +486,7 @@ private fun LazyListScope.songList(
 /** `grid-cols-2 gap-lg` card: square art (`rounded-xl`), title, subtitle. */
 @Composable
 private fun GridCard(card: Card, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Radius.xl)
+    val shape = RoundedCornerShape(Radius.cover)
     Column(
         modifier
             .clip(RoundedCornerShape(Radius.sm))
@@ -510,32 +496,34 @@ private fun GridCard(card: Card, modifier: Modifier, onClick: () -> Unit) {
         val art = Modifier.fillMaxWidth().aspectRatio(1f)
         when (card) {
             is Card.Liked -> Box(
-                art.background(MyoonColors.SurfaceElevated, shape).border(1.dp, MyoonColors.Outline, shape),
+                art.background(MyoonColors.SurfaceElevated, shape),
                 contentAlignment = Alignment.Center,
             ) { Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(40.dp)) }
             is Card.History -> Artwork(card.artworkUrl, art, shape)
             is Card.OfPlaylist -> PlaylistCover(card.playlist.artworks, art, shape)
             is Card.OfAccount -> Artwork(card.playlist.artworkUrl, art, shape)
         }
-        OneLine(cardTitle(card), MyoonType.SongTitle, MyoonColors.TextPrimary)
-        OneLine(cardSubtitle(card, grid = true), MyoonType.ArtistName, MyoonColors.TextSecondary)
+        Column {
+            OneLine(cardTitle(card), MyoonType.SongTitle, MyoonColors.TextPrimary)
+            OneLine(cardSubtitle(card, grid = true), MyoonType.ArtistName, MyoonColors.TextSecondary)
+        }
     }
 }
 
-/** List row: 52 dp art, title, subtitle, chevron (`min-h-[68px] py-sm`). */
+/** List row: 56 dp cover, title, subtitle. */
 @Composable
 private fun ListCard(card: Card, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Radius.default)
+    val shape = RoundedCornerShape(Radius.cover)
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
+            .heightIn(min = 72.dp)
             .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = onClick)
             .padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        val art = Modifier.size(52.dp)
+        val art = Modifier.size(56.dp)
         when (card) {
             is Card.Liked -> Box(art.background(MyoonColors.SurfaceElevated, shape), contentAlignment = Alignment.Center) {
                 Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(22.dp))
@@ -548,7 +536,6 @@ private fun ListCard(card: Card, onClick: () -> Unit) {
             OneLine(cardTitle(card), MyoonType.SongTitle, MyoonColors.TextPrimary)
             OneLine(cardSubtitle(card, grid = false), MyoonType.ArtistName, MyoonColors.TextSecondary)
         }
-        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -604,7 +591,7 @@ private fun LazyListScope.playlistDetail(
                 Text(stringResource(R.string.back_to_collection), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
-                PlaylistCover(playlist.artworks, Modifier.size(96.dp), RoundedCornerShape(Radius.md))
+                PlaylistCover(playlist.artworks, Modifier.size(96.dp), RoundedCornerShape(Radius.cover))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                     SectionHeading(playlist.name)
                     val sub = if (playlist.trackCount == 0) {
@@ -675,7 +662,6 @@ private fun LazyListScope.playlistDetail(
                 )
             }
             list.forEachIndexed { i, t ->
-                if (i > 0) RowDivider()
                 val extra = buildList {
                     if (i > 0) add(stringResource(R.string.playlist_move_up) to { actions.movePlaylistTrack(playlist.id, i, i - 1) })
                     if (i < list.lastIndex) add(stringResource(R.string.playlist_move_down) to { actions.movePlaylistTrack(playlist.id, i, i + 1) })
@@ -686,7 +672,6 @@ private fun LazyListScope.playlistDetail(
                     onClick = { actions.play(list, i, fromPlaylist = playlist.id) },
                     isCurrent = t.id.value == currentTrackId,
                     menu = trackMenu(t, extra),
-                    artShape = RoundedCornerShape(Radius.sm),
                     showDuration = true,
                 )
             }
@@ -743,7 +728,6 @@ private fun LazyListScope.accountSection(
             } else {
                 itemsIndexed(load.value, key = { _, t -> "acc-t:${t.id.value}" }) { i, t ->
                     Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.sm else 0.dp)) {
-                        if (i > 0) RowDivider()
                         TrackRow(
                             track = t,
                             onClick = { actions.play(load.value, i, collection = true) },
@@ -764,22 +748,20 @@ private fun LazyListScope.accountSection(
             val cards = listOf(AccountPlaylist(AccountCatalog.LIKED, "")) + lists.value.filter { it.id != AccountCatalog.LIKED }
             itemsIndexed(cards, key = { _, p -> "acc-p:${p.id}" }) { i, p ->
                 Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.lg else 0.dp)) {
-                    if (i > 0) RowDivider()
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 68.dp)
+                            .heightIn(min = 72.dp)
                             .pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { onOpen(p) }
                             .padding(vertical = Space.sm),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.md),
                     ) {
-                        AccountArt(p, Modifier.size(52.dp))
+                        AccountArt(p, Modifier.size(56.dp))
                         Column(Modifier.weight(1f)) {
                             OneLine(accountTitle(p), MyoonType.SongTitle, MyoonColors.TextPrimary)
                             OneLine(p.subtitle ?: stringResource(R.string.account_filter), MyoonType.ArtistName, MyoonColors.TextSecondary)
                         }
-                        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -794,7 +776,7 @@ private fun accountTitle(p: AccountPlaylist): String =
 
 @Composable
 private fun AccountArt(p: AccountPlaylist, modifier: Modifier) {
-    val shape = RoundedCornerShape(Radius.default)
+    val shape = RoundedCornerShape(Radius.cover)
     if (p.id == AccountCatalog.LIKED || p.artworkUrl == null) {
         Box(modifier.background(MyoonColors.SurfaceElevated, shape), contentAlignment = Alignment.Center) {
             Icon(if (p.id == AccountCatalog.LIKED) Symbols.FavoriteFilled else Symbols.QueueMusic, null, tint = MyoonColors.Primary, modifier = Modifier.size(22.dp))

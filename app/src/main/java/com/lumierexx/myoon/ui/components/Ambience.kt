@@ -9,13 +9,13 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import com.lumierexx.myoon.ui.theme.MyoonColors
 import kotlin.math.sin
 
 /** True when the system "remove animations" setting is on. */
@@ -109,7 +108,7 @@ fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, alp
 private const val BEAT_ALPHA = 0.2f
 private const val BEAT_SCALE = 0.06f
 
-/** Top colour of each menu: one hue each, faded into the black page (like a lamp above it). */
+/** Top colour of each menu while no song is in the player: one hue each, faded into the black page (like a lamp above it). */
 object MenuTint {
     val Home = Color(0xFFC08A3E)
     val Search = Color(0xFF3F7FD0)
@@ -126,7 +125,7 @@ object MenuTint {
 }
 
 /**
- * The menu colour as a gradient from the top edge. [color] is read only while drawing, so
+ * [color] as a gradient from the top edge. It is read only while drawing, so
  * the shell's one animated colour blends over 600 ms without recomposing any screen.
  */
 @Composable
@@ -148,7 +147,14 @@ fun TopTint(color: () -> Color, modifier: Modifier = Modifier, height: Dp = 440.
     )
 }
 
-/** The menu colour shown at the top: the open menu, or Profil while it is open; blends over 600 ms. */
+/**
+ * The light at the top of every menu and Profil: the cover colour of the song in the player,
+ * or the menu's own colour while there is none. Blends over 600 ms; hand it on unread, so
+ * only [TopTint] follows the frames.
+ */
 @Composable
-fun animateMenuTint(tab: DockTab, profileOpen: Boolean) =
-    animateColorAsState(if (profileOpen) MenuTint.Profile else MenuTint.of(tab), tween(600), label = "menuTint")
+fun animateAppLight(tab: DockTab, profileOpen: Boolean, hasSong: Boolean, artworkUrl: String?): State<Color> {
+    val cover = rememberCoverTarget(artworkUrl)
+    val menu = if (profileOpen) MenuTint.Profile else MenuTint.of(tab)
+    return animateColorAsState(if (hasSong) cover else menu, tween(600), label = "appLight")
+}

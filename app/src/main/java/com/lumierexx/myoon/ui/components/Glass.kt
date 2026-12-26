@@ -12,7 +12,6 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -38,7 +37,7 @@ data class GlassEnvironment(
     val hazeState: HazeState?,
     val lightMode: Boolean,
     val liquid: Backdrop? = null,
-    /** Lens style (strong refraction, thin rainbow rim): dock, mini player, Pemutar's buttons, menus. Cards keep the softer glass. */
+    /** Lens style (strong refraction, thin rainbow rim): dock, mini player, Pemutar's buttons, menus. */
     val lens: Boolean = false,
 )
 
@@ -57,7 +56,7 @@ private val GlassRim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.
 private val DefaultSheen = listOf(
     0f to Color.White.copy(alpha = 0.11f),
     0.45f to Color.White.copy(alpha = 0.03f),
-    1f to MyoonColors.Primary.copy(alpha = 0.06f),
+    1f to MyoonColors.Silver.copy(alpha = 0.06f),
 )
 
 /**
@@ -80,7 +79,7 @@ val DockLook = GlassLook(
 val MenuSheen = listOf(
     0f to Color.White.copy(alpha = 0.07f),
     0.45f to Color.White.copy(alpha = 0.015f),
-    1f to MyoonColors.Primary.copy(alpha = 0.05f),
+    1f to MyoonColors.Silver.copy(alpha = 0.05f),
 )
 
 /** Builds a CSS `linear-gradient(<deg>, …)` brush for a box of any size. */
@@ -103,11 +102,11 @@ fun cssLinearGradient(degrees: Float, stops: List<Pair<Float, Color>>): Brush =
     }
 
 /**
- * The design's Silver Frosted Glass, reserved for the dock, the mini player
- * and small floating actions over artwork:
+ * Silver frosted glass, only for things that float: the dock, the mini player, menus and
+ * buttons over a cover. Cards, chips, fields and buttons in a page are flat colours.
  * blur 28 px, 1 px rim white 24 %, inner top light white 30 %, inner bottom
  * light white 6 %, drop shadow 0 16 36 black 65 %. Without blur (API < 31) it is
- * see-through smoke ([SeeThroughSmoke]); solid #121214 only in "Mode ringan".
+ * see-through smoke ([SeeThroughSmoke]); a solid card colour only in "Mode ringan".
  */
 @Composable
 fun Modifier.silverGlass(
@@ -163,27 +162,3 @@ fun Modifier.silverGlass(
 
 /** Glass without blur (Android 8–11): dark smoke that lets the page show through faintly. */
 private val SeeThroughSmoke = Color(18, 18, 22).copy(alpha = 0.82f)
-
-/**
- * Glass for controls inside a page (round header buttons, search fields, chips, tiles),
- * in the dock's lens style: the page background refracted with depth and a thin rainbow
- * rim, under a [fill] smoke. Android 8–12: see-through [fill] smoke with a light rim
- * (no blur). Mode ringan: the solid [fill] with a 1 dp [outline].
- */
-@Composable
-fun Modifier.glassControl(
-    shape: Shape,
-    fill: Color = MyoonColors.SurfaceSecondary,
-    outline: Color = MyoonColors.Outline,
-): Modifier {
-    val env = LocalGlass.current
-    val liquid = env.liquid
-    return when {
-        liquid != null && LiquidGlass.available(env.lightMode) ->
-            lensGlass(liquid, shape, DefaultSheen, 135f, tint = fill.copy(alpha = 0.3f))
-        env.lightMode -> background(fill, shape).border(1.dp, outline, shape)
-        else -> background(fill.copy(alpha = 0.82f), shape)
-            .background(cssLinearGradient(135f, DefaultSheen), shape)
-            .border(1.dp, if (outline == MyoonColors.Outline) GlassRim else SolidColor(outline), shape)
-    }
-}

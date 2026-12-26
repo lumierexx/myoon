@@ -198,7 +198,7 @@ fun NavPill(
                     drawRoundRect(Color.Black.copy(alpha = 0.14f), topLeft, box, r, alpha = a * l)
                     drawRoundRect(
                         Brush.linearGradient(
-                            listOf(Color.White.copy(alpha = 0.13f), MyoonColors.Primary.copy(alpha = 0.04f), Color.White.copy(alpha = 0.08f)),
+                            listOf(Color.White.copy(alpha = 0.13f), MyoonColors.Silver.copy(alpha = 0.04f), Color.White.copy(alpha = 0.08f)),
                             start = topLeft,
                             end = topLeft + Offset(w, hh),
                         ),

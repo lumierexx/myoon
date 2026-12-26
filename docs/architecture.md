@@ -67,14 +67,14 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - Hasilnya disimpan di tabel `sound_prints` (2.000 lagu terakhir, sekitar setengah kilobyte per lagu). Tabel ini ikut kosong saat riwayat putar dihapus, dan tidak masuk "Cadangkan data".
 - Lagu di perangkat memakai ID `local:<id MediaStore>` dan diputar langsung dari content URI. `RoutingProvider` tidak pernah meneruskan ID lokal ke katalog. `Mixer` dan `AutoPickFilter` tidak memakai lagu lokal untuk Auto-DJ, artis favorit, atau seed rekomendasi.
 
-## UI (desain final, tahap 3B dan 4)
+## UI
 
 Acuan: [design.md](design.md).
 
 - **`ui/theme`:** token `MyoonColors`, `Space`, `Radius`, dan `MyoonType`. Figtree, ukuran dalam sp, selalu gelap, tanpa dynamic color.
 - **`ui/components`:**
   - `silverGlass`: Haze 2.3 dengan blur 28 dp, kilau, inner shadow, dan border. Solid di bawah API 31 atau saat Mode Ringan aktif.
-  - `BackgroundWaves`: garis latar diagonal.
+  - `NowPlaying`: bar kecil di atas sampul lagu yang sedang diputar, digambar ulang hanya saat musik berjalan dan halamannya terlihat.
   - `FloatingDock`: `MiniPlayer` dan `NavPill` sebagai dua kapsul.
   - `WavySeekBar`: target 48 dp, aksi `SetProgress`.
   - Lainnya: `TrackRow` dengan sampul Coil, `StatePanel`, `SkeletonBlock`, `PlaybackErrorCard`, dan `Symbols` (54 Material Symbols sebagai `ImageVector`).
@@ -133,7 +133,7 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 5). Skem
 
 - `android:allowBackup="false"`: tidak ada data yang ikut backup Android. Cadangan dibuat pengguna sendiri dari Profil dan tidak berisi sesi login.
 - Signing key, keystore, dan cookie tidak pernah masuk Git (lihat `.gitignore`).
-- **Kelancaran:** posisi lagu (`PlayerViewModel.position`) terpisah dari `state` dan hanya dibaca seek bar. `BackgroundWaves` dijeda saat scroll dan saat tab tertutup (`LocalBackdropVisible`). Penanda dock (`NavPill`) digambar di `drawBehind` dari `Animatable`, bisa digeser setelah tekan lama, dan item tetap `selectable` untuk TalkBack.
+- **Kelancaran:** posisi lagu (`PlayerViewModel.position`) terpisah dari `state` dan hanya dibaca seek bar. Cahaya sampul (`animateAppLight`) dibaca hanya saat menggambar, dan bar lagu berhenti saat tab tertutup (`LocalPageVisible`). Penanda dock (`NavPill`) digambar di `drawBehind` dari `Animatable`, bisa digeser setelah tekan lama, dan item tetap `selectable` untuk TalkBack.
 - **Auto-DJ (tahap 6):** stasiun dari satu lagu dasar.
   - `AutoDj` dan `MoodRanker` di `:core`:
     - Batch awal 8 lagu terkait.

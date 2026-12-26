@@ -36,7 +36,6 @@ import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.device.DeviceMusic
 import com.lumierexx.myoon.data.device.DeviceSong
 import com.lumierexx.myoon.ui.components.FilterChip
-import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
@@ -214,7 +213,6 @@ fun LazyListScope.deviceSection(
         }
         itemsIndexed(tracks, key = { _, t -> "device:$n:${t.id.value}" }) { i, t ->
             Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.sm else 0.dp)) {
-                if (i > 0) RowDivider()
                 TrackRow(
                     track = t,
                     onClick = { actions.play(tracks, i) },

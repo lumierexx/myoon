@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -27,11 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
@@ -43,26 +41,29 @@ import com.lumierexx.myoon.ui.theme.Space
 import kotlin.math.sign
 
 /**
- * Filter chip of Beranda and Koleksi. Background, outline and label colour move to the
- * new state over 200 ms in the draw phase (the chip is not recomposed per frame).
+ * Chip: a flat pill, lighter with bright text when active. The colours move to the new state
+ * over 200 ms in the draw phase (the chip is not recomposed per frame). [toggle]: can be
+ * switched off again (Suasana), so TalkBack calls it a switch instead of a tab.
  */
 @Composable
-fun FilterChip(text: String, active: Boolean, onClick: () -> Unit) {
+fun FilterChip(text: String, active: Boolean, toggle: Boolean = false, onClick: () -> Unit) {
     val spec = tween<androidx.compose.ui.graphics.Color>(200)
-    // Inactive chips are glass; the active one is covered by the silver fill.
-    val fill = animateColorAsState(if (active) MyoonColors.Primary else MyoonColors.Primary.copy(alpha = 0f), spec, label = "chipFill")
-    val label = animateColorAsState(if (active) MyoonColors.OnPrimary else MyoonColors.TextSecondary, spec, label = "chipLabel")
+    val fill = animateColorAsState(if (active) MyoonColors.Active else MyoonColors.Card, spec, label = "chipFill")
+    val label = animateColorAsState(if (active) MyoonColors.TextPrimary else MyoonColors.TextSecondary, spec, label = "chipLabel")
     val press = rememberPressSource()
     Box(
         Modifier
             .pressScale(press)
             .heightIn(min = 48.dp)
-            .glassControl(CircleShape, outline = MyoonColors.Outline)
             .clip(CircleShape)
-            .drawBehind {
-                drawRoundRect(fill.value, cornerRadius = CornerRadius(size.height / 2))
-            }
-            .selectable(selected = active, interactionSource = press, indication = LocalIndication.current, role = Role.Tab, onClick = onClick)
+            .drawBehind { drawRect(fill.value) }
+            .then(
+                if (toggle) {
+                    Modifier.toggleable(active, press, LocalIndication.current, role = Role.Switch) { onClick() }
+                } else {
+                    Modifier.selectable(active, press, LocalIndication.current, role = Role.Tab, onClick = onClick)
+                },
+            )
             .padding(horizontal = Space.lg),
         contentAlignment = Alignment.Center,
     ) {

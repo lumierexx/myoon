@@ -29,7 +29,7 @@ Fitur dan alurnya menargetkan aplikasi referensi internal, tetapi desainnya mili
 
 ## Desain
 
-Desain final "Obsidian & Silver Glass" (diterapkan 2026-12-16) ada di `.myoon-internal/desain-final/`, di luar Git. Ringkasannya ada di [design.md](design.md). Buka 8 file `code.html` di 393 × 852 sebelum menulis UI. Jika dokumen sistem desain dan HTML berbeda, ikuti HTML. Terapkan persis, tanpa menafsirkan ulang. Dari paket lama hanya ikon perak dan font Figtree ([myoon-desain/](myoon-desain/)) yang dipertahankan. Nama, lagu, sampul, angka, dan versi di HTML hanya contoh; aplikasi memakai data asli. Komentar HTML yang menyebut aplikasi referensi tidak boleh masuk Git.
+Sejak 2026-12-26 acuan tampilan adalah [design.md](design.md) (cahaya dari sampul). Desain final lama "Obsidian & Silver Glass" (diterapkan 2026-12-16) di `.myoon-internal/desain-final/` hanya arsip.
 
 - Keadaan layar (hasil, riwayat, saran, memuat, kosong, gagal; lirik sinkron, biasa, dan seterusnya) dipilih otomatis menurut kondisi, tanpa tab demo.
 - Layar yang datanya belum ada cukup dibuat sebagai `@Preview` dan belum masuk navigasi.

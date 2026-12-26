@@ -15,7 +15,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +52,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,18 +119,49 @@ fun IconButton48(
 
 private fun Modifier.semanticsLabel(label: String) = semantics { contentDescription = label }
 
-/** Header account button: graphite circle with outline and the person icon. */
+/** Round button in a page header: flat card colour, white icon. */
 @Composable
-fun AccountButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton48(
-        icon = Symbols.Person,
-        contentDescription = stringResource(R.string.action_account),
-        onClick = onClick,
-        iconSize = 22.dp,
-        modifier = modifier,
-        background = Modifier.glassControl(CircleShape),
-    )
+fun HeaderButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) = IconButton48(
+    icon = icon,
+    contentDescription = contentDescription,
+    onClick = onClick,
+    modifier = modifier,
+    iconSize = 22.dp,
+    tint = MyoonColors.TextPrimary,
+    background = Modifier.background(MyoonColors.Card, CircleShape),
+)
+
+/** Header account button. */
+@Composable
+fun AccountButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    HeaderButton(Symbols.Person, stringResource(R.string.action_account), onClick, modifier)
+
+/** Top of a page opened from another one: back, and the page's one large title under it. */
+@Composable
+fun BackHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(top = Space.sm, bottom = Space.md)) {
+        // The arrow itself lines up with the page edge, not its 48 dp target.
+        IconButton48(
+            Symbols.ArrowBack,
+            stringResource(R.string.action_back),
+            onBack,
+            Modifier.padding(start = Space.page - 12.dp),
+            iconSize = 24.dp,
+            tint = MyoonColors.TextPrimary,
+        )
+        Text(
+            title,
+            style = MyoonType.PageHeading,
+            color = MyoonColors.TextPrimary,
+            modifier = Modifier.padding(horizontal = Space.page).padding(top = Space.xs).androidxHeading(),
+        )
+    }
 }
+
+/** A flat card: colour only, no line, sheen or shadow. */
+fun Modifier.card(): Modifier = clip(CardShape).background(MyoonColors.Card)
+
+private val CardShape = RoundedCornerShape(Radius.card)
 
 /** Screen header: `px-page pt-xl pb-md`, page heading plus trailing actions. */
 @Composable
@@ -164,7 +194,7 @@ fun PageHeader(
 
 fun Modifier.androidxHeading() = semantics { heading() }
 
-/** Section heading (20 sp / 600). */
+/** Section heading. */
 @Composable
 fun SectionHeading(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, modifier = modifier.androidxHeading())
@@ -172,7 +202,7 @@ fun SectionHeading(text: String, modifier: Modifier = Modifier) {
 
 /** Album art from the provider, or a graphite tile with a note while loading/missing. */
 @Composable
-fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.default), px: Int = Covers.DEFAULT_PX) {
+fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.cover), px: Int = Covers.DEFAULT_PX) {
     val source = rememberCoverSource(url, px)
     Box(
         modifier
@@ -204,8 +234,8 @@ fun formatDuration(ms: Long): String {
 }
 
 /**
- * `list-two-line`: 64 dp row, 48 dp art (12 dp corners), title, "artist ·
- * duration" and a more button with working actions only.
+ * A song in a list: 56 dp cover, title and one dimmer line, and a more button with working
+ * actions only. The song that is playing has moving bars on its cover.
  */
 @Composable
 fun TrackRow(
@@ -214,11 +244,13 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     isCurrent: Boolean = false,
     menu: List<Pair<String, () -> Unit>> = emptyList(),
-    artShape: Shape = RoundedCornerShape(Radius.default),
     showDuration: Boolean = false,
     /** Place on an album, shown instead of the cover every song there shares. */
     number: Int? = null,
+    /** Second line when it is not "artist · album" or "artist · duration". */
+    subtitle: String? = null,
 ) {
+    val nowPlaying = stringResource(R.string.now_playing)
     Row(
         modifier
             .fillMaxWidth()
@@ -227,45 +259,41 @@ fun TrackRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
+        val missing = LocalTrackMissing.current(track.id.value)
         Row(
             Modifier
                 .weight(1f)
-                .alpha(if (LocalTrackMissing.current(track.id.value)) 0.45f else 1f)
+                .alpha(if (missing) 0.45f else 1f)
                 .clip(RoundedCornerShape(Radius.sm))
-                .pressClickable(pressedScale = PressScale.Wide, onClick = onClick),
+                .pressClickable(pressedScale = PressScale.Wide, onClick = onClick)
+                .semantics { if (isCurrent) stateDescription = nowPlaying },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             if (number == null) {
-                Artwork(track.artworkUrl, Modifier.size(48.dp), artShape)
+                SongCover(track.artworkUrl, isCurrent)
             } else {
                 Box(Modifier.size(width = 32.dp, height = 48.dp), contentAlignment = Alignment.Center) {
-                    Text("$number", style = MyoonType.MetaSmTabular, color = if (isCurrent) MyoonColors.Primary else MyoonColors.TextSecondary)
+                    if (isCurrent) EqualizerBars() else Text("$number", style = MyoonType.MetaSmTabular, color = MyoonColors.TextSecondary)
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(
-                    track.title,
-                    style = MyoonType.SongTitle,
-                    color = if (isCurrent) MyoonColors.Primary else MyoonColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // "Artist · Album" (design); "Artist · 04:42" in a playlist, or when there is no album.
+                OneLine(track.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                // "Artist · Album"; "Artist · 04:42" in a playlist, or when there is no album.
                 val album = track.album?.takeIf { it.isNotBlank() && !showDuration }
                 val second = album ?: track.durationMs?.let(::formatDuration)
-                val missing = LocalTrackMissing.current(track.id.value)
-                val sub = if (missing) stringResource(R.string.device_missing)
-                else second?.let { stringResource(R.string.track_subtitle, track.artist, it) } ?: track.artist
+                val sub = when {
+                    missing -> stringResource(R.string.device_missing)
+                    subtitle != null -> subtitle
+                    else -> second?.let { stringResource(R.string.track_subtitle, track.artist, it) } ?: track.artist
+                }
                 val openArtist = LocalOpenArtist.current
-                Text(
+                OneLine(
                     sub,
-                    style = MyoonType.ArtistName,
-                    color = MyoonColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    MyoonType.ArtistName,
+                    MyoonColors.TextSecondary,
                     // Tapping the artist opens the artist page; the rest of the row plays.
-                    modifier = if (openArtist != null && track.artist.isNotBlank() && !track.id.value.startsWith("local:")) {
+                    if (openArtist != null && subtitle == null && track.artist.isNotBlank() && !track.id.value.startsWith("local:")) {
                         Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { openArtist(track.artist) }
                     } else Modifier,
                 )
@@ -287,12 +315,8 @@ val LocalOpenArtist = androidx.compose.runtime.staticCompositionLocalOf<((String
 /** True for a device song whose file is gone (provided by the app shell). */
 val LocalTrackMissing = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Boolean> { { false } }
 
-/** `divide-outline` between list rows. */
-@Composable
-fun RowDivider() = HorizontalDivider(thickness = 1.dp, color = MyoonColors.Outline)
-
-/** Pill buttons: primary silver, elevated graphite, or secondary graphite chip. */
-enum class PillStyle { Primary, Elevated, Secondary }
+/** Pill buttons: the screen's one white button, or a grey one. */
+enum class PillStyle { Primary, Elevated }
 
 @Composable
 fun PillButton(
@@ -304,10 +328,9 @@ fun PillButton(
     horizontalPadding: Dp = Space.xl,
     minHeight: Dp = 48.dp,
 ) {
-    val (bg, fg, border) = when (style) {
-        PillStyle.Primary -> Triple(MyoonColors.Primary, MyoonColors.OnPrimary, null)
-        PillStyle.Elevated -> Triple(MyoonColors.SurfaceElevated, MyoonColors.TextPrimary, MyoonColors.Outline)
-        PillStyle.Secondary -> Triple(MyoonColors.SurfaceSecondary, MyoonColors.TextSecondary, MyoonColors.Outline)
+    val (bg, fg) = when (style) {
+        PillStyle.Primary -> MyoonColors.Primary to MyoonColors.OnPrimary
+        PillStyle.Elevated -> MyoonColors.Active to MyoonColors.TextPrimary
     }
     val press = rememberPressSource()
     Row(
@@ -316,7 +339,6 @@ fun PillButton(
             .pressScale(press)
             .clip(CircleShape)
             .background(bg)
-            .then(if (border != null) Modifier.border(1.dp, border, CircleShape) else Modifier)
             .clickable(press, LocalIndication.current, onClick = onClick, role = Role.Button)
             .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -362,7 +384,7 @@ fun SkeletonBlock(modifier: Modifier, shape: Shape) {
         animationSpec = infiniteRepeatable(tween(1_000), RepeatMode.Reverse),
         label = "alpha",
     )
-    Box(modifier.alpha(pulse).background(MyoonColors.SurfaceSecondary, shape))
+    Box(modifier.alpha(pulse).background(MyoonColors.Card, shape))
 }
 
 /** Text style helper for single-line labels. */

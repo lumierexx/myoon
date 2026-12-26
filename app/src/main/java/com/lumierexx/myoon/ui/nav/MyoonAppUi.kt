@@ -7,7 +7,7 @@ import com.lumierexx.myoon.ui.player.pullCard
 import com.lumierexx.myoon.ui.player.PullDown
 import com.lumierexx.myoon.ui.player.QueueList
 import com.lumierexx.myoon.ui.player.CARD_HEIGHT
-import com.lumierexx.myoon.ui.components.animateMenuTint
+import com.lumierexx.myoon.ui.components.animateAppLight
 import com.lumierexx.myoon.ui.components.TopTint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -99,8 +99,8 @@ import com.lumierexx.myoon.ui.components.MenuHost
 import com.lumierexx.myoon.ui.components.rememberPageBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.lumierexx.myoon.ui.components.LocalBackdropVisible
-import com.lumierexx.myoon.ui.components.LocalWavesBackdrop
+import com.lumierexx.myoon.ui.components.LocalPageVisible
+import com.lumierexx.myoon.ui.components.LocalPlaying
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
@@ -189,8 +189,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     var recapOpen by rememberSaveable { mutableStateOf(false) }
     var signInOpen by rememberSaveable { mutableStateOf(false) }
-    // One menu colour for the shell and Profil, so switching menus or opening Profil blends it.
-    val menuTint = animateMenuTint(tab, profileOpen)
+    // The playing song lights the menus and Profil. Handed on unread: only the light follows the frames.
+    val appLight = animateAppLight(tab, profileOpen, state.current != null, state.current?.artworkUrl)
+    val playing = remember { { state.isPlaying } }
     val accountVm: AccountViewModel = viewModel()
     // Artist, album and playlist pages, stacked over the menus and under the dock.
     val browseVm: BrowseViewModel = viewModel()
@@ -430,22 +431,19 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         }
     }
 
-    // Liquid glass (dock and mini player): the tabs and Profil, recorded for the dock to refract.
+    // Liquid glass (dock and mini player): the menus and the pages over them, recorded for the dock to refract.
     val liquidOn = LiquidGlass.available(lightMode)
     val tabsBackdrop = rememberPageBackdrop()
-    val profileBackdrop = rememberPageBackdrop()
     // Without a surface of its own: this layer is always there, and with no page open it must
     // stay see-through or the dock would refract plain black instead of the menus.
     val browseBackdrop = rememberLayerBackdrop()
-    val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, profileBackdrop, browseBackdrop)
-    val tintBackdrop = rememberPageBackdrop()
-    val wavesBackdrop = rememberLayerBackdrop()
-    val backgroundBackdrop = rememberCombinedBackdrop(tintBackdrop, wavesBackdrop)
+    val pageBackdrop = rememberCombinedBackdrop(tabsBackdrop, browseBackdrop)
     val appBackdrop = rememberPageBackdrop()
     CompositionLocalProvider(
         LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null, lens = true),
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
         LocalOnline provides online,
+        LocalPlaying provides playing,
         LocalOpenArtist provides { name: String -> openArtist(name) },
         LocalTrackMissing provides { id: String -> id.startsWith(TrackId.LOCAL_PREFIX) && missingIds != null && id !in missingIds },
     ) {
@@ -459,19 +457,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     .hazeSource(haze)
                     .nestedScroll(dockScroll.connection),
             ) {
-                // Each menu has its own colour at the top; switching menus blends it over.
-                // The page background (surface and menu tint), recorded on its own for the glass
-                // controls and cards inside the page to refract: they cannot refract the page itself.
-                Box(Modifier.matchParentSize().then(if (liquidOn) Modifier.layerBackdrop(tintBackdrop) else Modifier)) {
-                    TopTint({ menuTint.value })
-                }
-                val pageGlass = LocalGlass.current
-                CompositionLocalProvider(
-                    LocalGlass provides pageGlass.copy(liquid = if (liquidOn) backgroundBackdrop else null, lens = false),
-                    LocalWavesBackdrop provides if (liquidOn) wavesBackdrop else null,
-                ) {
-                // Tabs are hidden under Pemutar, Profil and Tentang: their background lines stop drifting.
-                CompositionLocalProvider(LocalBackdropVisible provides !overlay) {
+                TopTint({ appLight.value })
+                // Hidden under Pemutar, Profil and other pages: the bars on the playing song stop.
+                CompositionLocalProvider(LocalPageVisible provides !overlay) {
                     // Switching menus: the new screen fades in and slides a little from the side
                     // of its menu (left or right of the old one), the old one fades out.
                     AnimatedContent(
@@ -559,54 +547,53 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     }
                     }
                 }
-                }
             }
 
-            AnimatedVisibility(
-                visible = profileOpen,
-                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-            ) {
-                ProfileScreen(
-                    state = libraryState,
-                    topTint = { menuTint.value },
-                    crossfade = crossfade,
-                    onCrossfadeChange = prefs::setCrossfade,
-                    crossfadeCollections = crossfadeCollections,
-                    onCrossfadeCollectionsChange = prefs::setCrossfadeCollections,
-                    normalize = normalize,
-                    onNormalizeChange = prefs::setNormalize,
-                    eqOn = eq.enabled,
-                    onEqualizer = { eqOpen = true },
-                    lightMode = lightMode,
-                    onLightModeChange = prefs::setLightMode,
-                    onBack = { profileOpen = false },
-                    onOpenCollection = { openCollection(it) },
-                    onClearHistory = library::clearHistory,
-                    onAbout = { aboutOpen = true },
-                    onBackup = library::backupTo,
-                    onRestore = library::restoreFrom,
-                    account = account,
-                    onSignIn = { signInOpen = true },
-                    onSignOut = accountVm::signOut,
-                    bottomPadding = bottomPadding,
-                    // Profil keeps the dock above it (design), so it is also a blur source.
-                    modifier = Modifier
-                        .then(if (liquidOn) Modifier.layerBackdrop(profileBackdrop) else Modifier)
-                        .hazeSource(haze, zIndex = 1f),
-                )
-            }
-
-            // Recap and the artist, album and playlist pages; the dock stays above them.
+            // Profil, Recap and the artist, album and playlist pages; the dock stays above them.
+            // The box itself never moves: a page that slides in cannot be recorded on its own,
+            // the dock would go on refracting it where the slide began.
             Box(
                 Modifier
                     .fillMaxSize()
                     .then(if (liquidOn) Modifier.layerBackdrop(browseBackdrop) else Modifier)
-                    .hazeSource(haze, zIndex = 2f)
+                    .hazeSource(haze, zIndex = 1f)
                     .nestedScroll(dockScroll.connection),
             ) {
                 // Not part of the page's own background: plain glass, not a lens of what lies under them.
-                CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
+                CompositionLocalProvider(
+                    LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false),
+                    LocalPageVisible provides !playerOpen,
+                ) {
+                    AnimatedVisibility(
+                        visible = profileOpen,
+                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                        exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+                    ) {
+                        ProfileScreen(
+                            state = libraryState,
+                            topTint = { appLight.value },
+                            crossfade = crossfade,
+                            onCrossfadeChange = prefs::setCrossfade,
+                            crossfadeCollections = crossfadeCollections,
+                            onCrossfadeCollectionsChange = prefs::setCrossfadeCollections,
+                            normalize = normalize,
+                            onNormalizeChange = prefs::setNormalize,
+                            eqOn = eq.enabled,
+                            onEqualizer = { eqOpen = true },
+                            lightMode = lightMode,
+                            onLightModeChange = prefs::setLightMode,
+                            onBack = { profileOpen = false },
+                            onOpenCollection = { openCollection(it) },
+                            onClearHistory = library::clearHistory,
+                            onAbout = { aboutOpen = true },
+                            onBackup = library::backupTo,
+                            onRestore = library::restoreFrom,
+                            account = account,
+                            onSignIn = { signInOpen = true },
+                            onSignOut = accountVm::signOut,
+                            bottomPadding = bottomPadding,
+                        )
+                    }
                     AnimatedVisibility(
                         visible = recapShown,
                         enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
@@ -695,7 +682,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
                 exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
             ) {
-                AboutScreen(lightMode = lightMode, onLightModeChange = prefs::setLightMode, onBack = { aboutOpen = false })
+                AboutScreen(onBack = { aboutOpen = false })
             }
 
             if ((playerOpen || motion.visible) && current != null) {
@@ -755,7 +742,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(hazeState = null, liquid = null, lens = false)) {
                     LyricsScreen(
                         modifier = Modifier
-                            .expandFromCard({ lyricsMotion.progress }, { lyricsMotion.mini }, Radius.x2l, fadeSpeed = HAND_OVER)
+                            .expandFromCard({ lyricsMotion.progress }, { lyricsMotion.mini }, Radius.card, fadeSpeed = HAND_OVER)
                             // Lines or queue already at their top: pulling on moves the screen.
                             .nestedScroll(pullLyrics),
                         current = current,

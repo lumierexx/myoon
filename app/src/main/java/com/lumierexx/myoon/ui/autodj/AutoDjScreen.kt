@@ -2,15 +2,14 @@
 package com.lumierexx.myoon.ui.autodj
 
 import androidx.compose.foundation.LocalIndication
+import com.lumierexx.myoon.ui.components.FilterChip
+import com.lumierexx.myoon.ui.components.TrackRow
+import com.lumierexx.myoon.ui.components.card
 import com.lumierexx.myoon.ui.components.pressScale
 import com.lumierexx.myoon.ui.components.rememberPressSource
 
-import com.lumierexx.myoon.ui.components.pressClickable
-import com.lumierexx.myoon.ui.components.PressScale
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -28,15 +28,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,26 +46,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
-import com.lumierexx.myoon.ui.components.glassControl
 import com.lumierexx.myoon.core.discover.Mood
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.AutoDjProblem
 import com.lumierexx.myoon.ui.components.AccountButton
 import com.lumierexx.myoon.ui.components.Artwork
-import com.lumierexx.myoon.ui.components.BackgroundWaves
 import com.lumierexx.myoon.ui.components.IconButton48
-import com.lumierexx.myoon.ui.components.MyoonMenu
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PageHeader
 import com.lumierexx.myoon.ui.components.PillButton
 import com.lumierexx.myoon.ui.components.PillStyle
-import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.SectionHeading
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
-import com.lumierexx.myoon.ui.components.WaveSets
-import com.lumierexx.myoon.ui.components.formatDuration
-import com.lumierexx.myoon.ui.components.silverGlass
 import com.lumierexx.myoon.ui.library.ConfirmDialog
 import com.lumierexx.myoon.ui.library.trackMenu
 import com.lumierexx.myoon.ui.theme.MyoonColors
@@ -102,8 +92,8 @@ private val Mood?.flavour: Int
 
 /**
  * Auto-DJ: a station from one base song, filled with related songs from YouTube Music
- * and topped up before it runs out. Design `03_auto_dj`: station card (Mulai Stasiun /
- * Ganti), Suasana chips, Pilih Dasar Lagu and Antrean Stasiun.
+ * and topped up before it runs out: the station (Mulai Stasiun / Ganti), Suasana chips,
+ * Pilih Dasar Lagu and Antrean Stasiun.
  */
 @Composable
 fun AutoDjScreen(
@@ -130,17 +120,13 @@ fun AutoDjScreen(
     val listState = rememberLazyListState()
 
     Box(modifier.fillMaxSize()) {
-        BackgroundWaves(
-            WaveSets.Three240, areaHeight = 360.dp, svgHeight = 240.dp, opacity = 0.18f,
-            modifier = Modifier.statusBarsPadding(), animate = !listState.isScrollInProgress,
-        )
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().statusBarsPadding(),
             contentPadding = PaddingValues(bottom = bottomPadding),
         ) {
             item(key = "header") {
-                PageHeader(stringResource(R.string.tab_autodj), subtitle = stringResource(R.string.autodj_subtitle)) { AccountButton(onAccount) }
+                PageHeader(stringResource(R.string.tab_autodj)) { AccountButton(onAccount) }
             }
             val seed = state.selectedSeed
             if (state.loaded && seed == null) {
@@ -175,17 +161,17 @@ fun AutoDjScreen(
                 }
             }
             item(key = "moods") {
-                Column(Modifier.padding(top = Space.xl), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                Column(Modifier.padding(top = Space.x2l), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     SectionHeading(stringResource(R.string.autodj_mood), Modifier.padding(horizontal = Space.page))
                     LazyRow(contentPadding = PaddingValues(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         items(Mood.entries.toList(), key = { it.name }) { m ->
-                            MoodChip(stringResource(m.label), m == state.mood) { onToggleMood(m) }
+                            FilterChip(stringResource(m.label), m == state.mood, toggle = true) { onToggleMood(m) }
                         }
                     }
                 }
             }
             item(key = "seeds") {
-                Column(Modifier.padding(top = Space.xl), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                Column(Modifier.padding(top = Space.x2l), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     SectionHeading(stringResource(R.string.autodj_seed), Modifier.padding(horizontal = Space.page))
                     LazyRow(contentPadding = PaddingValues(horizontal = Space.page), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         items(state.seeds, key = { it.id.value }) { t ->
@@ -199,13 +185,12 @@ fun AutoDjScreen(
                 item(key = "queueHeading") {
                     SectionHeading(
                         stringResource(R.string.autodj_queue),
-                        Modifier.padding(horizontal = Space.page).padding(top = Space.xl, bottom = Space.xs),
+                        Modifier.padding(horizontal = Space.page).padding(top = Space.x2l, bottom = Space.xs),
                     )
                 }
                 itemsIndexed(upcoming, key = { i, t -> "${playback.currentIndex + i}:${t.id.value}" }) { i, t ->
                     Column(Modifier.padding(horizontal = Space.page)) {
-                        if (i > 0) RowDivider()
-                        QueueRow(t, isCurrent = i == 0, onClick = { onPlayQueueItem(playback.currentIndex + i) })
+                        TrackRow(t, { onPlayQueueItem(playback.currentIndex + i) }, isCurrent = i == 0, menu = trackMenu(t), showDuration = true)
                     }
                 }
             }
@@ -226,7 +211,7 @@ fun AutoDjScreen(
     }
 }
 
-/** `silver-glass p-lg rounded-2xl`: 88 dp cover, station name and base, then the two buttons. */
+/** The station: cover, name and base song, then the screen's white button. */
 @Composable
 private fun StationCard(
     base: Track,
@@ -240,17 +225,12 @@ private fun StationCard(
     modifier: Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().silverGlass(RoundedCornerShape(Radius.x2l)).padding(Space.lg),
+        modifier.fillMaxWidth().card().padding(Space.lg),
         verticalArrangement = Arrangement.spacedBy(Space.lg),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
-            Artwork(base.artworkUrl, Modifier.size(88.dp), RoundedCornerShape(Radius.xl))
+            Artwork(base.artworkUrl, Modifier.size(88.dp), RoundedCornerShape(Radius.cover))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text(
-                    stringResource(if (active) R.string.autodj_station_active else R.string.autodj_station_new),
-                    style = MyoonType.LabelMd,
-                    color = MyoonColors.TextSecondary,
-                )
                 val name = mood?.let { stringResource(R.string.station_name, stringResource(it.label), stringResource(mood.flavour)) }
                     ?: stringResource(R.string.station_name_plain, stringResource(mood.flavour))
                 OneLine(name, MyoonType.SectionHeading, MyoonColors.TextPrimary, Modifier.semantics { heading() })
@@ -297,24 +277,6 @@ private fun ProblemRow(problem: AutoDjProblem, onDismiss: () -> Unit, modifier: 
     }
 }
 
-/** `mood-chip`: 48 dp pill; pressed = silver. */
-@Composable
-private fun MoodChip(text: String, active: Boolean, onToggle: () -> Unit) {
-    val press = rememberPressSource()
-    Box(
-        Modifier
-            .pressScale(press)
-            .heightIn(min = 48.dp)
-            .then(if (active) Modifier.background(MyoonColors.Primary, CircleShape) else Modifier.glassControl(CircleShape))
-            .clip(CircleShape)
-            .toggleable(value = active, interactionSource = press, indication = LocalIndication.current, role = Role.Switch, onValueChange = { onToggle() })
-            .padding(horizontal = Space.lg),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = MyoonType.LabelMd, color = if (active) MyoonColors.OnPrimary else MyoonColors.TextSecondary)
-    }
-}
-
 /** Base-song chip: 32 dp round cover and title; the chosen one is elevated. */
 @Composable
 private fun SeedChip(track: Track, chosen: Boolean, onClick: () -> Unit) {
@@ -323,59 +285,17 @@ private fun SeedChip(track: Track, chosen: Boolean, onClick: () -> Unit) {
         Modifier
             .pressScale(press)
             .heightIn(min = 48.dp)
-            .glassControl(CircleShape, fill = if (chosen) MyoonColors.SurfaceElevated else MyoonColors.SurfaceSecondary)
             .clip(CircleShape)
+            .background(if (chosen) MyoonColors.Active else MyoonColors.Card)
             .selectable(selected = chosen, interactionSource = press, indication = LocalIndication.current, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = Space.md, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Artwork(track.artworkUrl, Modifier.size(32.dp), CircleShape)
-        Text(track.title, style = MyoonType.LabelMd, color = if (chosen) MyoonColors.TextPrimary else MyoonColors.TextSecondary, maxLines = 1)
+        OneLine(track.title, MyoonType.LabelMd, if (chosen) MyoonColors.TextPrimary else MyoonColors.TextSecondary, Modifier.widthIn(max = 200.dp))
     }
 }
 
-/** `list-two-line`; the current song has an equalizer over its cover and "Sedang diputar · artis". */
-@Composable
-private fun QueueRow(track: Track, isCurrent: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = Space.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Space.md),
-    ) {
-        Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(Radius.sm)).pressClickable(pressedScale = PressScale.Wide, onClick = onClick),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
-        ) {
-            Box(Modifier.size(48.dp)) {
-                Artwork(track.artworkUrl, Modifier.fillMaxSize(), RoundedCornerShape(if (isCurrent) Radius.sm else Radius.default))
-                if (isCurrent) {
-                    Box(
-                        Modifier.fillMaxSize().background(MyoonColors.Surface.copy(alpha = 0.6f), RoundedCornerShape(Radius.sm)),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Symbols.Equalizer, null, tint = MyoonColors.Primary, modifier = Modifier.size(20.dp)) }
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                OneLine(track.title, MyoonType.SongTitle, if (isCurrent) MyoonColors.Primary else MyoonColors.TextPrimary)
-                val sub = if (isCurrent) {
-                    stringResource(R.string.autodj_now_playing, track.artist)
-                } else {
-                    track.durationMs?.let { stringResource(R.string.track_subtitle, track.artist, formatDuration(it)) } ?: track.artist
-                }
-                OneLine(sub, MyoonType.ArtistName, MyoonColors.TextSecondary)
-            }
-        }
-        val menu = trackMenu(track)
-        if (menu.isNotEmpty()) {
-            var open by remember { mutableStateOf(false) }
-            Box {
-                IconButton48(Symbols.MoreVert, stringResource(R.string.action_more, track.title), { open = true })
-                MyoonMenu(open, { open = false }, menu)
-            }
-        }
-    }
-}
 
 private const val QUEUE_PREVIEW = 10

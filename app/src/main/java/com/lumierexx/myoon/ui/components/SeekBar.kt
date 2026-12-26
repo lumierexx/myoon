@@ -118,7 +118,7 @@ fun SeekBar(
                 fun band(edge: Color, middle: Color) =
                     Brush.verticalGradient(listOf(edge, middle, edge), size.height / 2 - reach, size.height / 2 + reach)
                 val ahead = band(MyoonColors.TextPrimary.copy(alpha = 0.10f), MyoonColors.TextPrimary.copy(alpha = 0.30f))
-                val done = band(MyoonColors.Primary, playedColor)
+                val done = band(MyoonColors.Silver, playedColor)
                 onDrawBehind {
                     clipRect(left = played) { drawPath(outline, ahead) }
                     clipRect(right = played) { drawPath(outline, done) }

@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.components.SectionHeading
 
 private fun figtree(weight: Int) = Font(
     R.font.figtree,
@@ -28,15 +29,17 @@ private fun style(size: Int, line: Int, weight: Int, tracking: Double) = TextSty
     letterSpacing = tracking.sp,
 )
 
-/** Type tokens of the final design. All in sp so they follow the system font size. */
+/** Type tokens. All in sp so they follow the system font size. */
 object MyoonType {
-    val PageHeading = style(30, 36, 600, -0.4)
-    val LyricActive = style(28, 36, 600, -0.3)
+    val PageHeading = style(34, 38, 700, -1.0)
+    /** Song title on a full-width cover. */
+    val HeroTitle = style(32, 36, 700, -1.0)
+    val LyricActive = style(32, 40, 700, -0.6)
     /** Song title of Pemutar. */
     val PlayerTitle = style(28, 34, 700, -0.7)
-    val SectionHeading = style(20, 26, 600, -0.2)
+    val SectionHeading = style(22, 28, 700, -0.5)
     val TitleLg = style(18, 24, 600, -0.1)
-    val SongTitle = style(15, 20, 500, 0.0)
+    val SongTitle = style(16, 21, 600, -0.1)
     val BodyMd = style(14, 20, 400, 0.0)
     val ArtistName = style(13, 18, 400, 0.0)
     val LabelMd = style(12, 16, 500, 0.1)

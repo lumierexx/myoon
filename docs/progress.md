@@ -572,3 +572,22 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
 - `AppRequestTest` kadang gagal karena tes dan aplikasi memasang pintasan bersamaan di tiruan sistem Robolectric. Tesnya sekarang menunggu pintasan dari aplikasi.
 - Tes `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 105 lulus. Lint 0 error. APK rilis 1.2.0-alpha7 jadi.
 - **Belum diuji di HP:** kelancaran, baterai, dan ketepatan cahaya dengan suara, terutama lewat Bluetooth.
+
+### 1.2 tahap F1: fondasi rombak UI (2026-12-26)
+
+- **Yang berubah:** tiga warna permukaan, lima gaya teks, sampul daftar 56 dp, tanpa garis pemisah, tanpa pinggiran atau kilap pada kartu, chip, dan tombol di halaman. Garis gelombang latar dihapus. Kaca hanya untuk dock, mini player, menu, dan tombol di atas sampul. Aturannya di [desain](design.md).
+- **Cahaya dari sampul:** lagu yang dimuat mewarnai bagian atas semua menu dan Profil. Lagu yang sedang diputar diberi tiga bar bergerak di atas sampulnya.
+- **Diperbaiki saat pemeriksaan di HP uji:** kaca dock di Profil tetap memantulkan posisi awal animasi geser, bukan halamannya; chip lagu dasar di Auto-DJ terlalu lebar; bar 30 gambar per detik membuat scroll tersendat (23 frame terlambat), sekarang mengikuti setiap frame (7).
+- **Kelancaran di HP uji** (`dumpsys gfxinfo`, gerakan yang sama untuk kedua versi):
+
+| Keadaan | alpha7: frame terlambat | alpha8: frame terlambat |
+|---|---|---|
+| Beranda digeser, musik dijeda (3 kali) | 0,18–0,45% | 2,29–2,68% (12–14 dari sekitar 520) |
+| Beranda digeser, musik berjalan | 0,55% (1 kali) | 0,66% dan 0,68% |
+| Pemutar, musik berjalan | 0,00% (3 kali) | 0,00% dan 0,05% |
+
+- **Beranda saat musik dijeda lebih buruk dari patokan.** Pada pengukuran terpisah yang memisahkan jenis frame, 36 dari 41 frame pertama setelah layar diam terlambat, sedangkan saat bergerak 4 dari 1.700. Dugaan: garis latar alpha7 menggambar terus sehingga GPU tidak pernah melambat. Alpha7 belum diukur dengan cara terpisah ini, jadi dugaan itu belum terbukti.
+- **CPU saat layar mati**, satu lagu, pencatatan bentuk suara menyala dan mati bergantian tiap 30 detik: 15,8% berbanding 15,0% dari satu inti (sekitar 70 detik). Pengukuran kedua 15,2% berbanding 13,7%, tetapi layar sempat menyala di tengahnya. Selisihnya kecil dan sampelnya pendek; dampak ke baterai belum diukur.
+- Beban pengukuran memakai build sementara yang tidak disimpan di repo.
+- Tes `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 110 lulus. Lint 0 error. APK rilis 1.2.0-alpha8 jadi.
+- **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, layar pendek, lagu tanpa sampul, sampul putih, layar mati 15 menit, serta Lirik dan antrean dengan warna baru.
