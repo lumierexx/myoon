@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.lyrics
 
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +84,28 @@ class LyricsPeekTest {
             rule.runOnIdle { state.value = LyricsUiState.Ready("b", other) }
             rule.waitForIdle()
             assertEquals("$other", before, peek().size.height)
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun noLineRunsOverTheEdgeWhileTheyChange() {
+        val words = listOf("Satu", "Aku lebih baik berbohong daripada kehilangan kamu malam ini", "Aku kembali ke jalur yang sama seperti dulu lagi, sayang")
+        val position = mutableLongStateOf(0L)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            MyoonTheme { Box(Modifier.background(Color.Black)) { LyricsPeek(LyricsUiState.Ready("a", Lyrics.Synced(words.mapIndexed { i, t -> LyricLine(i * 1_000L, t) })), position, PeekSize.Large, onOpen = {}) } }
+        }
+        rule.mainClock.advanceTimeBy(600)
+        for (at in listOf(1_100L, 2_100L)) {
+            rule.runOnUiThread { position.longValue = at }
+            repeat(40) {
+                rule.mainClock.advanceTimeByFrame()
+                val b = rule.onRoot().captureToImage().asAndroidBitmap()
+                // The page edge is 20 dp; nothing may be drawn in its outer half.
+                val stray = (b.width - 20 until b.width).any { x -> (0 until b.height).any { y -> android.graphics.Color.red(b.getPixel(x, y)) > 24 } }
+                assertFalse("at $at, frame $it", stray)
+            }
         }
     }
 }

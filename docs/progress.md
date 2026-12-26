@@ -679,3 +679,8 @@ CPU dihitung dari satu inti, lagu yang sama. "Lama" adalah alpha11 untuk Pemutar
 - **Tes:** `:core` 147, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 136, semuanya lulus. Lint 0 error.
 - **Usulan nanti:** gelombang dan cahaya latar diam otomatis saat Hemat Baterai Android aktif.
 - **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, layar mati 15 menit.
+
+
+- Gelombang di sampul terang: dulu yang bergerak hanya bayangan abu-abu, karena cahaya tidak terlihat di atas putih. Sekarang warnanya dilukis seperti tinta: warna sampul yang pekat, kuning menjadi oranye hangat, dan biru `#2F6BFF` untuk sampul tanpa warna. Tiga biru dibandingkan dalam gambar; `#1746D1` terlalu mirip bayangan di kartu gelap dan `#4B3FE0` terbaca ungu. Sampul gelap tidak berubah.
+- Lirik satu baris yang panjang tidak lagi melewati tepi kanan saat berganti. Penyebabnya: tulisan kecilnya diperbesar sampai 1,5 kali sambil memudar. Tes barunya gagal di kode lama dan lulus di kode baru.
+- Tes otomatis: `:core` 147, `:provider-youtube` 13 (5 butuh jaringan, dilewati), `:app` 140, semuanya lulus; lint 0 error; APK rilis ditandatangani kunci yang sama. Skema database tidak berubah.

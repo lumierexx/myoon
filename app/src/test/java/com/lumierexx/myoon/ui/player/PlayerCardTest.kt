@@ -567,4 +567,13 @@ class PlayerCardTest {
         rule.mainClock.advanceTimeBy(1_000)
         assertEquals(0, asked)
     }
+
+    @Test
+    fun onAWhiteCoverTheWaveIsBlueAndNotAShadow() {
+        cover = drawn(Color.WHITE, Color.WHITE, Color.WHITE, circle = false)
+        val b = playing("pg-white-wave") { it.fill(0.9f) }
+        // White, grey and black everywhere else: the wave is the only blue down the middle.
+        val blue = (0 until b.height).maxOf { y -> b.getPixel(b.width / 2, y).let { Color.blue(it) - Color.red(it) } }
+        assertTrue("$blue", blue > 100)
+    }
 }

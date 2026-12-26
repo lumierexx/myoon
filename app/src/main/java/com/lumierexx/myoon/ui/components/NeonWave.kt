@@ -104,9 +104,9 @@ internal class WavePen(private val arc: ArcTrack) {
     /**
      * [heights] ([SoundWave]) along the arc, mostly to its inside. The light makes way for the dot
      * at [fraction], and lies low while a finger is on the bar ([swell]). On a cover that is
-     * bright there ([rim]) light cannot be seen, so its soft shadow moves instead.
+     * [bright] there light cannot be seen, so the colour is laid on like ink ([inkOf]).
      */
-    fun draw(scope: DrawScope, heights: FloatArray, fraction: Float, color: Color, swell: Float, rim: Float) {
+    fun draw(scope: DrawScope, heights: FloatArray, fraction: Float, color: Color, swell: Float, bright: Float) {
         val dotRoom = with(scope) { DOT_ROOM.toPx() }
         val inside = with(scope) { INSIDE.toPx() }
         val outside = with(scope) { OUTSIDE.toPx() }
@@ -119,18 +119,17 @@ internal class WavePen(private val arc: ArcTrack) {
         }
         if (top < 0.004f) return
         val canvas = scope.drawContext.canvas.nativeCanvas
-        val bright = ((rim - 0.5f) / 0.4f).coerceIn(0f, 1f)
-        val bed = BED + (BRIGHT_BED - BED) * bright
+        val bed = BED * (1f - bright)
         val dark = MyoonColors.Surface.toArgb() and RGB
-        mesh(inside * (1.25f - 0.6f * bright), 0f) { _, share -> argb(dark, bed * share) }
+        mesh(inside * 1.25f, 0f) { _, share -> argb(dark, bed * share) }
         canvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, points.size, points, 0, null, 0, colors, 0, indices, 0, indices.size, shade)
         val lit = color.toArgb() and RGB
-        mesh(inside * (1f - 0.7f * bright), outside) { c, share ->
+        mesh(inside, outside) { c, share ->
             // Bright where the song has been, dimmer where it is still going.
             val played = ((fraction - c / (COLUMNS - 1f)) * along / dotRoom + 0.5f).coerceIn(0f, 1f)
-            argb(lit, share * (AHEAD + (PLAYED - AHEAD) * played) * (1f - 0.55f * bright))
+            argb(lit, share * (AHEAD + (PLAYED - AHEAD) * played))
         }
-        canvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, points.size, points, 0, null, 0, colors, 0, indices, 0, indices.size, light)
+        canvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, points.size, points, 0, null, 0, colors, 0, indices, 0, indices.size, if (bright > 0.5f) shade else light)
     }
 
     /** Rows from [inside] px above the line, over the line itself, to [outside] px below it. */
@@ -181,7 +180,6 @@ internal class WavePen(private val arc: ArcTrack) {
         val ROWS = REACH.size
 
         const val BED = 0.35f
-        const val BRIGHT_BED = 0.46f
         const val PLAYED = 1f
         const val AHEAD = 0.78f
     }

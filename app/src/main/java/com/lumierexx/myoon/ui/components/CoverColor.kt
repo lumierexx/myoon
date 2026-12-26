@@ -12,6 +12,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
@@ -52,6 +54,34 @@ internal fun neonOf(accent: Color): Color {
     android.graphics.Color.colorToHSV(accent.toArgb(), hsv)
     return Color.hsv(hsv[0], hsv[1].coerceIn(0.55f, 0.75f), 1f)
 }
+
+/**
+ * [neon] for a bright cover, [bright] of the way (0..1): light cannot be seen on white, a strong
+ * deep colour can. A cover without a colour of its own gets [PlainInk].
+ */
+internal fun inkOf(neon: Color, bright: Float): Color {
+    if (bright <= 0f) return neon
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(neon.toArgb(), hsv)
+    var ink = PlainInk
+    if (hsv[1] >= 0.15f) {
+        // A deep yellow is a muddy olive: a warm orange instead.
+        val hue = if (hsv[0] in 28f..75f) 28f else hsv[0]
+        // Green and cyan are bright by nature: deeper until they stand out from white.
+        var value = 0.95f
+        do {
+            ink = Color.hsv(hue, 0.92f, value)
+            value -= 0.05f
+        } while (ink.luminance() > 0.30f && value >= 0.6f)
+    }
+    return lerp(neon, ink, bright)
+}
+
+/** Deep enough to stand out from white; a light blue would drown in it. */
+private val PlainInk = Color(0xFF2F6BFF)
+
+/** How far a cover whose lower edge is this bright ([CoverLight.rim]) needs ink instead of light. */
+internal fun inkShare(rim: Float): Float = ((rim - 0.5f) / 0.2f).coerceIn(0f, 1f)
 
 /** The colour [rememberCoverAccent] is on its way to; changes once per cover, never per frame. */
 @Composable

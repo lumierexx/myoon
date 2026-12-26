@@ -117,9 +117,11 @@ internal fun NeonSeekBar(
             .drawWithCache {
                 val arc = track(size)
                 val pen = if (wave != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WavePen(arc) else null
+                val bright = inkShare(rim)
                 onDrawBehind {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pen != null && wave != null && wave.frame > 0) pen.draw(this, wave.sound.heights, shown(), color(), swell.value, rim)
-                    neon(arc, shown(), color(), swell.value)
+                    val glow = inkOf(color(), bright)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pen != null && wave != null && wave.frame > 0) pen.draw(this, wave.sound.heights, shown(), glow, swell.value, bright)
+                    neon(arc, shown(), glow, swell.value)
                 }
             },
     )

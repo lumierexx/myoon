@@ -200,7 +200,9 @@ private fun DrawScope.draw(line: SetLine, y: Float, lit: Float, alpha: Float) {
     if (line.same) {
         text(line.large, grown, alpha * lerp(QUIET, 1f, lit))
     } else {
-        text(line.small, grown / line.ratio, alpha * QUIET * (1f - lit))
+        // Grows only as far as there is room: a long row would run over the edge of the screen.
+        val room = if (line.small.size.width > 0) size.width / line.small.size.width else 1f
+        text(line.small, minOf(grown / line.ratio, maxOf(room, 1f)), alpha * QUIET * (1f - lit))
         text(line.large, grown, alpha * lit)
     }
 }
