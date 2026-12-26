@@ -39,6 +39,7 @@ import com.lumierexx.myoon.playback.PlaybackService
 import com.lumierexx.myoon.playback.SessionContract
 import com.lumierexx.myoon.playback.toMediaItem
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -361,9 +362,36 @@ class ForeignControlTest {
         assertTrue(player.playWhenReady)
     }
 
+    /** After the phone was restarted, and until something plays, Android 10 and 11 know the service only by its name. */
+    @Test
+    @Config(sdk = [30])
+    fun aHeadsetStillPlaysAfterThePhoneWasRestarted() {
+        fun pressed(code: Int) = started(key(code).setClass(context, PlaybackService::class.java).putExtra(Intent.EXTRA_PACKAGE_NAME, "android").fromAnotherApp())
+        pressed(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        pressed(KeyEvent.KEYCODE_MEDIA_NEXT)
+        assertFalse(player.playWhenReady)
+        assertEquals(0, player.currentMediaItemIndex)
+        assertTrue("Android closes the app otherwise", shadowOf(service).isForegroundStopped)
+        // An object beside the key: another app. Nothing is built, nothing plays.
+        Planted.built = 0
+        for (unknown in listOf(false, true)) started(key(KeyEvent.KEYCODE_MEDIA_PLAY).putExtra("x", Planted()).fromAnotherApp(unknown))
+        assertEquals(0, Planted.built)
+        assertFalse(player.playWhenReady)
+
+        pressed(KeyEvent.KEYCODE_HEADSETHOOK)
+        assertTrue(player.playWhenReady)
+        repeat(500) { if (!player.isPlaying) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) } }
+        assertTrue(player.isPlaying)
+        player.pause()
+        settle()
+        // From now on Android has the session, so this is another app.
+        pressed(KeyEvent.KEYCODE_MEDIA_PLAY)
+        assertFalse(player.playWhenReady)
+    }
+
     /** Android 8 to 11 send a headset's button straight to the service, with an intent the session prepared. */
     @Test
-    @Config(sdk = [26])
+    @Config(sdk = [26, 30])
     fun theHeadsetButtonOfAnOlderAndroidWorks() {
         val prepared = PlaybackPendingIntentBuilder.createMediaButtonIntent(context, Player.COMMAND_PLAY_PAUSE, null, session.id, PlaybackService::class.java)
         val button = PendingIntent.getForegroundService(context, 0, prepared, PendingIntent.FLAG_NO_CREATE)

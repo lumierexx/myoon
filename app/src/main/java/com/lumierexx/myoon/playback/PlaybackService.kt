@@ -39,6 +39,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.lumierexx.myoon.AppGraph
 import com.lumierexx.myoon.MainActivity
+import com.lumierexx.myoon.OutsideIntent
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.discover.AutoDj
@@ -92,6 +93,8 @@ class PlaybackService : MediaLibraryService() {
     private val networkResume = NetworkResume(now = SystemClock::elapsedRealtime)
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var recordedItemId: String? = null
+    /** Whether anything was heard since the service is there. */
+    private var played = false
 
     /** Song continued by [SessionCallback.onPlaybackResumption]: already in the history. */
     private var continuedItemId: String? = null
@@ -172,6 +175,7 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
+                    played = true
                     networkResume.onPlaying()
                     resumeWaitMs = RESUME_CHECK_MS
                     recordCurrentPlay()
@@ -392,12 +396,16 @@ class PlaybackService : MediaLibraryService() {
 
     /**
      * Any app can start this service. Only a start that carries the [SessionId] counts: the buttons Media3 makes,
-     * and [PlayButtonReceiver]. Of any other, nothing is read.
+     * and [PlayButtonReceiver]. Any other does nothing.
+     *
+     * Except "play" on a headset after the phone was restarted: until something plays, Android 10 and 11 know the
+     * service only by its name. Another app could send that too, but then it can press Android's own media key as well.
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val own = intent?.data == SessionId.address(this)
         if (intent != null && !own && !isPlaybackOngoing) answerForegroundStart()
-        return super.onStartCommand(intent.takeIf { own }, flags, startId)
+        val headset = intent != null && !own && !played && Build.VERSION.SDK_INT in 29..30 && OutsideIntent.isPlay(intent)
+        return super.onStartCommand(if (headset) SessionId.playButton(this) else intent.takeIf { own }, flags, startId)
     }
 
     /** Media3 starts the service itself, to play in the foreground. */
@@ -505,7 +513,11 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
-        /** Android passes on the keys of headsets, and those any app sends. True: done with, so nothing happens. */
+        /**
+         * Android passes on the keys of headsets, and those any app sends. True: done with, so nothing happens.
+         * This stops apps that say who they are. Android believes one that claims to be the system, and sends the
+         * keys of any app here while Myōon is closed; only Android could change that.
+         */
         override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean =
             !apps.has(controllerInfo.uid, controllerInfo.packageName)
 

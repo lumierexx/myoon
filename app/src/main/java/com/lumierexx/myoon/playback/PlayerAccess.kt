@@ -3,6 +3,7 @@ package com.lumierexx.myoon.playback
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Binder
@@ -10,6 +11,7 @@ import android.os.IBinder
 import android.os.IInterface
 import android.os.Parcel
 import android.os.Process
+import android.view.KeyEvent
 import androidx.annotation.OptIn
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
@@ -58,6 +60,11 @@ internal object SessionId {
     @OptIn(UnstableApi::class)
     fun address(context: Context): Uri =
         PlaybackPendingIntentBuilder.createMediaButtonIntent(context, Player.COMMAND_PLAY_PAUSE, null, of(context), PlaybackService::class.java).data!!
+
+    /** "Play" as one of Myōon's own buttons sends it. */
+    @OptIn(UnstableApi::class)
+    fun playButton(context: Context): Intent = Intent(Intent.ACTION_MEDIA_BUTTON, address(context), context, PlaybackService::class.java)
+        .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
 }
 
 /**

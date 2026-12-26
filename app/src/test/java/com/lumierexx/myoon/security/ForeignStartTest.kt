@@ -6,11 +6,13 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Binder
+import android.os.Build
 import android.os.Looper
 import android.os.Parcel
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.MainActivity
+import com.lumierexx.myoon.OutsideIntent
 import com.lumierexx.myoon.playback.PlaybackService
 import java.io.ObjectInputStream
 import java.io.Serializable
@@ -92,8 +94,19 @@ class ForeignStartTest {
     @Test
     @Config(sdk = [26, 31, 36])
     fun sharedTextIsReadWithoutTheRest() {
+        // Before Android 13 a text cannot be told apart from an object beside it, so there nothing is taken.
+        val text = if (Build.VERSION.SDK_INT < 33) null else share.getStringExtra(Intent.EXTRA_TEXT)!!
+        assertEquals(text, OutsideIntent.cleaned(share.toMyoon()).getStringExtra(Intent.EXTRA_TEXT))
         opened(share.toMyoon())
         assertEquals(0, Planted.built)
+    }
+
+    /** What an ordinary share brings, with things of Android's own beside it. */
+    @Test
+    @Config(sdk = [26, 31, 36])
+    fun anOrdinaryShareIsRead() {
+        val sent = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, "https://youtu.be/dQw4w9WgXcQ").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://x/1"))
+        assertEquals("https://youtu.be/dQw4w9WgXcQ", OutsideIntent.cleaned(sent.fromAnotherApp()).getStringExtra(Intent.EXTRA_TEXT))
     }
 
     /** Any app can share an object only it knows. */
