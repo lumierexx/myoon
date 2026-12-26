@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.home
 
+import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -333,7 +334,7 @@ private fun QuickTileView(tile: QuickTile, modifier: Modifier, onClick: () -> Un
             }
             is QuickTile.OfTrack -> {
                 Artwork(tile.track.artworkUrl, art, flat)
-                tile.track.title
+                tile.track.shown.title
             }
         }
         OneLine(title, MyoonType.LabelMd, MyoonColors.TextPrimary, Modifier.weight(1f))
@@ -359,8 +360,8 @@ private fun RecentShelf(title: String, tracks: List<Track>, modifier: Modifier, 
                 ) {
                     Artwork(t.artworkUrl, Modifier.size(132.dp), RoundedCornerShape(Radius.cover))
                     Column {
-                        OneLine(t.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
-                        OneLine(t.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                        OneLine(t.shown.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                        OneLine(t.shown.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
                     }
                 }
             }
@@ -372,9 +373,10 @@ private fun RecentShelf(title: String, tracks: List<Track>, modifier: Modifier, 
 @Composable
 private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, modifier: Modifier, onPlay: () -> Unit) {
     val env = LocalLibrary.current
+    val name = track.shown
     Column(modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.md)) {
         SectionHeading(stringResource(R.string.home_similar_to, artist.name))
-        val playLabel = stringResource(R.string.action_play_track, track.title)
+        val playLabel = stringResource(R.string.action_play_track, name.title)
         Row(Modifier.fillMaxWidth().card().height(IntrinsicSize.Min)) {
             val press = rememberPressSource()
             Box(
@@ -390,14 +392,14 @@ private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, m
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    Text(track.title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    OneLine(track.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                    Text(name.title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    OneLine(name.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = Space.sm), horizontalArrangement = Arrangement.End) {
                     if (env != null) {
                         IconButton48(
                             if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
-                            stringResource(if (liked) R.string.action_unlike_a11y else R.string.action_like_a11y, track.title),
+                            stringResource(if (liked) R.string.action_unlike_a11y else R.string.action_like_a11y, name.title),
                             { env.actions.toggleLiked(track) },
                             tint = if (liked) MyoonColors.Primary else MyoonColors.TextSecondary,
                         )
@@ -482,7 +484,7 @@ private fun ArtistShelf(artists: List<FavoriteArtist>, modifier: Modifier, onArt
 private fun ContinueRow(item: ContinueItem, positionMs: Long, isCurrent: Boolean, onClick: () -> Unit) {
     val t = item.track
     val remaining = ((t.durationMs ?: 0L) - positionMs).coerceAtLeast(0L)
-    val source = t.album?.takeIf { it.isNotBlank() } ?: t.artist
+    val source = t.album?.takeIf { it.isNotBlank() } ?: t.shown.artist
     TrackRow(
         track = t,
         onClick = onClick,

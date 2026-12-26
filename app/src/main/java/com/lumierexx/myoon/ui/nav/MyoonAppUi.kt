@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.nav
 
+import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.runtime.derivedStateOf
 import com.lumierexx.myoon.ui.player.pullCard
 import com.lumierexx.myoon.ui.player.PullDown
@@ -394,7 +395,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 lyricsOpen = true
             }
             override fun openArtist() {
-                vm.state.value.current?.artist?.takeIf { it.isNotBlank() }?.let { openArtist(it) }
+                vm.state.value.current?.shown?.artist?.takeIf { it.isNotBlank() }?.let { openArtist(it) }
             }
         }
     }
@@ -641,7 +642,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         tab = it
                     },
                     miniPlayer = current?.let {
-                        MiniPlayerState(it.title, it.artist, it.artworkUrl, state.isPlaying || state.isLoading, state.isBuffering, state.waitingForNetwork)
+                        MiniPlayerState(it.shown.title, it.shown.artist, it.artworkUrl, state.isPlaying || state.isLoading, state.isBuffering, state.waitingForNetwork)
                     },
                     onTogglePlay = vm::togglePlay,
                     onNext = vm::next,

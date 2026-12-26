@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.components.shown
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -16,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,16 +36,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.CoverGlow
 import com.lumierexx.myoon.ui.components.DeviceSongProblem
-import com.lumierexx.myoon.ui.components.LiquidGlass
-import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.components.PressScale
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.pressClickable
-import com.lumierexx.myoon.ui.components.rememberPageBackdrop
 import com.lumierexx.myoon.ui.components.screenOver
 import com.lumierexx.myoon.ui.library.MyoonSheet
 import com.lumierexx.myoon.ui.library.SheetFrame
@@ -53,7 +49,6 @@ import com.lumierexx.myoon.ui.library.SheetRow
 import com.lumierexx.myoon.ui.lyrics.PeekSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
-import dev.chrisbanes.haze.rememberHazeState
 
 /** Callbacks of the Pemutar screen. */
 interface PlayerActions {
@@ -121,11 +116,6 @@ fun PlayerScreen(
     val swipe = remember(state.currentIndex, current?.mediaId) { CoverSwipe() }
     val scrub = rememberScrub()
 
-    // Liquid glass: the capsule refracts the moving background, the round buttons the cover.
-    val outerGlass = LocalGlass.current
-    val liquidOn = LiquidGlass.available(outerGlass.lightMode) && outerGlass.liquid != null
-    val backgroundBackdrop = rememberPageBackdrop()
-    val coverBackdrop = rememberPageBackdrop()
     val ui = PlayerUi(
         state = state,
         position = position,
@@ -136,8 +126,6 @@ fun PlayerScreen(
         scrub = scrub,
         open = { motion?.progress ?: 1f },
         coverStart = { motion?.coverStart },
-        coverHaze = rememberHazeState(),
-        coverBackdrop = if (liquidOn) coverBackdrop else null,
         onOptions = { sheet = Sheet.Options },
         onTimer = { sheet = Sheet.Timer },
     )
@@ -145,25 +133,18 @@ fun PlayerScreen(
     BoxWithConstraints(
         modifier.fillMaxSize().background(MyoonColors.Surface).screenOver(stringResource(R.string.player_screen)).onPlaced { whole = it },
     ) {
-        Box(Modifier.matchParentSize().then(if (liquidOn) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
-            // The cover's colours behind everything, dark enough for text by themselves.
-            CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize(), beat = beat)
-        }
-        // Pemutar covers the menus: blurring them would show their ghost through the capsule.
-        CompositionLocalProvider(
-            LocalGlass provides outerGlass.copy(hazeState = null, liquid = if (liquidOn) backgroundBackdrop else null, lens = false),
-        ) {
-            ArcPlayer(
-                ui,
-                screen = DpSize(maxWidth, maxHeight),
-                modifier = if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier,
-            ) { size ->
-                Box(
-                    Modifier.onGloballyPositioned { lines ->
-                        whole?.takeIf { it.isAttached }?.let { onLyricsPlaced(it.localBoundingBoxOf(lines, clipBounds = false)) }
-                    },
-                ) { lyrics(size) }
-            }
+        // The cover's colours behind everything, dark enough for text by themselves.
+        CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize(), beat = beat)
+        ArcPlayer(
+            ui,
+            screen = DpSize(maxWidth, maxHeight),
+            modifier = if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier,
+        ) { size ->
+            Box(
+                Modifier.onGloballyPositioned { lines ->
+                    whole?.takeIf { it.isAttached }?.let { onLyricsPlaced(it.localBoundingBoxOf(lines, clipBounds = false)) }
+                },
+            ) { lyrics(size) }
         }
     }
 
@@ -225,6 +206,6 @@ private fun TimerList(active: SleepTimer?, onPick: (SleepTimerOption) -> Unit) {
 /** Shares the public YouTube Music link of the track (the text only, no audio). */
 private fun shareTrack(context: Context, entry: QueueEntry) {
     val url = entry.shareUrl ?: return
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${entry.title} · ${entry.artist}\n$url")
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${entry.shown.title} · ${entry.shown.artist}\n$url")
     context.startActivity(Intent.createChooser(send, context.getString(R.string.share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

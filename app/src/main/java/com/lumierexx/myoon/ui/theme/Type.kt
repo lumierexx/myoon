@@ -36,20 +36,19 @@ object MyoonType {
     /** Song title on a full-width cover. */
     val HeroTitle = style(32, 36, 700, -1.0)
     val LyricActive = style(32, 40, 700, -0.6)
-    /** Song title of Pemutar. */
-    val PlayerTitle = style(28, 34, 700, -0.7)
+    /** Song title of Pemutar: the lyrics below it are larger. */
+    val PlayerTitle = style(22, 28, 700, -0.4)
     val PlayerArtist = style(15, 20, 500, 0.0)
     /** The time while Pemutar's seek bar is dragged. */
     val ScrubTime = style(56, 56, 700, -1.5).copy(fontFeatureSettings = "tnum")
     /**
-     * The sung lines in Pemutar, and on a short screen. Line height in em: these stand in rows of
-     * a fixed height, and with a large system text size Android grows sp line heights less than
-     * the letters, which would cut them.
+     * The sung lines in Pemutar. Line height in em: they stand in a place of fixed
+     * height, and with a large system text size Android grows sp line heights less than the
+     * letters, which would cut them.
      */
-    val LyricLine = style(22, 29, 700, -0.4).copy(lineHeight = 1.32.em)
-    /** On a tall screen, where the cover leaves room. */
-    val LyricLineLarge = style(24, 32, 700, -0.4).copy(lineHeight = 1.32.em)
-    val LyricLineSmall = style(19, 25, 700, -0.3).copy(lineHeight = 1.32.em)
+    val LyricLineLarge = style(30, 36, 700, -0.6).copy(lineHeight = 1.2.em, letterSpacing = (-0.02).em)
+    val LyricLine = LyricLineLarge.copy(fontSize = 26.sp)
+    val LyricLineSmall = LyricLineLarge.copy(fontSize = 22.sp)
     val SectionHeading = style(22, 28, 700, -0.5)
     val TitleLg = style(18, 24, 600, -0.1)
     val SongTitle = style(16, 21, 600, -0.1)

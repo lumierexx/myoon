@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,6 +54,7 @@ internal fun QueueList(state: PlayerUiState, actions: PlayerActions, modifier: M
     LazyColumn(Modifier.weight(1f), rememberLazyListState((state.currentIndex - 1).coerceAtLeast(0))) {
         itemsIndexed(state.queue, key = { i, e -> "$i:${e.mediaId}" }) { i, entry ->
             val isCurrent = i == state.currentIndex
+            val name = entry.shown
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = Space.sm),
                 verticalAlignment = Alignment.CenterVertically,
@@ -68,11 +70,11 @@ internal fun QueueList(state: PlayerUiState, actions: PlayerActions, modifier: M
                 ) {
                     SongCover(entry.artworkUrl, isCurrent)
                     Column(Modifier.weight(1f)) {
-                        OneLine(entry.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
-                        OneLine(entry.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                        OneLine(name.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                        OneLine(name.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
                     }
                 }
-                IconButton48(Symbols.Close, stringResource(R.string.queue_remove, entry.title), { actions.removeQueueItem(i) }, iconSize = 18.dp)
+                IconButton48(Symbols.Close, stringResource(R.string.queue_remove, name.title), { actions.removeQueueItem(i) }, iconSize = 18.dp)
             }
         }
     }

@@ -81,8 +81,9 @@ object CoverLight {
     private fun lit(h: Hue): Int {
         // A dark orange or yellow is what we call brown or olive: moved towards a glowing red-orange.
         val warm = h.hue in WARM..WARM_END
-        val hue = if (warm) GLOW + (h.hue - WARM) * 0.12 else h.hue
-        val saturation = if (warm) 1.0 else h.saturation.coerceIn(clearness(h.chroma), 0.92)
+        // The eye takes a dark violet for blue: moved a little towards purple it looks like the cover.
+        val hue = if (warm) GLOW + (h.hue - WARM) * 0.12 else if (h.hue in VIOLET..VIOLET_END) h.hue + 9 else h.hue
+        val saturation = if (warm) 1.0 else h.saturation.coerceIn(clearness(h.chroma), 0.86)
         val full = CoverAccent.fromHsv(hue, saturation, 1.0)
         val own = luminance(full)
         val target = (h.luminance * LIFT).coerceIn(MIN_LUMINANCE, MAX_LUMINANCE)
@@ -93,7 +94,7 @@ object CoverLight {
     }
 
     /** Least saturation of a tone: full colour for clear covers, a softer one for pastel covers. */
-    private fun clearness(chroma: Double) = 0.5 + 0.28 * ((chroma - MIN_CHROMA) / 0.12).coerceIn(0.0, 1.0)
+    private fun clearness(chroma: Double) = 0.42 + 0.2 * ((chroma - MIN_CHROMA) / 0.12).coerceIn(0.0, 1.0)
 
     /** The colour of these linear [channel]s (by shift), dimmed from [start] until the quietest text is readable on it. */
     private inline fun readable(start: Double, channel: (shift: Int) -> Double): Int {
@@ -177,6 +178,8 @@ object CoverLight {
     private const val WARM = 11.0
     private const val WARM_END = 62.0
     private const val GLOW = 18.0
+    private const val VIOLET = 238.0
+    private const val VIOLET_END = 282.0
     /** Dark covers shine a little brighter than they are, or nothing would be seen. */
     private const val LIFT = 1.5
     private const val MIN_LUMINANCE = 0.018

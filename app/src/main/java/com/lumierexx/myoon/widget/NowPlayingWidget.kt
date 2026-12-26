@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.widget
 
+import com.lumierexx.myoon.ui.components.shownName
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -162,8 +163,9 @@ class NowPlayingWidget : AppWidgetProvider() {
 
         internal fun views(context: Context, layout: Int, state: NowPlayingState?, cover: Cover?): RemoteViews =
             RemoteViews(context.packageName, layout).apply {
-                setTextViewText(R.id.widget_title, state?.title ?: context.getString(R.string.app_name))
-                setTextViewText(R.id.widget_artist, state?.artist ?: context.getString(R.string.widget_empty))
+                val name = state?.let { shownName(it.title, it.artist) }
+                setTextViewText(R.id.widget_title, name?.title ?: context.getString(R.string.app_name))
+                setTextViewText(R.id.widget_artist, name?.artist ?: context.getString(R.string.widget_empty))
                 if (cover != null) setImageViewBitmap(R.id.widget_cover, cover.bitmap) else setImageViewResource(R.id.widget_cover, R.drawable.widget_no_cover)
                 // The cover's colour falls over the dark surface from the left, like Pemutar's.
                 setInt(R.id.widget_glow, "setColorFilter", cover?.accent ?: context.getColor(R.color.widget_silver))

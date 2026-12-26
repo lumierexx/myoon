@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import com.lumierexx.myoon.core.discover.CoverCrop
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
@@ -83,10 +84,14 @@ internal class CoverPixels(val argb: IntArray, val width: Int, val height: Int)
 
 /** Loads [url] with at most [px] pixels to a side; null when it cannot be had. */
 internal suspend fun coverPixels(context: Context, url: String, px: Int): CoverPixels? {
-    val request = ImageRequest.Builder(context).data(url).size(px, px).allowHardware(false).build()
+    val request = ImageRequest.Builder(context).data(url).size(px * 4, px * 4).allowHardware(false).build()
     val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return null
     return withContext(Dispatchers.Default) {
-        val bitmap = image.toBitmap()
+        var bitmap = image.toBitmap()
+        // Loaded larger and brought down by halves: one big step skips pixels, and thin writing turns into noise.
+        while (maxOf(bitmap.width, bitmap.height) >= px * 2 && minOf(bitmap.width, bitmap.height) >= 2) {
+            bitmap = Bitmap.createScaledBitmap(bitmap, bitmap.width / 2, bitmap.height / 2, true)
+        }
         val side = maxOf(bitmap.width, bitmap.height)
         val small = if (side > px) {
             Bitmap.createScaledBitmap(bitmap, (bitmap.width * px / side).coerceAtLeast(1), (bitmap.height * px / side).coerceAtLeast(1), true)
@@ -139,6 +144,22 @@ internal fun rememberCoverFrame(address: String?): CoverFrame {
         value = withContext(Dispatchers.Default) { CoverFrame.detect(pixels.argb, pixels.width, pixels.height) }.also { frames.put(address, it) }
     }
     return frame
+}
+
+/** Crops already worked out, like [frames]. */
+private val crops = LruCache<String, CoverCrop>(64)
+
+/** Where the writing is in the picture at [address]; null until that is known, or when it cannot be told. */
+@Composable
+internal fun rememberCoverCrop(address: String?): CoverCrop? {
+    val context = LocalContext.current
+    val crop by produceState(address?.let(crops::get), address) {
+        value = address?.let(crops::get)
+        if (address == null || value != null) return@produceState
+        val pixels = coverPixels(context, address, FRAME_SAMPLE) ?: return@produceState
+        value = withContext(Dispatchers.Default) { CoverCrop.of(pixels.argb, pixels.width, pixels.height) }?.also { crops.put(address, it) }
+    }
+    return crop
 }
 
 private const val SAMPLE = 32

@@ -62,7 +62,7 @@ internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifi
     val tall = if (roomy) minOf(screen.height * 0.5f, screen.height - 210.dp - 240.dp * fontScale, 540.dp) else 0.dp
     val cover = maxOf(minOf(screen.height * 0.46f, screen.height - 360.dp).coerceIn(240.dp, 480.dp), tall)
     val peek = when {
-        !roomy -> PeekSize.Small
+        !roomy || fontScale >= 1.6f -> PeekSize.Small
         screen.height >= 840.dp && fontScale < 1.3f -> PeekSize.Large
         else -> PeekSize.Medium
     }
@@ -161,18 +161,18 @@ private fun Shade(ui: PlayerUi, shape: Shape) = Spacer(
         .clip(shape)
         .drawWithCache {
             val r = size.width * ARC
-            val band = 72.dp.toPx() / r
+            val band = 40.dp.toPx() / r
             val rim = Brush.radialGradient(
                 1f - band to Color.Transparent,
-                1f - band / 2 to MyoonColors.Surface.copy(alpha = 0.18f),
-                1f to MyoonColors.Surface.copy(alpha = 0.62f),
+                1f - band / 2 to MyoonColors.Surface.copy(alpha = 0.10f),
+                1f to MyoonColors.Surface.copy(alpha = 0.42f),
                 center = Offset(size.width / 2, size.height - r),
                 radius = r,
             )
             val top = Brush.verticalGradient(
                 0f to MyoonColors.Surface.copy(alpha = 0.42f),
                 1f to Color.Transparent,
-                endY = 120.dp.toPx(),
+                endY = 104.dp.toPx(),
             )
             onDrawBehind {
                 drawRect(top)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -247,7 +248,7 @@ fun CollectionScreen(
 
             val q = query.trim()
             fun Track.matches() = q.isEmpty() || title.contains(q, true) || artist.contains(q, true)
-            fun sortTracks(list: List<Track>) = if (sort == SortOrder.Name) list.sortedBy { it.title.lowercase(Locale.ROOT) } else list
+            fun sortTracks(list: List<Track>) = if (sort == SortOrder.Name) list.sortedBy { it.shown.title.lowercase(Locale.ROOT) } else list
 
             when (shownFilter) {
                 CollectionFilter.Device -> deviceSection(

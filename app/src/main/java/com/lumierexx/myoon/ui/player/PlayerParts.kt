@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.components.shown
+import com.lumierexx.myoon.ui.components.HeroArtwork
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -47,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,7 +61,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,12 +75,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.stateDescription
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.lumierexx.myoon.R
-import com.lumierexx.myoon.core.model.Covers
 import com.lumierexx.myoon.ui.components.ArcTrack
-import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.DeviceSongProblem
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.LocalGlass
@@ -97,12 +91,9 @@ import com.lumierexx.myoon.ui.components.formatDuration
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberNeon
 import com.lumierexx.myoon.ui.components.rememberReduceMotion
-import com.lumierexx.myoon.ui.components.silverGlass
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -123,8 +114,6 @@ internal class PlayerUi(
     val open: () -> Float,
     /** The mini player's cover, which Pemutar's cover grows out of. */
     val coverStart: () -> Rect?,
-    val coverHaze: HazeState,
-    val coverBackdrop: LayerBackdrop?,
     val onOptions: () -> Unit,
     val onTimer: () -> Unit,
 ) {
@@ -164,47 +153,38 @@ internal fun rememberScrub(): Scrub {
 
 private const val SCRUB_MS = 250
 
-/** The cover of the song and its neighbours, cut to [shape]; what the glass buttons on it refract. */
+/** The cover of the song and its neighbours, cut to [shape]. */
 @Composable
 internal fun PlayerCover(ui: PlayerUi, shape: Shape, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .then(if (ui.coverBackdrop != null) Modifier.layerBackdrop(ui.coverBackdrop) else Modifier)
-            .hazeSource(ui.coverHaze)
-            .clip(shape),
-    ) {
+    Box(modifier.clip(shape)) {
         Box(Modifier.fillMaxSize().growFromMini(ui.open, ui.coverStart)) { SwipeCovers(ui.state, ui.swipe) }
     }
 }
 
-/** Close on the left and the options on the right, glass over the cover. */
+/** What Pemutar's buttons stand on: a soft dark tint and nothing else, no rim and no shadow. */
+private val SmokeOnCover = Modifier.background(MyoonColors.Surface.copy(alpha = 0.42f), CircleShape)
+private val SmokeOnLight = Modifier.background(MyoonColors.Surface.copy(alpha = 0.30f), CircleShape)
+
+/** Close on the left and the options on the right, over the cover. */
 @Composable
 internal fun PlayerTopButtons(ui: PlayerUi, modifier: Modifier = Modifier) {
-    val glass = LocalGlass.current
-    CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = ui.coverHaze, liquid = ui.coverBackdrop, lens = true)) {
-        Row(modifier.fillMaxWidth().then(ui.controls).statusBarsPadding().padding(horizontal = Space.page, vertical = Space.xs), horizontalArrangement = Arrangement.SpaceBetween) {
-            @Composable
-            fun button(icon: ImageVector, label: Int, onClick: () -> Unit) = IconButton48(
-                icon,
-                stringResource(label),
-                onClick,
-                iconSize = 24.dp,
-                tint = MyoonColors.TextPrimary,
-                background = Modifier.silverGlass(CircleShape),
-            )
-            button(Symbols.KeyboardArrowDown, R.string.action_close_player, ui.actions::close)
-            button(Symbols.MoreVert, R.string.action_song_options, ui.onOptions)
-        }
+    Row(modifier.fillMaxWidth().then(ui.controls).statusBarsPadding().padding(horizontal = Space.page, vertical = Space.xs), horizontalArrangement = Arrangement.SpaceBetween) {
+        @Composable
+        fun button(icon: ImageVector, label: Int, onClick: () -> Unit) =
+            IconButton48(icon, stringResource(label), onClick, iconSize = 24.dp, tint = MyoonColors.TextPrimary, background = SmokeOnCover)
+        button(Symbols.KeyboardArrowDown, R.string.action_close_player, ui.actions::close)
+        button(Symbols.MoreVert, R.string.action_song_options, ui.onOptions)
     }
 }
 
-/** Title (at most two lines) and artist, with the heart beside them. */
+/** Title and artist, one line each, with the heart beside them. */
 @Composable
 internal fun SongTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
     val song = ui.state.current ?: return
+    val name = song.shown
     Row(modifier.fillMaxWidth().then(ui.controls), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         Column(Modifier.weight(1f)) {
-            Text(song.title, style = MyoonType.PlayerTitle, color = MyoonColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.androidxHeading())
+            OneLine(name.title, MyoonType.PlayerTitle, MyoonColors.TextPrimary, Modifier.androidxHeading())
             val artistTap = song.artist.isNotBlank() && !song.mediaId.startsWith("local:")
             // A full touch target; the space it needs is the space below the artist anyway.
             Box(
@@ -212,12 +192,12 @@ internal fun SongTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
                     .defaultMinSize(48.dp, 48.dp)
                     .then(if (artistTap) Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = ui.actions::openArtist) else Modifier),
             ) {
-                OneLine(song.subtitle, MyoonType.PlayerArtist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = 2.dp))
+                OneLine(listOfNotNull(name.artist.ifBlank { null }, song.album?.ifBlank { null }).joinToString(" · "), MyoonType.PlayerArtist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = 2.dp))
             }
         }
         IconButton48(
             if (ui.liked) Symbols.FavoriteFilled else Symbols.Favorite,
-            stringResource(if (ui.liked) R.string.action_unlike_a11y else R.string.action_like_a11y, song.title),
+            stringResource(if (ui.liked) R.string.action_unlike_a11y else R.string.action_like_a11y, name.title),
             ui.actions::toggleLiked,
             iconSize = 26.dp,
             tint = MyoonColors.TextPrimary,
@@ -286,13 +266,13 @@ private fun LoadingRing(loading: Boolean, modifier: Modifier) {
 
 private const val LOADING_AFTER_MS = 500L
 
-/** Glass capsule: shuffle, repeat, timer, output and queue. What is on is bright and has a dot. */
+/** Capsule: shuffle, repeat, timer, output and queue. What is on is bright and has a dot. */
 @Composable
 internal fun PlayerCapsule(ui: PlayerUi, height: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val state = ui.state
     Row(
-        modifier.widthIn(max = 300.dp).fillMaxWidth().height(height).then(ui.controls).silverGlass(CircleShape).padding(horizontal = Space.sm),
+        modifier.widthIn(max = 300.dp).fillMaxWidth().height(height).then(ui.controls).then(SmokeOnLight).padding(horizontal = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         @Composable
@@ -394,15 +374,12 @@ private fun SwipeCovers(state: PlayerUiState, swipe: CoverSwipe) {
         val entry = state.queue.getOrNull(index)
         // Same key as neighbour and as current song: its picture is kept, not loaded again.
         key(index, places.count { it.second == index && it.first < side }) {
-            Artwork(
+            HeroArtwork(
                 entry?.artworkUrl,
                 Modifier.fillMaxSize().graphicsLayer {
                     translationX = swipe.offset + side * size.width
                     alpha = if (side == 0 || swipe.offset != 0f) 1f else 0f
                 },
-                RectangleShape,
-                px = Covers.HERO_PX,
-                trimBars = true,
             )
         }
     }

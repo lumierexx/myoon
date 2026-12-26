@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.LocalIndication
 import com.lumierexx.myoon.ui.components.pressScale
 import com.lumierexx.myoon.ui.components.rememberPressSource
@@ -108,7 +109,7 @@ fun trackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList())
         stringResource(R.string.action_add_to_playlist) to { env.actions.addToPlaylist(track) },
     ) + listOfNotNull(
         // Local files have no catalog artist page.
-        (stringResource(R.string.action_open_artist) to { env.actions.openArtist(Mixer.primaryArtist(track.artist)) })
+        (stringResource(R.string.action_open_artist) to { env.actions.openArtist(Mixer.primaryArtist(track.shown.artist)) })
             .takeIf { track.artist.isNotBlank() && !track.id.value.startsWith("local:") },
     ) + extra
 }

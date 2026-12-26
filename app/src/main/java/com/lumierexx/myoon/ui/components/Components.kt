@@ -1,6 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import kotlin.math.roundToInt
+import com.lumierexx.myoon.core.discover.CoverCrop
+import coil3.request.ImageRequest
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.ScaleFactor
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -203,48 +218,112 @@ fun SectionHeading(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, modifier = modifier.androidxHeading())
 }
 
-/**
- * Album art from the provider, or a graphite tile with a note while loading/missing.
- * [trimBars]: enlarge a picture that has black bars in its file until they are out of sight.
- */
+/** Album art from the provider, or a graphite tile with a note while loading/missing. */
 @Composable
-fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.cover), px: Int = Covers.DEFAULT_PX, trimBars: Boolean = false) {
+fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.cover), px: Int = Covers.DEFAULT_PX) {
     val source = rememberCoverSource(url, px)
-    var loaded by remember(url) { mutableStateOf<String?>(null) }
-    val frame = if (trimBars) rememberCoverFrame(loaded) else CoverFrame.WHOLE
-    var picture by remember(url) { mutableStateOf(Size.Zero) }
-    Box(
-        modifier
-            .clip(shape)
-            .background(MyoonColors.SurfaceElevated)
-            .clearAndSetSemantics { },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(20.dp))
+    CoverTile(modifier, shape) {
         source.url?.let { address ->
             key(source.round) {
+                AsyncImage(address, contentDescription = null, contentScale = ContentScale.Crop, onError = { source.onError() }, modifier = Modifier.matchParentSize())
+            }
+        }
+    }
+}
+
+/**
+ * The cover as the background of a large box: black bars in its file are out of sight, and
+ * writing on it is not cut at the sides if a small shift or a slightly smaller picture helps.
+ */
+@Composable
+fun HeroArtwork(url: String?, modifier: Modifier = Modifier) {
+    val source = rememberCoverSource(url, Covers.HERO_PX)
+    var loaded by remember(url) { mutableStateOf<String?>(null) }
+    val frame = rememberCoverFrame(loaded)
+    val crop = rememberCoverCrop(loaded)
+    var picture by remember(url) { mutableStateOf(Size.Zero) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    val place = remember(crop, frame, picture, box) {
+        if (crop == null || frame != CoverFrame.WHOLE || picture == Size.Zero || box == IntSize.Zero) CoverCrop.Place.CENTRE
+        else crop.place(box.width / box.height.toFloat())
+    }
+    CoverTile(modifier.onSizeChanged { box = it }, RectangleShape) {
+        source.url?.let { address ->
+            key(source.round) {
+                // Goes on above a smaller picture, soft: a copy of a few pixels.
+                if (place.scale < 1f) {
+                    val tiny = ImageRequest.Builder(LocalContext.current).data(address).size(TINY_PX).build()
+                    AsyncImage(tiny, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                }
                 AsyncImage(
                     model = address,
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    // The size and place it had while loading must not matter, so both follow [place].
+                    contentScale = remember(place) { ScaledCrop(place.scale) },
+                    alignment = remember(place) { PlacedCrop(place.shift) },
                     onError = { source.onError() },
                     onSuccess = {
                         picture = Size(it.result.image.width.toFloat(), it.result.image.height.toFloat())
                         loaded = address
                     },
-                    modifier = Modifier.matchParentSize().then(
-                        if (frame == CoverFrame.WHOLE) Modifier else Modifier.graphicsLayer {
-                            val zoom = frame.zoom(picture.width, picture.height, size.width, size.height)
-                            scaleX = zoom.scale
-                            scaleY = zoom.scale
-                            translationX = zoom.dx
-                            translationY = zoom.dy
-                        },
-                    ),
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(if (place.scale < 1f) Modifier.fadedTop(1f - place.scale) else Modifier)
+                        .then(
+                            if (frame == CoverFrame.WHOLE) Modifier else Modifier.graphicsLayer {
+                                val zoom = frame.zoom(picture.width, picture.height, size.width, size.height)
+                                scaleX = zoom.scale
+                                scaleY = zoom.scale
+                                translationX = zoom.dx
+                                translationY = zoom.dy
+                            },
+                        ),
                 )
             }
         }
     }
+}
+
+/** Fills the box like [ContentScale.Crop], times [scale]. */
+private class ScaledCrop(private val scale: Float) : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
+        val full = ContentScale.Crop.computeScaleFactor(srcSize, dstSize)
+        // A picture no wider than the box cannot be smaller.
+        val least = dstSize.width / srcSize.width
+        return maxOf(full.scaleX * scale, least).let { ScaleFactor(it, it) }
+    }
+}
+
+/** At the bottom of the box, moved sideways by [shift] of the picture's width. */
+private class PlacedCrop(private val shift: Float) : Alignment {
+    override fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset {
+        val spare = space.width - size.width
+        val x = (spare / 2f - shift * size.width).roundToInt().coerceIn(minOf(spare, 0), maxOf(spare, 0))
+        return IntOffset(x, if (size.height < space.height) space.height - size.height else (space.height - size.height) / 2)
+    }
+}
+
+/** The picture starts [gap] of the height down and comes in softly from there. */
+private fun Modifier.fadedTop(gap: Float) = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val top = size.height * gap
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = top, endY = top + 48.dp.toPx()), blendMode = BlendMode.DstIn)
+    }
+
+private const val TINY_PX = 24
+
+@Composable
+private fun CoverTile(modifier: Modifier, shape: Shape, picture: @Composable BoxScope.() -> Unit) = Box(
+    modifier
+        .clip(shape)
+        .background(MyoonColors.SurfaceElevated)
+        .clearAndSetSemantics { },
+    contentAlignment = Alignment.Center,
+) {
+    Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(20.dp))
+    picture()
 }
 
 /** `mm:ss` with two-digit minutes, as in the design ("03:42"). */
@@ -272,6 +351,7 @@ fun TrackRow(
     subtitle: String? = null,
 ) {
     val nowPlaying = stringResource(R.string.now_playing)
+    val name = track.shown
     Row(
         modifier
             .fillMaxWidth()
@@ -299,14 +379,14 @@ fun TrackRow(
                 }
             }
             Column(Modifier.weight(1f)) {
-                OneLine(track.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                OneLine(name.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
                 // "Artist · Album"; "Artist · 04:42" in a playlist, or when there is no album.
                 val album = track.album?.takeIf { it.isNotBlank() && !showDuration }
                 val second = album ?: track.durationMs?.let(::formatDuration)
                 val sub = when {
                     missing -> stringResource(R.string.device_missing)
                     subtitle != null -> subtitle
-                    else -> second?.let { stringResource(R.string.track_subtitle, track.artist, it) } ?: track.artist
+                    else -> second?.let { stringResource(R.string.track_subtitle, name.artist, it) } ?: name.artist
                 }
                 val openArtist = LocalOpenArtist.current
                 OneLine(
@@ -315,7 +395,7 @@ fun TrackRow(
                     MyoonColors.TextSecondary,
                     // Tapping the artist opens the artist page; the rest of the row plays.
                     if (openArtist != null && subtitle == null && track.artist.isNotBlank() && !track.id.value.startsWith("local:")) {
-                        Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { openArtist(track.artist) }
+                        Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { openArtist(name.artist) }
                     } else Modifier,
                 )
             }
@@ -323,7 +403,7 @@ fun TrackRow(
         if (menu.isNotEmpty()) {
             var open by remember { mutableStateOf(false) }
             Box {
-                IconButton48(Symbols.MoreVert, stringResource(R.string.action_more, track.title), { open = true })
+                IconButton48(Symbols.MoreVert, stringResource(R.string.action_more, name.title), { open = true })
                 MyoonMenu(open, { open = false }, menu)
             }
         }

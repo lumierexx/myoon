@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import com.lumierexx.myoon.ui.components.shown
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -178,7 +179,7 @@ fun LazyListScope.deviceSection(
             q.isEmpty() || s.track.title.contains(q, true) || s.track.artist.contains(q, true) ||
                 s.track.album?.contains(q, true) == true || s.folder?.contains(q, true) == true
         }
-        .let { list -> if (byName) list.sortedBy { it.track.title.lowercase(Locale.ROOT) } else list }
+        .let { list -> if (byName) list.sortedBy { it.track.shown.title.lowercase(Locale.ROOT) } else list }
     if (shown.isEmpty()) {
         item(key = "device-nomatch") {
             Text(

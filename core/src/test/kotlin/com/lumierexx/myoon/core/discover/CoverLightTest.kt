@@ -32,8 +32,8 @@ class CoverLightTest {
         val purple = t.first { near(hue(it.argb), 267.0) < 12 }
         val orange = t.first { near(hue(it.argb), 20.0) < 6 }
         assertTrue("$purple $orange", purple.x < 0.4f && orange.x > 0.6f)
-        // Clear, not muddy.
-        for (tone in t) assertTrue(CoverAccent.toHsl(tone.argb).second > 0.6)
+        // Clear, not muddy; purple about as much as on the cover.
+        for (tone in t) assertTrue("${CoverAccent.toHsl(tone.argb)}", CoverAccent.toHsl(tone.argb).second > 0.5)
     }
 
     @Test

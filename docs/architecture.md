@@ -94,6 +94,9 @@ Acuan: [design.md](design.md).
   - `Mixer` di `:core`: seed (lagu terakhir, paling sering diputar, terakhir disukai), artis favorit (putar = 1, suka = 3), pemilihan bergiliran tanpa lagu yang baru diputar atau disukai, dan maksimal 1 lagu per artis di Pilihan Cepat.
 - **Warna dari sampul:** `CoverAccent` (`:core`) mengambil hue dominan sampul 32×32 dan menurunkannya ke rentang redup desain (saturasi 0,25–0,55, kecerahan 0,58). Sampul abu-abu tetap silver. Warna ini dipakai untuk cahaya di atas halaman, kilau mini player, dan (dicerahkan oleh `rememberNeon`) seek bar neon Pemutar. Tombol dan navigasi tetap putih.
   - `CoverLight` memilih 2–3 warna untuk latar Pemutar dan Lirik, lalu menurunkan terangnya sampai teks paling redup punya kontras 4,6 : 1. `CoverGlow` menggambarnya sebagai gradien radial tanpa blur.
+  - `SongName` (`:core`) membuat judul dan artis untuk tampilan dari judul asli, dan `Track.shown`/`QueueEntry.shown` memakainya di semua layar, widget, dan teks bagikan. Yang disimpan, dicari, dan dicocokkan ke lirik tetap judul asli.
+  - `CoverCrop` mencari tulisan (goresan tipis yang kontras) di contoh 256 px dan memilih geseran serta ukuran gambar yang paling sedikit memotongnya. `HeroArtwork` memakainya untuk sampul Pemutar.
+  - `LyricsPeek` menggambar baris lirik Pemutar di fase gambar; Lirik memakai daftarnya sendiri (`SyncedLines`).
   - `CoverFrame` mencari pita hitam di berkas gambar (contoh 256 px, dua sisi berhadapan, tepi lurus) dan menghitung perbesarannya. Hasilnya disimpan per alamat gambar.
 - **`ui/search`:** `SearchViewModel` memilih keadaan layar dari kondisi:
   - riwayat (`LocalPrefs` di Room, maksimal 20);

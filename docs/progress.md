@@ -635,3 +635,13 @@ Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
   - Sampul berwarna pastel masih mendapat latar abu-abu, padahal neonnya berwarna.
   - Bayangan kapsul dan tombol atas tampak bertepi kotak sekejap saat layar terang kembali setelah digeser.
 - **Belum diuji di HP:** tanda memuat setelah 500 ms (lagunya memuat terlalu cepat; baru dites di laptop), TalkBack, font 1,3 dan 2,0, dan layar mati 15 menit.
+
+### 1.2 tahap F2A, perapian sebelum gelombang (2026-12-26)
+
+- **Judul dan artis bersih** (`SongName`), hanya untuk tampilan. Data, riwayat, dan pencocokan lirik tidak berubah.
+- **Lirik jadi yang utama** di Pemutar: baris aktif 30 sp sampai dua baris, yang lebih panjang dikecilkan. Judul 22 sp satu baris.
+- **Tombol dan kapsul Pemutar** hanya lapisan gelap tembus. Dock tidak berubah.
+- **Warna latar** lebih dekat ke kejenuhan sampul, dan ungu tidak lagi terbaca biru.
+- **Sampul:** bayangan tepi busur 72 → 40 dp dan 62% → 42%; tulisan di gambar lebar tidak terpotong kalau bisa digeser atau dikecilkan sampai 88%.
+- **Tes:** `:core` 133, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 131, semuanya lulus. Lint 0 error.
+- **Dicek di laptop** dengan tiga sampul yang sama seperti alpha10, layar pendek, dan huruf 1,3 dan 2,0. Belum dicek di HP uji.

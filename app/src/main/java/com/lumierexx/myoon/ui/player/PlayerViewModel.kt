@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.components.shown
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
@@ -250,7 +251,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun enqueue(track: Track) = withController { c ->
         c.addMediaItem(track.toMediaItem())
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
-        toast(R.string.queue_added, track.title)
+        toast(R.string.queue_added, track.shown.title)
     }
 
     /** Inserts [track] right after the current one. */
@@ -258,7 +259,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val at = if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1
         c.addMediaItem(at, track.toMediaItem())
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
-        toast(R.string.queue_play_next, track.title)
+        toast(R.string.queue_play_next, track.shown.title)
     }
 
     private fun toast(text: Int, title: String) {

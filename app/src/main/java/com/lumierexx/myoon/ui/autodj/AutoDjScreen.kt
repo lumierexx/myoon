@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.autodj
 
+import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.LocalIndication
 import com.lumierexx.myoon.ui.components.FilterChip
 import com.lumierexx.myoon.ui.components.TrackRow
@@ -234,7 +235,7 @@ private fun StationCard(
                 val name = mood?.let { stringResource(R.string.station_name, stringResource(it.label), stringResource(mood.flavour)) }
                     ?: stringResource(R.string.station_name_plain, stringResource(mood.flavour))
                 OneLine(name, MyoonType.SectionHeading, MyoonColors.TextPrimary, Modifier.semantics { heading() })
-                OneLine(stringResource(R.string.station_base, base.artist, base.title), MyoonType.ArtistName, MyoonColors.TextSecondary)
+                OneLine(stringResource(R.string.station_base, base.shown.artist, base.shown.title), MyoonType.ArtistName, MyoonColors.TextSecondary)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -293,7 +294,7 @@ private fun SeedChip(track: Track, chosen: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Artwork(track.artworkUrl, Modifier.size(32.dp), CircleShape)
-        OneLine(track.title, MyoonType.LabelMd, if (chosen) MyoonColors.TextPrimary else MyoonColors.TextSecondary, Modifier.widthIn(max = 200.dp))
+        OneLine(track.shown.title, MyoonType.LabelMd, if (chosen) MyoonColors.TextPrimary else MyoonColors.TextSecondary, Modifier.widthIn(max = 200.dp))
     }
 }
 

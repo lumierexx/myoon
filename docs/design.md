@@ -8,7 +8,7 @@ Implementasinya ada di `app/src/main/java/com/lumierexx/myoon/ui/`. Token di sin
 
 ## Aturan
 
-1. Kartu, chip, kolom cari, dan tombol di dalam halaman: warna permukaan saja, tanpa garis tepi, kilau, atau bayangan. Kaca hanya untuk yang mengambang: dock, mini player, menu, dan tombol di atas sampul.
+1. Kartu, chip, kolom cari, dan tombol di dalam halaman: warna permukaan saja, tanpa garis tepi, kilau, atau bayangan. Kaca hanya untuk yang mengambang di atas halaman: dock, mini player, dan menu. Tombol di atas sampul dan kapsul Pemutar cukup lapisan gelap tembus (42% dan 30%), tanpa pinggiran dan bayangan.
 2. Tiga tingkat permukaan: latar, kartu, elemen aktif. Di halaman, dua yang terakhir berupa putih tipis tembus cahaya (`Card` 5%, `Active` 11,5%). Di latar polos hasilnya sama dengan nilai solidnya, dan di bawah cahaya sampul kartu tidak pernah lebih gelap dari sekitarnya. Sheet dan dialog solid.
 3. Dua radius: sampul 12 dp, kartu 24 dp. Tombol dan chip berbentuk kapsul.
 4. Tiap layar punya satu judul besar dan satu tombol utama putih. Tombol lain abu-abu.
@@ -48,12 +48,12 @@ Jarak dalam dp:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 4 | 8 | 12 | 16 | 20 | 24 | 32 | 48 |
 
-## Kaca perak (`silverGlass`)
+## Kaca (`silverGlass`: dock, mini player, menu)
 
-- **Lapisan:** blur 28 dp di atas rgba(18,18,22,0.58), kilau gradien 135° (putih .11 → .03 → perak .06), border 1 dp putih .24.
-- **Bayangan:** inner shadow atas putih .30 dan bawah putih .06, drop shadow 0/16/36 hitam .65.
+- **Lapisan:** blur 28 dp di atas rgba(12,12,14,0.55), kilau gradien tipis, border 1 dp putih .17 → .10.
+- **Bayangan:** drop shadow 0/16/36 hitam .65.
 - **Tanpa blur:** di bawah API 31 atau saat **Mode Ringan** aktif, permukaannya jadi #141416 solid.
-- **Pemakaian:** mini player, menu, dan tombol mengambang di Pemutar. Daftar, sheet, dan menu konteks selalu solid.
+- **Pemakaian:** dock, mini player, dan menu. Tombol di Pemutar hanya memakai lapisan gelap tembus tanpa blur.
 
 ## Pola layar
 
@@ -69,13 +69,15 @@ Jarak dalam dp:
 - **Pemutar, tampilan "Busur"** (2A, disetujui pengguna 2026-12-26). Tampilan Orbit dan Polos menyusul di tahap 2C.
   - **Latar:** 2–3 warna sampul, masing-masing di tempatnya sendiri dan tidak dicampur, supaya ungu dan oranye tetap ungu dan oranye. Dua warna yang kuat dan paling berbeda mendapat tempat terbesar. Terangnya dihitung per warna: hampir tidak digelapkan di sampul gelap, ditahan di sampul terang. Oranye dan kuning digeser ke merah-oranye menyala, karena versi gelapnya terbaca cokelat.
   - **Sampul:** 50% tinggi layar kalau teks di bawahnya masih muat, selain itu 46% (240–480 dp), tepi bawahnya busur simetris dengan jari-jari 0,85 kali lebar layar. Digeser ke kiri atau kanan untuk ganti lagu. Pita hitam bawaan gambar dibuang dengan memperbesar isinya; sampul yang memang berlatar hitam dibiarkan utuh.
+  - **Tulisan di sampul** tidak dipotong di sisi: gambar lebar digeser atau dikecilkan (paling kecil 88%) kalau itu membuat tulisannya utuh, dan sisa di atasnya diisi salinan lembut gambar yang sama. Ragu berarti tetap di tengah. Bayangan di tepi busur 40 dp dan paling gelap 42%.
+  - **Judul dan artis bersih** di semua layar: tanpa nama artis di depan dan tanpa "(Official Video)" dan sejenisnya. Remix, Live, Acoustic, Cover, Sped Up, Slowed, Instrumental, dan feat. tetap ada. Ragu berarti judul asli.
   - **Seek bar neon:** mengikuti tepi busur, berhenti 24 dp dari sisi layar. Bagian yang sudah diputar menyala dengan warna sampul, sisanya garis tipis redup, dan titik putih di antaranya. Area sentuhnya 48 dp di sepanjang garis, dan hanya gerakan yang searah garis yang menggeser lagu. Tepi sampul digelapkan supaya garisnya terlihat di sampul putih.
   - **Saat digeser:** waktu tujuan tampil 56 sp di bawah tengah sampul, yang lain meredup, lalu kembali dalam 250 ms.
-  - **Judul:** 28 sp, maksimal 2 baris, rata kiri, artis bisa diketuk, tombol suka di kanannya.
-  - **Lirik:** tiga baris (19, 22, atau 24 sp menurut tinggi layar), yang dinyanyikan di tengah. Baris yang masuk dan keluar memudar, tidak terpotong. Diketuk atau ditarik ke atas membuka Lirik; ditarik ke bawah menutup Pemutar.
+  - **Judul:** 22 sp satu baris, rata kiri, artis bisa diketuk, tombol suka di kanannya.
+  - **Lirik jadi yang utama:** baris yang dinyanyikan 30 sp (26 atau 22 sp di layar pendek dan huruf besar), boleh dua baris. Yang lebih panjang dikecilkan, tidak dipotong. Satu baris di atas dan di bawahnya dua pertiga ukurannya dan redup. Baris yang masuk dan keluar memudar, tidak terpotong. Diketuk atau ditarik ke atas membuka Lirik; ditarik ke bawah menutup Pemutar.
   - **Kontrol:** putar putih 72 dp, sebelumnya dan berikutnya ikon besar tanpa latar. Selama lagu memuat tombolnya tetap jeda; setelah 500 ms muncul busur tipis yang berputar di sekelilingnya (diam di Mode Ringan).
   - **Jarak:** sisa ruang dibagi rata di antara judul, lirik, kontrol, dan kapsul.
-  - **Kapsul kaca:** acak, ulangi, timer, perangkat, antrean. Yang aktif lebih terang dan diberi titik.
+  - **Kapsul:** acak, ulangi, timer, perangkat, antrean. Yang aktif lebih terang dan diberi titik.
   - **Tombol ⋮** di kanan atas sampul: tambah ke playlist, Equalizer, bagikan.
   - Teks paling redup (68%) tetap minimal 4,5 : 1 di atas warna sampul apa pun, termasuk campuran dua warna dan saat bas paling keras (dites).
   - Layar pendek atau font besar: isinya digulir, tidak bertumpuk.

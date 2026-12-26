@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.lyrics
 
+import com.lumierexx.myoon.ui.components.shown
 import com.lumierexx.myoon.core.playback.SoundPrint
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
@@ -20,10 +21,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
@@ -75,8 +72,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.requiredHeight
-import com.lumierexx.myoon.core.discover.CoverLight
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.lyrics.LyricLine
@@ -165,8 +160,8 @@ fun LyricsScreen(
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Artwork(current.artworkUrl, Modifier.size(36.dp), RoundedCornerShape(Radius.sm))
                         Column {
-                            OneLine(current.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
-                            OneLine(current.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                            OneLine(current.shown.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                            OneLine(current.shown.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
                         }
                     }
                 }
@@ -197,7 +192,7 @@ fun LyricsScreen(
                     is LyricsUiState.Ready -> when (val l = (lyrics as LyricsUiState.Ready).lyrics) {
                         // Keyed by song: a new song starts with a fresh list and scroll position.
                         is Lyrics.Synced -> key(current.mediaId) {
-                            SyncedLines(l.lines, linePosition, MyoonType.LyricActive, Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(), onSeek = ::seekTo)
+                            SyncedLines(l.lines, linePosition, Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(), onSeek = ::seekTo)
                         }
                         is Lyrics.Plain -> PlainLyrics(l.text)
                         Lyrics.None -> StatePanel(Symbols.Lyrics, stringResource(R.string.lyrics_empty_title), stringResource(R.string.lyrics_empty_body))
@@ -267,43 +262,24 @@ private fun PlainLyrics(text: String) {
 }
 
 /**
- * Synced lines, shared by Lirik and Pemutar. The sung line is held at
- * [anchor] px from the top of the list (Lirik: a third down; Pemutar: the middle one of three).
+ * Lirik's synced lines. The sung line is held a third down the list.
  *
- * The list glides to each new line over [GLIDE_MS]. The sung line brightens ([quiet] to full)
+ * The list glides to each new line over [GLIDE_MS]. The sung line brightens ([QUIET] to full)
  * and grows a little over [LINE_MS] while the one before fades back, all in the draw
  * phase: a line change recomposes only the two lines involved, and the position tick
  * reaches nothing else. A new song, or a jump too far to glide (a seek, a return after
  * scrolling away), fades out, moves and fades back in instead of sliding a long way.
- * While the listener scrolls (Lirik only), the list stops following and picks up again
- * [RESUME_MS] after it comes to rest.
- *
- * [singleLine] gives every line one fixed-height row, cut with an ellipsis, so the list
- * (and what is around it) keeps its height whatever the lines are.
+ * While the listener scrolls, the list stops following and picks up again [RESUME_MS] after it
+ * comes to rest.
  */
 @Composable
-internal fun SyncedLines(
-    lines: List<LyricLine>,
-    position: State<Long>,
-    style: TextStyle,
-    modifier: Modifier = Modifier,
-    spacing: Dp = Space.xl,
-    contentPadding: PaddingValues = PaddingValues(vertical = Space.xl),
-    singleLine: Boolean = false,
-    /** Brightness of the lines that are not being sung. */
-    quiet: Float = 0.4f,
-    anchor: (viewportPx: Int, rowPx: Int) -> Int = { viewport, _ -> viewport / 3 },
-    onSeek: ((Long) -> Unit)? = null,
-) {
+private fun SyncedLines(lines: List<LyricLine>, position: State<Long>, modifier: Modifier = Modifier, onSeek: (Long) -> Unit) {
     val shown = remember(lines) { lines.filter { it.text.isNotBlank() } }
     val active by remember(shown) { derivedStateOf { LrcParser.activeIndex(shown, position.value) } }
     val listState = rememberLazyListState()
     var userHold by remember { mutableStateOf(false) }
     // Hidden until the first placement, so the list never shows at the top and then jumps.
     val veil = remember { Animatable(0f) }
-    val density = LocalDensity.current
-    val rowHeight = style.rowHeight(density)
-    val rowPx = with(density) { (rowHeight + spacing).roundToPx() }
     LaunchedEffect(listState) {
         var resume: Job? = null
         listState.interactionSource.interactions.collect { i ->
@@ -325,7 +301,7 @@ internal fun SyncedLines(
     }
     LaunchedEffect(shown) {
         snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
-        val at = { anchor(listState.layoutInfo.viewportSize.height, rowPx) }
+        val at = { listState.layoutInfo.viewportSize.height / 3 }
         listState.bringTo(active.coerceAtLeast(0), at(), animate = false)
         veil.animateTo(1f, tween(FADE_IN_MS))
         snapshotFlow { active.coerceAtLeast(0) to userHold }.collectLatest { (target, hold) ->
@@ -342,32 +318,25 @@ internal fun SyncedLines(
     LazyColumn(
         state = listState,
         modifier = modifier.graphicsLayer { alpha = veil.value },
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(spacing),
-        userScrollEnabled = onSeek != null,
+        contentPadding = PaddingValues(vertical = Space.xl),
+        verticalArrangement = Arrangement.spacedBy(Space.xl),
     ) {
         itemsIndexed(shown, key = { i, l -> "$i:${l.timeMs}" }) { i, line ->
             val isActive by remember(i) { derivedStateOf { active == i } }
             val lit = animateFloatAsState(if (isActive) 1f else 0f, tween(LINE_MS), label = "lyricLit")
             BasicText(
                 line.text,
-                style = style,
-                color = { MyoonColors.TextPrimary.copy(alpha = quiet + (1f - quiet) * lit.value) },
-                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-                overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
+                style = MyoonType.LyricActive,
+                color = { MyoonColors.TextPrimary.copy(alpha = QUIET + (1f - QUIET) * lit.value) },
                 modifier = Modifier
                     // Room for the sung line to grow into.
-                    .fillMaxWidth(if (singleLine) 1f else 1f / ACTIVE_SCALE)
-                    .then(if (singleLine) Modifier.height(rowHeight) else Modifier)
-                    .then(
-                        if (onSeek == null) Modifier else Modifier.pressClickable(role = Role.Button, pressedScale = PressScale.Wide) {
-                            userHold = false
-                            onSeek(line.timeMs)
-                        },
-                    )
+                    .fillMaxWidth(1f / ACTIVE_SCALE)
+                    .pressClickable(role = Role.Button, pressedScale = PressScale.Wide) {
+                        userHold = false
+                        onSeek(line.timeMs)
+                    }
                     .graphicsLayer {
-                        if (singleLine) alpha = listState.presence(i, rowPx)
-                        val grow = if (singleLine) 1f else 1f + (ACTIVE_SCALE - 1f) * lit.value
+                        val grow = 1f + (ACTIVE_SCALE - 1f) * lit.value
                         scaleX = grow
                         scaleY = grow
                         transformOrigin = TransformOrigin(0f, 0.5f)
@@ -376,10 +345,6 @@ internal fun SyncedLines(
         }
     }
 }
-
-/** Height of one line of text in this style. */
-private fun TextStyle.rowHeight(density: Density): Dp =
-    with(density) { if (lineHeight.isEm) fontSize.toDp() * lineHeight.value else lineHeight.toDp() }
 
 /** Lines fade out at the top and bottom edge instead of being cut. */
 private fun Modifier.fadingEdges(edge: Dp = 32.dp): Modifier = this
@@ -392,13 +357,6 @@ private fun Modifier.fadingEdges(edge: Dp = 32.dp): Modifier = this
         val bottom = size.height - e
         drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), bottom, size.height), Offset(0f, bottom), band, blendMode = BlendMode.DstIn)
     }
-
-/** Opacity of row [index] of three: full in the middle and beside it, gone a third of a row further out. */
-private fun LazyListState.presence(index: Int, rowPx: Int): Float {
-    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return 0f
-    val rows = kotlin.math.abs(item.offset) / rowPx.toFloat()
-    return (1f - (rows - 1f) * 3f).coerceIn(0f, 1f)
-}
 
 /** True when line [index] is on screen and less than a viewport away from [anchor]: close enough to glide. */
 private fun LazyListState.glidable(index: Int, anchor: Int): Boolean {
@@ -422,58 +380,5 @@ private const val GLIDE_MS = 460
 private const val RESUME_MS = 3_000L
 private const val ACTIVE_SCALE = 1.14f
 
-/**
- * The sung line in Pemutar between the one before and the one after it, or what there is to
- * say about the lyrics. A tap or a pull opens Lirik out of it. It keeps its height whatever it
- * shows, so nothing around it moves while lyrics load.
- */
-@Composable
-fun LyricsPeek(state: LyricsUiState, position: State<Long>, size: PeekSize, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val style = size.style
-    val gap = size.gap
-    val row = style.rowHeight(LocalDensity.current)
-    Box(
-        // Text lines up with the page edge; the press highlight reaches a little further.
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = Space.page - PEEK_INSET)
-            .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClickLabel = stringResource(R.string.card_open), onClick = onOpen)
-            .padding(horizontal = PEEK_INSET, vertical = Space.xs)
-            .height(row * 3 + gap * 2),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val quiet = MyoonColors.TextPrimary.copy(alpha = PEEK_QUIET)
-        when (state) {
-            is LyricsUiState.Loading, LyricsUiState.Idle -> SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(20.dp), RoundedCornerShape(Radius.sm))
-            is LyricsUiState.Failed -> OneLine(stringResource(R.string.lyrics_failed_title), MyoonType.PlayerArtist, quiet)
-            is LyricsUiState.Ready -> when (val l = state.lyrics) {
-                // Same lines as Lirik; a new song starts a fresh list (fades in).
-                is Lyrics.Synced -> key(state.trackId) {
-                    SyncedLines(
-                        l.lines, position, style,
-                        // A little higher than the three rows, so a line has faded before the edge cuts it.
-                        Modifier.fillMaxWidth().requiredHeight(row * 3 + gap * 4),
-                        // One empty row above the first line and below the last: the sung one is always in the middle.
-                        spacing = gap, contentPadding = PaddingValues(vertical = row + gap * 2), singleLine = true, quiet = PEEK_QUIET, anchor = { _, _ -> 0 },
-                    )
-                }
-                is Lyrics.Plain -> Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                    remember(l) { l.text.lines().filter { it.isNotBlank() }.take(3) }.forEach { OneLine(it, style, quiet) }
-                }
-                Lyrics.None -> OneLine(stringResource(R.string.lyrics_empty_title), MyoonType.PlayerArtist, quiet)
-            }
-        }
-    }
-}
-
-private val PEEK_INSET = Space.sm
-
-/** Text of [LyricsPeek]: small on short screens, large on tall ones. */
-enum class PeekSize(val style: TextStyle, val gap: Dp) {
-    Small(MyoonType.LyricLineSmall, 2.dp),
-    Medium(MyoonType.LyricLine, Space.sm),
-    Large(MyoonType.LyricLineLarge, Space.md),
-}
-
-/** How bright the lines around the sung one are: 4.5 : 1 on Pemutar's light. */
-private const val PEEK_QUIET = CoverLight.QUIET_TEXT.toFloat()
+/** Brightness of the lines that are not being sung. */
+private const val QUIET = 0.4f

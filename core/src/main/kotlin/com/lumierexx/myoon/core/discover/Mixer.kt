@@ -159,7 +159,7 @@ object Mixer {
     }
 
     private const val LIKE_WEIGHT = 3
-    private val TITLE_ARTIST = Regex("""^\s*((?:[^\-–—(\[]|(?<=\S)-(?=\S)){1,60}?)\s+[-–—]\s+""")
+    internal val TITLE_ARTIST = Regex("""^\s*((?:[^\-–—(\[]|(?<=\S)-(?=\S)){1,60}?)\s+[-–—]\s+""")
     private val BRACKETS = Regex("""[(\[【][^)\]】]*[)\]】]""")
     /** A bare "ft" after a number is feet ("6 ft Under"). */
     private val FEAT_TAIL = Regex("""\s(feat\.?|ft\.|(?<!\d\s)ft|featuring)\s.*$""", RegexOption.IGNORE_CASE)
@@ -168,5 +168,5 @@ object Mixer {
         """\s+official\s+((music|lyrics?|audio)\s+)?(video|audio|visuali[sz]er|mv|clip)\s*$""",
         """\s+[-–—]\s+(\d{4}\s+)?(digital(ly)?\s+)?remaster(ed)?(\s+\d{4})?(\s+version)?\s*$""",
     ).map { Regex(it, RegexOption.IGNORE_CASE) }
-    private val ARTIST_SEPARATORS = Regex("""\s*(?:,|&|\bfeat\.?|\bft\b\.?|\bx\b)\s*""", RegexOption.IGNORE_CASE)
+    internal val ARTIST_SEPARATORS = Regex("""\s*(?:,|&|\bfeat\.?|\bft\b\.?|\bx\b)\s*""", RegexOption.IGNORE_CASE)
 }
