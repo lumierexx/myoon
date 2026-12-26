@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.WindowManager
@@ -52,18 +53,20 @@ import com.lumierexx.myoon.ui.components.androidxHeading
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
+import java.io.ByteArrayInputStream
 
 /** Google's own sign-in page, continuing to YouTube Music. */
 private const val SIGN_IN_URL =
     "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
 
-private enum class Stage { Preparing, Page, Checking, Rejected, Failed }
+private enum class Stage { Preparing, Page, Checking, Rejected, Elsewhere, Failed }
 
 /**
  * Sign-in in a WebView showing Google's real page. Myōon does not read, fill or keep the
  * password: there is no JavaScript bridge and nothing is injected. When the page reaches
  * music.youtube.com signed in, only its cookies are taken (then wiped from the WebView).
- * If Google refuses this browser, the screen says so and stops; nothing else is tried.
+ * If Google refuses this browser, or the page leaves the sites of the sign-in, the screen
+ * says so and stops; nothing else is tried.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -125,6 +128,11 @@ fun SignInScreen(
                         stage = Stage.Rejected
                         left()
                     },
+                    onElsewhere = {
+                        host = it
+                        stage = Stage.Elsewhere
+                        left()
+                    },
                     onHost = { host = it },
                 )
                 else -> Unit
@@ -133,10 +141,11 @@ fun SignInScreen(
                 Stage.Preparing, Stage.Checking -> Box(Modifier.fillMaxSize().background(MyoonColors.Surface), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = MyoonColors.Primary)
                 }
-                Stage.Rejected -> Message(R.string.account_rejected_title, R.string.account_rejected_body, onClose)
+                Stage.Rejected -> Message(R.string.account_rejected_title, stringResource(R.string.account_rejected_body), onClose)
+                Stage.Elsewhere -> Message(R.string.account_failed_title, stringResource(R.string.account_failed_elsewhere, host.orEmpty().take(60)), onClose)
                 Stage.Failed -> Message(
                     R.string.account_failed_title,
-                    if (problem == AccountProblem.Network) R.string.account_failed_network else R.string.account_failed_body,
+                    stringResource(if (problem == AccountProblem.Network) R.string.account_failed_network else R.string.account_failed_body),
                     onClose,
                 )
                 Stage.Page -> Unit
@@ -146,21 +155,21 @@ fun SignInScreen(
 }
 
 @Composable
-private fun Message(title: Int, body: Int, onClose: () -> Unit) {
+private fun Message(title: Int, body: String, onClose: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(MyoonColors.Surface).padding(Space.page).semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(title), style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, textAlign = TextAlign.Center)
-        Text(stringResource(body), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center)
+        Text(body, style = MyoonType.BodyMd, color = MyoonColors.TextSecondary, textAlign = TextAlign.Center)
         PillButton(stringResource(R.string.account_sign_in_close), onClose, style = PillStyle.Primary, horizontalPadding = Space.lg)
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onHost: (String?) -> Unit) {
+private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onElsewhere: (String?) -> Unit, onHost: (String?) -> Unit) {
     var done by remember { mutableStateOf(false) }
     var web by remember { mutableStateOf<WebView?>(null) }
     DisposableEffect(Unit) {
@@ -187,9 +196,14 @@ private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onHo
                 settings.setSupportMultipleWindows(false)
                 CookieManager.getInstance().setAcceptCookie(true)
                 webViewClient = object : WebViewClient() {
+                    /** Links and redirects: only within the sign-in. Checks inside the page, like "not a robot", may be elsewhere. */
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                        // Only secure Google and YouTube pages; anything else is not opened.
-                        !isAllowed(request.url)
+                        if (request.isForMainFrame) !isAllowed(request.url) else request.url.scheme != "https"
+
+                    /** Forms are not asked about above; here they are stopped before anything is sent. Not on the main thread. */
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                        if (!request.isForMainFrame || isAllowed(request.url)) null
+                        else WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
                     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = check(url)
 
@@ -202,6 +216,11 @@ private fun SignInPage(onSession: (String) -> Unit, onRejected: () -> Unit, onHo
                         if (isRejection(uri)) {
                             done = true
                             onRejected()
+                            return
+                        }
+                        if (!isAllowed(uri) && uri.scheme != "about") {
+                            done = true
+                            onElsewhere(uri.host)
                             return
                         }
                         if (uri.host == YouTubeMusicAccount.HOST) {
@@ -224,12 +243,24 @@ private fun isAllowed(uri: Uri): Boolean {
     return isGoogleHost(uri.host ?: return false)
 }
 
-/** Google's country sites: google.co.id, google.com.sg, google.de. Never google.<name>.<tld>. */
-private val COUNTRY_GOOGLE = Regex("""([a-z0-9-]+\.)*google\.((co|com)\.)?[a-z]{2}""")
+/** What the sign-in moves through, and the help and terms it links to. Not all of google.com: anyone can make pages on some of it. */
+private val SIGN_IN_HOSTS = setOf(
+    "accounts.google.com", "myaccount.google.com", "gds.google.com", "consent.google.com", "families.google.com", "support.google.com", "policies.google.com",
+    "accounts.youtube.com", "consent.youtube.com", "www.youtube.com", "m.youtube.com", YouTubeMusicAccount.HOST,
+)
 
-/** Sites the sign-in may move through; everything else is not opened. */
+/** The sign-in passes by Google's site of the person's country. These are Google's: www.google.com/supported_domains. */
+private val COUNTRIES = (
+    "ad ae com.af com.ag al am co.ao com.ar as at com.au az ba com.bd be bf bg com.bh bi bj com.bn com.bo com.br bs bt co.bw by com.bz ca cd cf cg ch ci " +
+        "co.ck cl cm cn com.co co.cr com.cu cv com.cy cz de dj dk dm com.do dz com.ec ee com.eg es com.et fi com.fj fm fr ga ge gg com.gh com.gi gl gm gr " +
+        "com.gt gy com.hk hn hr ht hu co.id ie co.il im co.in iq is it je com.jm jo co.jp co.ke com.kh ki kg co.kr com.kw kz la com.lb li lk co.ls lt lu lv " +
+        "com.ly co.ma md me mg mk ml com.mm mn com.mt mu mv mw com.mx com.my co.mz com.na com.ng com.ni ne nl no com.np nr nu co.nz com.om com.pa com.pe " +
+        "com.pg com.ph com.pk pl pn com.pr ps pt com.py com.qa ro ru rw com.sa com.sb sc se com.sg sh si sk com.sl sn so sm sr st com.sv td tg co.th com.tj " +
+        "tl tm tn to com.tr tt com.tw co.tz com.ua co.ug co.uk com.uy co.uz com.vc co.ve co.vi com.vn vu ws rs co.za co.zm co.zw cat"
+    ).split(' ').toSet()
+
 internal fun isGoogleHost(host: String): Boolean =
-    listOf("google.com", "youtube.com", "gstatic.com").any { host == it || host.endsWith(".$it") } || COUNTRY_GOOGLE.matches(host)
+    host in SIGN_IN_HOSTS || host.startsWith("accounts.google.") && host.removePrefix("accounts.google.") in COUNTRIES
 
 /** Google's "this browser or app may not be secure" page. */
 private fun isRejection(uri: Uri): Boolean {

@@ -351,6 +351,7 @@
     <string name="account_rejected_body">Google tidak mengizinkan login dari tampilan web di dalam aplikasi ini. Myōon tidak mencoba cara lain. Semua fitur tetap bisa dipakai tanpa akun.</string>
     <string name="account_failed_title">Gagal masuk</string>
     <string name="account_failed_body">Akun tidak bisa dibaca setelah login. Tidak ada yang disimpan. Coba lagi nanti.</string>
+    <string name="account_failed_elsewhere">Halaman login mencoba membuka situs lain (%1$s), jadi login dihentikan. Tidak ada yang disimpan. Coba lagi nanti.</string>
     <string name="account_failed_network">Koneksi terputus saat memeriksa akun. Tidak ada yang disimpan. Coba lagi nanti.</string>
     <string name="account_sign_out">Keluar dari akun</string>
     <string name="account_sign_out_title">Keluar dari YouTube Music?</string>
