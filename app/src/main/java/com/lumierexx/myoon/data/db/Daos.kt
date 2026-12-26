@@ -50,10 +50,11 @@ interface LibraryDao {
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun deletePlaylist(id: Long)
 
+    /** Each length counts within [Limits], so the sum always fits: SQLite fails the whole query otherwise. */
     @Query(
         """
         SELECT p.id, p.name, p.createdAt, p.playedAt,
-               COUNT(pt.trackId) AS trackCount, SUM(t.durationMs) AS totalMs
+               COUNT(pt.trackId) AS trackCount, SUM(MAX(0, MIN(t.durationMs, ${Limits.DURATION_MS}))) AS totalMs
         FROM playlists p
         LEFT JOIN playlist_tracks pt ON pt.playlistId = p.id
         LEFT JOIN tracks t ON t.id = pt.trackId

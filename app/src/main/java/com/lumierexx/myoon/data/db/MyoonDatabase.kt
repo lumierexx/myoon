@@ -45,6 +45,6 @@ abstract class MyoonDatabase : RoomDatabase() {
         const val NAME = "myoon.db"
 
         fun open(context: Context): MyoonDatabase =
-            Room.databaseBuilder(context, MyoonDatabase::class.java, NAME).build()
+            Room.databaseBuilder(context, MyoonDatabase::class.java, NAME).addCallback(Repair).build()
     }
 }

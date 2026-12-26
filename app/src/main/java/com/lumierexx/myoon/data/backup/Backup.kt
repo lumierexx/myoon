@@ -3,6 +3,7 @@ package com.lumierexx.myoon.data.backup
 
 import android.util.JsonReader
 import android.util.JsonToken
+import com.lumierexx.myoon.data.db.Limits
 import java.io.IOException
 import java.io.InputStream
 import org.json.JSONArray
@@ -39,7 +40,8 @@ class BackupFormatException(message: String) : Exception(message)
 /**
  * The backup file: JSON with a format tag and version. Reading checks the whole
  * file before anything is written: every field, every song a like, playlist or
- * play points to, and the limits below.
+ * play points to, the limits below, and [Limits] for what it holds: longer
+ * texts are cut, since one oversized row makes its whole list unreadable.
  */
 object BackupCodec {
     const val FORMAT = "myoon-backup"
@@ -53,8 +55,6 @@ object BackupCodec {
     /** Songs in all playlists together. */
     private const val MAX_PLAYLIST_SONGS = 300_000
     private const val MAX_DEPTH = 16
-    /** Longer texts are cut: one oversized row would make its whole list unreadable. */
-    private const val MAX_TEXT = 500
     private val ID = Regex("[A-Za-z0-9:_-]{1,64}")
     private val COVER_HOSTS = listOf("ytimg.com", "ggpht.com", "googleusercontent.com")
 
@@ -63,7 +63,7 @@ object BackupCodec {
      * file (it may come from someone else) is dropped, so opening a list never contacts it.
      */
     internal fun safeCover(url: String?): String? {
-        if (url == null || url.length > 2_000) return null
+        if (url == null || url.length > Limits.URL) return null
         val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
         val host = uri.host?.lowercase() ?: return null
         val ok = when (uri.scheme) {
@@ -196,10 +196,11 @@ object BackupCodec {
             fields { key ->
                 when (key) {
                     "id" -> id = json.nextString()
-                    "title" -> title = json.nextString().also { require(it.isNotBlank()) }.take(MAX_TEXT)
-                    "artist" -> artist = json.nextString().take(MAX_TEXT)
-                    "album" -> album = optional { nextString() }?.take(MAX_TEXT)
-                    "durationMs" -> durationMs = json.nextLong().also { require(it >= 0) }
+                    "title" -> title = json.nextString().also { require(it.isNotBlank()) }.take(Limits.TEXT)
+                    "artist" -> artist = json.nextString().take(Limits.TEXT)
+                    "album" -> album = optional { nextString() }?.take(Limits.TEXT)
+                    // An impossible length is an unknown one.
+                    "durationMs" -> durationMs = optional { nextLong() }?.takeIf { it in 1..Limits.DURATION_MS }
                     "artworkUrl" -> artworkUrl = safeCover(optional { nextString() })
                     else -> skip()
                 }
@@ -235,7 +236,7 @@ object BackupCodec {
                     else -> skip()
                 }
             }
-            require(name.isNotEmpty() && name.length <= 200)
+            require(name.isNotEmpty() && name.length <= Limits.PLAYLIST_NAME)
             return BackupPlaylist(name, createdAt!!, playedAt, songs!!.toList())
         }
 
@@ -247,7 +248,7 @@ object BackupCodec {
                 when (key) {
                     "trackId" -> id = json.nextString()
                     "playedAt" -> at = json.nextLong()
-                    "playCount" -> count = json.nextInt()
+                    "playCount" -> count = json.nextLong().coerceIn(0, Limits.PLAYS.toLong()).toInt()
                     else -> skip()
                 }
             }
