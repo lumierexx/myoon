@@ -15,10 +15,11 @@ import com.lumierexx.myoon.core.playback.BassBeat
 import com.lumierexx.myoon.core.playback.BeatTrack
 import com.lumierexx.myoon.core.playback.PcmEar
 import com.lumierexx.myoon.core.playback.SoundPrint
+import com.lumierexx.myoon.core.playback.StepQueue
 import com.lumierexx.myoon.data.db.SoundPrintDao
 import com.lumierexx.myoon.data.db.SoundPrintEntity
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Hears what the players put out on its way to the speaker. It notes down each song's
@@ -50,14 +52,28 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
         var saved = false
     }
 
-    /** The songs heard or asked for last. Also the lock for everything about them. */
+    /**
+     * The songs heard or asked for last. Also the lock for everything about them, which the
+     * audio threads never take: what they measure comes through [queues].
+     */
     private val songs = object : LinkedHashMap<String, Song>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Song>) = size > IN_MEMORY
     }
     private val prints = MutableStateFlow<Map<String, SoundPrint>>(emptyMap())
     private val toSave = Channel<String>(Channel.UNLIMITED)
 
+    /** One for each player. */
+    private val queues = CopyOnWriteArrayList<Heard>()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
     init {
+        scope.launch {
+            while (true) {
+                collect()
+                // While something plays, about as often as there is a new step; else only when told.
+                if (queues.any { it.playing }) withTimeoutOrNull(SoundPrint.STEP_MS) { wake.receive() } else wake.receive()
+            }
+        }
         // One at a time and always the newest state, so an older print never replaces a newer one.
         scope.launch { for (id in toSave) save(id) }
     }
@@ -82,6 +98,8 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
                     stored.getOrNull()?.let { s.writer.fillFrom(SoundPrint(it.levels)) }
                     s.saved = stored.getOrNull() != null
                     s.loaded = stored.isSuccess
+                    // Asked for while this was still loading.
+                    if (s.loaded && s.unsaved > 0) toSave.trySend(id)
                     publish(s)
                 }
                 if (stored.getOrNull() != null) store { dao.touch(id, now()) }
@@ -94,19 +112,39 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
         if (print.known() > 0) prints.update { (it + (s.id to print)).filterKeys(songs::containsKey) }
     }
 
-    private fun stepDone(s: Song) {
-        publish(s)
-        if (++s.unsaved >= SAVE_EVERY) toSave.trySend(s.id)
+    /** What one player heard and nobody has looked at yet. */
+    private class Heard {
+        val steps = StepQueue()
+        @Volatile var playing = false
+        @Volatile var released = false
     }
 
-    private fun heard(s: Song, timeUs: Long, durationUs: Long, meanSquare: Float) = synchronized(songs) {
-        if (s.writer.add(timeUs, durationUs, meanSquare)) stepDone(s)
-    }
+    /** Takes over what the players heard since the last time. */
+    private fun collect() = synchronized(songs) {
+        val changed = LinkedHashSet<Song>()
+        val reader = object : StepQueue.Reader {
+            override fun onStarted(id: String) {
+                song(id)
+            }
 
-    /** The song stops or jumps here. */
-    private fun interrupted(s: Song) = synchronized(songs) {
-        if (s.writer.close()) stepDone(s)
-        if (s.unsaved > 0) toSave.trySend(s.id)
+            override fun onStep(id: String, step: Int, level: Byte) {
+                val s = song(id)
+                if (!s.writer.put(step, level)) return
+                changed += s
+                if (++s.unsaved >= SAVE_EVERY) toSave.trySend(s.id)
+            }
+
+            override fun onStopped(id: String) {
+                if (song(id).unsaved > 0) toSave.trySend(id)
+            }
+        }
+        for (q in queues) {
+            // Asked first: nothing is added after a release.
+            val done = q.released
+            q.steps.drain(reader)
+            if (done) queues.remove(q)
+        }
+        changed.forEach(::publish)
     }
 
     private suspend fun save(id: String) {
@@ -135,9 +173,14 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
         }
     }
 
+    /**
+     * Runs on a player's own thread, between the decoder and the speaker: a wait here can be
+     * heard. So nothing in it takes a lock, and nothing that runs for every buffer allocates.
+     */
     private inner class Tap(sink: AudioSink, private val withBeats: Boolean) : ForwardingAudioSink(sink) {
+        private val heard = Heard().also(queues::add)
         private val beat = BassBeat()
-        private var song: Song? = null
+        private var song: String? = null
         private var encoding = C.ENCODING_INVALID
 
         /** Buffer times minus this are times in the song. */
@@ -145,9 +188,12 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
 
         /** Already heard, but not fully taken by the speaker yet: it will be offered again. */
         private var pending: ByteBuffer? = null
-        private var samples = ShortArray(0)
+        private val meter = SoundPrint.Meter { step, level ->
+            song?.let { heard.steps.step(it, step, level) }
+            if (heard.steps.halfFull) wake.trySend(Unit)
+        }
         private val ear = PcmEar { timeUs, durationUs, all, bass ->
-            song?.let { heard(it, timeUs - offsetUs, durationUs, all) }
+            if (song != null) meter.add(timeUs - offsetUs, durationUs, all)
             if (withBeats) beats.put(timeUs, beat.next(bass))
         }
 
@@ -180,6 +226,8 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
 
         override fun play() {
             super.play()
+            heard.playing = true
+            wake.trySend(Unit)
             if (withBeats) beats.running(true, System.nanoTime())
         }
 
@@ -205,17 +253,27 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
             rest()
             jump()
             switchTo(null)
+            heard.released = true
+            wake.trySend(Unit)
         }
 
         private fun rest() {
+            heard.playing = false
             if (withBeats) beats.running(false, System.nanoTime())
-            song?.let(::interrupted)
+            interrupted()
+        }
+
+        /** The song stops or jumps here. */
+        private fun interrupted() {
+            meter.close()
+            song?.let(heard.steps::stopped)
+            wake.trySend(Unit)
         }
 
         private fun jump() {
             pending = null
             ear.reset()
-            song?.let(::interrupted)
+            interrupted()
             if (withBeats) {
                 beats.clear()
                 beat.reset()
@@ -223,34 +281,18 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
         }
 
         private fun switchTo(id: String?) {
-            if (song?.id == id) return
-            song?.let(::interrupted)
-            song = id?.let(::song)
+            if (song == id) return
+            interrupted()
+            song = id
+            id?.let(heard.steps::started)
+            wake.trySend(Unit)
         }
 
         private fun hear(buffer: ByteBuffer, timeUs: Long) {
-            // A view of its own: the speaker's position in the buffer stays where it is.
-            val view = buffer.duplicate().order(ByteOrder.nativeOrder())
-            val count = when (encoding) {
-                C.ENCODING_PCM_16BIT -> {
-                    val shorts = view.asShortBuffer()
-                    shorts.remaining().also { n -> shorts.get(room(n), 0, n) }
-                }
-                C.ENCODING_PCM_FLOAT -> {
-                    val floats = view.asFloatBuffer()
-                    val n = floats.remaining()
-                    val out = room(n)
-                    for (i in 0 until n) out[i] = (floats.get(i).coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
-                    n
-                }
-                else -> return
+            when (encoding) {
+                C.ENCODING_PCM_16BIT -> ear.hear(timeUs, buffer)
+                C.ENCODING_PCM_FLOAT -> ear.hear(timeUs, buffer, float = true)
             }
-            ear.hear(timeUs, samples, count)
-        }
-
-        private fun room(count: Int): ShortArray {
-            if (samples.size < count) samples = ShortArray(count)
-            return samples
         }
 
         private fun songOf(config: AudioSink.AudioSinkConfig): String? {

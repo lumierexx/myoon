@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.core.playback
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.log10
@@ -31,6 +35,9 @@ class BeatTest {
         }
         return out
     }
+
+    private fun PcmEar.hear(timeUs: Long, samples: ShortArray, count: Int) =
+        hear(timeUs, ByteBuffer.allocate(count * 2).order(ByteOrder.nativeOrder()).apply { asShortBuffer().put(samples, 0, count) })
 
     private fun db(power: Float) = 10 * log10(power)
 
@@ -130,5 +137,67 @@ class BeatTest {
         assertEquals(0.90f, track.at(0), 0.001f)
         track.position(10 * 20_000L, 0)
         assertEquals("already overwritten", 0f, track.at(0))
+    }
+
+    @Test
+    fun floatAndForeignByteOrderSoundTheSameAndTheBufferIsLeftAlone() {
+        val sound = stereo(0.2, kicks(120))
+        val out = List(3) { mutableListOf<Float>() }
+        val foreign = if (ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN
+        val shorts = ByteBuffer.allocateDirect(sound.size * 2).order(ByteOrder.nativeOrder()).also { it.asShortBuffer().put(sound) }
+        // The same bytes under the other label: the speaker takes them in the phone's own order either way.
+        val labelled = shorts.duplicate().order(foreign)
+        val floats = ByteBuffer.allocateDirect(sound.size * 4 + 8).order(ByteOrder.nativeOrder())
+        floats.position(8)
+        sound.forEach { floats.putFloat(it / 32_768f) }
+        floats.position(8)
+        for ((i, b) in listOf(shorts, labelled, floats).withIndex()) {
+            val at = b.position()
+            PcmEar { _, _, all, bass -> out[i] += all; out[i] += bass }.apply { configure(rate, 2) }.hear(0, b, float = i == 2)
+            assertEquals(at, b.position())
+        }
+        assertEquals(20, out[0].size)
+        assertEquals(out[0], out[1])
+        out[0].zip(out[2]).forEach { (a, b) -> assertEquals(a, b, 1e-6f) }
+    }
+
+    @Test
+    fun theScreenNeverSeesAHalfWrittenBeat() {
+        val track = BeatTrack(size = 8)
+        val done = AtomicBoolean()
+        track.running(true, 0)
+        // Every beat and the position that goes with it: 1.0 at even times, clear and refill all the time.
+        val writer = thread {
+            for (i in 1..400_000L) {
+                track.put(i * 20_000, 1f)
+                track.position(i * 20_000, 0)
+                if (i % 5 == 0L) track.clear()
+            }
+            done.set(true)
+        }
+        var seen = 0
+        while (!done.get()) {
+            val v = track.at(0)
+            assertTrue("$v", v == 0f || v == 1f)
+            seen++
+        }
+        writer.join()
+        assertTrue(seen > 0)
+    }
+
+    @Test
+    fun aDamagedFileIsHeardAsSilenceNotAsNothingEverAfter() {
+        val b = ByteBuffer.allocateDirect(rate * 2 * 4).order(ByteOrder.nativeOrder())
+        for (i in 0 until rate * 2) b.putFloat(when (i) { 700 -> Float.NaN; 900 -> Float.POSITIVE_INFINITY; else -> 0.25f })
+        b.flip()
+        val steps = mutableListOf<Int>()
+        val meter = SoundPrint.Meter { step, level -> steps += step; assertTrue(level != 0.toByte()) }
+        val beat = BassBeat()
+        PcmEar { t, d, all, bass ->
+            assertTrue("$all $bass ${beat.next(bass)}", all.isFinite() && bass.isFinite())
+            meter.add(t, d, all)
+        }.apply { configure(rate, 2) }.hear(0, b, float = true)
+        meter.close()
+        assertEquals(listOf(0, 1), steps)
     }
 }

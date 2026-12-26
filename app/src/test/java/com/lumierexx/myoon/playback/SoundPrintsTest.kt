@@ -17,6 +17,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioOffloadSupport
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.core.playback.SoundPrint
@@ -221,7 +223,7 @@ class SoundPrintsTest {
             return puts.toLong()
         }
         val first = playOnce()
-        assertTrue("saved while playing: $first", first >= 2)
+        assertTrue("saved: $first", first >= 1)
         assertEquals("nothing new the second time", first, playOnce())
         // When room runs out, the songs not played for longest go first.
         dao.put(SoundPrintEntity("b", byteArrayOf(1), 1))
@@ -229,6 +231,26 @@ class SoundPrintsTest {
         dao.trim(1)
         assertNull(dao.get("b"))
         assertEquals(80, SoundPrint(dao.get("a")!!.levels).known())
+    }
+
+    @Test
+    fun aSongIsSavedWhileItStillPlays() = runBlocking {
+        val tap = prints.tap(Speaker().sink, beats = true)
+        val item = song("a", Uri.EMPTY)
+        val timeline = SinglePeriodTimeline(60_000_000, true, false, false, null, item)
+        val format = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW).setSampleRate(48_000).setChannelCount(2).setPcmEncoding(C.ENCODING_PCM_16BIT).build()
+        tap.configure(AudioSink.AudioSinkConfig.Builder(format).setTimeline(timeline).setMediaPeriodId(MediaSource.MediaPeriodId(timeline.getUidOfPeriod(0))).build())
+        tap.play()
+        // Seventeen seconds, and it neither pauses nor ends.
+        for (part in 0 until 170) {
+            val bytes = ByteBuffer.allocateDirect(19_200).order(ByteOrder.nativeOrder())
+            for (i in 0 until 9_600) bytes.putShort(8_000)
+            bytes.flip()
+            while (!tap.handleBuffer(bytes, part * 100_000L, 1)) Unit
+        }
+        withTimeout(5_000) { while (db.soundPrints().get("a") == null) Thread.sleep(5) }
+        assertTrue(SoundPrint(db.soundPrints().get("a")!!.levels).known() >= 30)
+        tap.release()
     }
 
     @Test

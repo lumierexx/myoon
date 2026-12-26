@@ -64,6 +64,7 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - `PcmEar` (`:core`) menghitung keras suara dan bas (di bawah 120 Hz) per 20 ms.
   - `SoundPrint` menyimpan satu angka per setengah detik, bukan suaranya. `SoundShape` mengubahnya jadi bentuk seek bar dengan skala tersendiri untuk tiap lagu.
   - `BeatTrack` mencocokkan bas dengan posisi yang sedang terdengar, karena suara ditulis ke buffer lebih dulu. Hanya pemutar utama yang menggerakkan cahaya.
+  - Semua itu berjalan di thread pemutaran, jadi tidak boleh menunggu atau mengalokasi memori per buffer. `BeatTrack` dibaca tanpa kunci, dan `StepQueue` menyerahkan hasil ukur ke coroutine yang menggambar serta menyimpannya. Tes mengukur alokasinya.
   - Hasilnya disimpan di tabel `sound_prints` (2.000 lagu terakhir, sekitar setengah kilobyte per lagu). Tabel ini ikut kosong saat riwayat putar dihapus, dan tidak masuk "Cadangkan data".
 - Lagu di perangkat memakai ID `local:<id MediaStore>` dan diputar langsung dari content URI. `RoutingProvider` tidak pernah meneruskan ID lokal ke katalog. `Mixer` dan `AutoPickFilter` tidak memakai lagu lokal untuk Auto-DJ, artis favorit, atau seed rekomendasi.
 

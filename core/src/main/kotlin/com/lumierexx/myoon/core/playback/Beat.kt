@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.core.playback
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicIntegerArray
+import java.util.concurrent.atomic.AtomicLongArray
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
 
 /**
- * Listens to 16-bit PCM on its way to the speaker and reports loudness and bass for every
- * [WINDOW_MS]. The windows do not depend on how the sound is cut into buffers. Not thread-safe.
+ * Listens to PCM on its way to the speaker and reports loudness and bass for every [WINDOW_MS].
+ * The windows do not depend on how the sound is cut into buffers. Not thread-safe. It runs on
+ * the thread that feeds the speaker, so it allocates nothing and never waits.
  */
 class PcmEar(private val onWindow: Listener) {
     fun interface Listener {
@@ -47,16 +53,20 @@ class PcmEar(private val onWindow: Listener) {
         nextUs = Long.MIN_VALUE
     }
 
-    /** [count] values of interleaved channels, the first one at [timeUs]. */
-    fun hear(timeUs: Long, samples: ShortArray, count: Int) {
+    /** Interleaved channels of 16-bit samples or, with [float], 32-bit ones; the first one sounds at [timeUs]. [buffer] stays as it is. */
+    fun hear(timeUs: Long, buffer: ByteBuffer, float: Boolean = false) {
         if (windowFrames <= 0 || channels <= 0) return
         if (nextUs != Long.MIN_VALUE && abs(timeUs - nextUs) > GAP_US) reset()
-        val total = count / channels
-        val second = if (channels > 1) 1 else 0
+        val bytes = if (float) 4 else 2
+        val frame = channels * bytes
+        val total = buffer.remaining() / frame
+        val second = if (channels > 1) bytes else 0
+        val swap = buffer.order() != ByteOrder.nativeOrder()
+        var at = buffer.position()
         for (f in 0 until total) {
             if (frames == 0) startUs = timeUs + f * 1_000_000L / sampleRate
-            val at = f * channels
-            val x = (samples[at] + samples[at + second]) * TO_UNIT
+            val x = if (float) (floatAt(buffer, at, swap) + floatAt(buffer, at + second, swap)) / 2 else (shortAt(buffer, at, swap) + shortAt(buffer, at + second, swap)) * TO_UNIT
+            at += frame
             low1 += keep * (x - low1)
             low2 += keep * (low1 - low2)
             energy += x * x
@@ -69,6 +79,14 @@ class PcmEar(private val onWindow: Listener) {
             }
         }
         nextUs = timeUs + total * 1_000_000L / sampleRate
+    }
+
+    private fun shortAt(b: ByteBuffer, i: Int, swap: Boolean): Int = b.getShort(i).let { if (swap) java.lang.Short.reverseBytes(it) else it }.toInt()
+
+    private fun floatAt(b: ByteBuffer, i: Int, swap: Boolean): Float {
+        val v = if (swap) Float.fromBits(Integer.reverseBytes(b.getInt(i))) else b.getFloat(i)
+        // A damaged file may hold values that are no number; they would never leave the filters again.
+        return if (v.isNaN()) 0f else v.coerceIn(-1f, 1f)
     }
 
     companion object {
@@ -118,59 +136,82 @@ class BassBeat {
 
 /**
  * The beats that are on their way to the speaker. The audio thread writes them ahead of time;
- * the screen asks for the one that sounds right now. Safe to use from both.
+ * the screen asks for the one that sounds right now. Neither ever waits for the other: the
+ * writer counts [version] up before and after each change, and a reader that sees it move looks
+ * again. Only one thread may write.
  */
 class BeatTrack(private val size: Int = 512) {
-    private val times = LongArray(size)
-    private val values = FloatArray(size)
-    private var count = 0
-    private var end = 0
+    private val times = AtomicLongArray(size)
+    private val values = AtomicIntegerArray(size)
+    private val version = AtomicInteger()
 
-    private var positionUs = 0L
-    private var positionNanos = 0L
-    private var running = false
+    @Volatile private var count = 0
+    @Volatile private var end = 0
+    @Volatile private var positionUs = 0L
+    @Volatile private var positionNanos = 0L
+    @Volatile private var running = false
 
-    @Synchronized
-    fun put(timeUs: Long, value: Float) {
-        times[end] = timeUs
-        values[end] = value
+    /** What the screen saw last, should the writer be busy every time it looks. */
+    @Volatile private var last = 0f
+
+    fun put(timeUs: Long, value: Float) = write {
+        times.set(end, timeUs)
+        values.set(end, value.toRawBits())
         end = (end + 1) % size
-        if (count < size) count++
+        if (count < size) count = count + 1
     }
 
-    @Synchronized
-    fun clear() {
-        count = 0
-    }
+    fun clear() = write { count = 0 }
 
     /** The output is at [us] now, on the clock [put] uses. */
-    @Synchronized
-    fun position(us: Long, nanos: Long) {
+    fun position(us: Long, nanos: Long) = write {
         positionUs = us
         positionNanos = nanos
     }
 
-    @Synchronized
-    fun running(on: Boolean, nanos: Long) {
-        if (running) positionUs += passed(nanos)
+    fun running(on: Boolean, nanos: Long) = write {
+        if (running) positionUs = positionUs + passed(nanos)
         positionNanos = nanos
         running = on
     }
 
+    private inline fun write(change: () -> Unit) {
+        version.incrementAndGet()
+        change()
+        version.incrementAndGet()
+    }
+
     /** The beat heard at [nanos] (0..1); 0 when nothing sounds. */
-    @Synchronized
     fun at(nanos: Long): Float {
+        repeat(TRIES) {
+            val before = version.get()
+            if (before and 1 == 0) {
+                val value = read(nanos)
+                if (version.get() == before) {
+                    last = value
+                    return value
+                }
+            }
+        }
+        return last
+    }
+
+    private fun read(nanos: Long): Float {
+        val count = count
+        val end = end
         if (!running || count == 0) return 0f
         val us = positionUs + passed(nanos)
         // The newest entry not later than now; the ones after it are still in the buffer.
         for (back in 1..count) {
             val i = (end - back + size) % size
-            if (times[i] > us) continue
-            if (back == 1) return if (us - times[i] <= STALE_US) values[i] else 0f
+            val time = times.get(i)
+            if (time > us) continue
+            val value = Float.fromBits(values.get(i))
+            if (back == 1) return if (us - time <= STALE_US) value else 0f
             val j = (i + 1) % size
-            val span = times[j] - times[i]
-            if (span !in 1..STALE_US) return values[i]
-            return values[i] + (values[j] - values[i]) * (us - times[i]) / span
+            val span = times.get(j) - time
+            if (span !in 1..STALE_US) return value
+            return value + (Float.fromBits(values.get(j)) - value) * (us - time) / span
         }
         return 0f
     }
@@ -182,5 +223,6 @@ class BeatTrack(private val size: Int = 512) {
 
         /** The player reports its position many times a second; without news it stopped. */
         const val LOST_US = 1_000_000L
+        const val TRIES = 8
     }
 }

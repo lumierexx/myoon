@@ -25,42 +25,67 @@ class SoundPrint(private val levels: ByteArray) {
     fun toBytes(): ByteArray = levels.copyOf()
 
     /**
-     * Collects a song's loudness in the order it is played, seeks included. A step counts once
-     * at least half of it was heard; hearing it again replaces it. Not thread-safe.
+     * Measures the loudness of each step while the sound goes by. A step counts once at least
+     * half of it was heard. Not thread-safe; allocates nothing.
      */
-    class Writer {
-        private var levels = ByteArray(0)
+    class Meter(private val onStep: Listener) {
+        fun interface Listener {
+            fun onStep(step: Int, level: Byte)
+        }
+
         private var step = -1
         private var energy = 0.0
         private var heardUs = 0L
 
-        /** A stretch of the song starting at [timeUs]. True when that finished a step and it was news. */
-        fun add(timeUs: Long, durationUs: Long, meanSquare: Float): Boolean {
-            if (timeUs < 0 || durationUs <= 0) return false
+        /** A stretch of the song starting at [timeUs]. */
+        fun add(timeUs: Long, durationUs: Long, meanSquare: Float) {
+            if (timeUs < 0 || durationUs <= 0) return
             val at = (timeUs / STEP_US).coerceAtMost(MAX_STEPS.toLong()).toInt()
-            val closed = if (at != step) close() else false
+            if (at != step) close()
             step = at
             energy += meanSquare.toDouble() * durationUs
             heardUs += durationUs
-            return closed
         }
 
-        /**
-         * The sound stops here (song change, seek, pause): takes over the step so far. True when
-         * it was news; a song heard again is known already and needs no drawing or saving.
-         */
-        fun close(): Boolean {
+        /** The sound stops here (song change, seek, pause): reports the step so far. */
+        fun close() {
             val i = step
-            var news = false
-            if (i in 0 until MAX_STEPS && heardUs * 2 >= STEP_US) {
-                if (i >= levels.size) levels = levels.copyOf(i + 1)
-                val level = encode(energy / heardUs)
-                news = levels[i] == 0.toByte() || abs((level.toInt() and 0xFF) - (levels[i].toInt() and 0xFF)) > SAME
-                if (news) levels[i] = level
-            }
+            val us = heardUs
+            val mean = if (us > 0) energy / us else 0.0
             step = -1
             energy = 0.0
             heardUs = 0
+            if (i in 0 until MAX_STEPS && us * 2 >= STEP_US) onStep.onStep(i, encode(mean))
+        }
+    }
+
+    /** Puts a song's print together from its steps, in the order they are played, seeks included. Not thread-safe. */
+    class Writer {
+        private var levels = ByteArray(0)
+        private var news = false
+        private val meter = Meter { step, level -> news = put(step, level) }
+
+        /**
+         * Step [i] sounds like this. True when that is news; a song heard again is known already
+         * and needs no drawing or saving.
+         */
+        fun put(i: Int, level: Byte): Boolean {
+            if (i >= levels.size) levels = levels.copyOf(i + 1)
+            val new = levels[i] == 0.toByte() || abs((level.toInt() and 0xFF) - (levels[i].toInt() and 0xFF)) > SAME
+            if (new) levels[i] = level
+            return new
+        }
+
+        /** Measures and puts in one go: a stretch of the song starting at [timeUs]. True when that finished a step and it was news. */
+        fun add(timeUs: Long, durationUs: Long, meanSquare: Float): Boolean {
+            news = false
+            meter.add(timeUs, durationUs, meanSquare)
+            return news
+        }
+
+        fun close(): Boolean {
+            news = false
+            meter.close()
             return news
         }
 
