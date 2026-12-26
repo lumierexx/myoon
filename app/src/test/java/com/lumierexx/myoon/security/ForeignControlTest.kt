@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.media.browse.MediaBrowser
@@ -18,7 +19,10 @@ import android.os.Parcel
 import android.provider.Settings
 import android.service.media.MediaBrowserService
 import android.view.KeyEvent
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.session.IMediaController
+import androidx.media3.session.IMediaSessionService
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -44,7 +48,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBinder
 
-/** The real player service with three test songs, paused, as other apps and the phone see it. */
+/** The real player service with three test songs, paused, and what other apps can do with it. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [26, 31, 36])
 class ForeignControlTest {
@@ -105,6 +109,25 @@ class ForeignControlTest {
             shadowOf(context).setComponentNameAndServiceForBindServiceForIntent(bound, bound.component!!, Remote(service.onBind(bound)!!))
         }
 
+        /** Both kinds of connection request, with an object beside what is expected. */
+        fun sendsAnObject() {
+            val sent = Bundle().apply { putSerializable("x", Planted()) }
+            offer(MediaLibraryService.SERVICE_INTERFACE)
+            bindService(
+                Intent(MediaLibraryService.SERVICE_INTERFACE).setClassName(context.packageName, PlaybackService::class.java.name),
+                object : ServiceConnection {
+                    override fun onServiceConnected(name: ComponentName, binder: IBinder) =
+                        IMediaSessionService.Stub.asInterface(binder).connect(Silent(), sent)
+                    override fun onServiceDisconnected(name: ComponentName) = Unit
+                },
+                Context.BIND_AUTO_CREATE,
+            )
+            settle()
+            offer(BROWSER)
+            MediaBrowser(this, ComponentName(context, PlaybackService::class.java), object : MediaBrowser.ConnectionCallback() {}, sent).connect()
+            settle()
+        }
+
         /** Null when the player does not answer. */
         fun controller(): MediaController? {
             for (action in listOf(MediaLibraryService.SERVICE_INTERFACE, MediaSessionService.SERVICE_INTERFACE)) offer(action)
@@ -126,6 +149,13 @@ class ForeignControlTest {
         }
     }
 
+    /** A controller that only listens. */
+    private class Silent : IMediaController.Stub(), IMediaController by IMediaController.Default() {
+        override fun asBinder(): IBinder = this
+    }
+
+    private val stranger by lazy { App("com.example.stranger", 10_777) }
+
     /** What [app] asks through the session's token, which Android gives only to system apps and notification listeners. */
     private fun commandsWithToken(name: String, uid: Int): Player.Commands {
         val connect = session.implementation().javaClass.methodNamed("onConnectOnHandler")
@@ -134,6 +164,20 @@ class ForeignControlTest {
     }
 
     // ------------------------------------------------------------ connections
+
+    @Test
+    fun aStrangerGetsNoConnection() {
+        assertEquals(null, stranger.controller()?.connectedToken)
+        assertEquals(null, stranger.browser()?.sessionToken)
+    }
+
+    /** Before Android 13, reading one entry of what a caller sends builds every object packed beside it. */
+    @Test
+    fun nothingAStrangerSendsIsBuilt() {
+        Planted.built = 0
+        stranger.sendsAnObject()
+        assertEquals(0, Planted.built)
+    }
 
     @Test
     fun headsetsWatchesAndCarsStillConnect() {
@@ -147,6 +191,12 @@ class ForeignControlTest {
             controller.pause()
             settle()
             assertFalse(app.packageName, player.playWhenReady)
+            // The queue is the person's, the sleep timer Myōon's own screen's.
+            controller.setMediaItem(MediaItem.Builder().setMediaId("other").build())
+            controller.sendCustomCommand(SessionContract.SLEEP_TIMER, Bundle().apply { putInt(SessionContract.ARG_MINUTES, 5) })
+            settle()
+            assertEquals(app.packageName, 3, player.mediaItemCount)
+            assertFalse(app.packageName, session.sessionExtras.containsKey(SessionContract.EXTRA_TIMER_MINUTES))
             controller.release()
             settle()
         }

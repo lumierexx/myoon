@@ -6,7 +6,9 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Bundle
+import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -66,6 +68,7 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: MediaLibrarySession? = null
     private lateinit var exo: ExoPlayer
+    private val apps by lazy { KnownApps(applicationContext) }
 
     // Session extras: provider failure reason and sleep timer (see SessionContract).
     private var errorReason: String? = null
@@ -202,7 +205,7 @@ class PlaybackService : MediaLibraryService() {
             },
         )
 
-        session = MediaLibrarySession.Builder(this, player, SessionCallback(graph, scope, ::setSleepTimer) { continuedItemId = it })
+        session = MediaLibrarySession.Builder(this, player, SessionCallback(graph, apps, scope, ::setSleepTimer) { continuedItemId = it })
             // Square covers through Coil for the notification and lock screen.
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
             .setSessionActivity(
@@ -376,6 +379,9 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
+    override fun onBind(intent: Intent?): IBinder? =
+        super.onBind(intent)?.let { if (Build.VERSION.SDK_INT < 33) Door(it, apps) else it }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -413,6 +419,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private class SessionCallback(
         private val graph: AppGraph,
+        private val apps: KnownApps,
         private val scope: CoroutineScope,
         private val setSleepTimer: (minutes: Int, endOfTrack: Boolean) -> Unit,
         private val onContinue: (mediaId: String) -> Unit,
@@ -430,29 +437,31 @@ class PlaybackService : MediaLibraryService() {
         }
 
         /**
-         * Only Myōon's own UI may set the sleep timer. The system, notification listeners and
-         * cars get the normal controls. Any other app may only press the transport buttons: it
-         * cannot read what is playing or put songs in the queue.
+         * Myōon's own screen gets everything. [KnownApps] get the normal controls, but the queue is the person's
+         * and the sleep timer Myōon's. An app that is neither cannot connect.
+         *
+         * Except with the session's token, which Android gives only to system apps and apps with notification
+         * access: some phones control music from an app of their own that Android does not name to Myōon. It
+         * keeps the transport buttons.
          */
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            if (controller.uid != Process.myUid()) {
-                // Cars are told apart by package name, so that name must be verified.
-                val known = controller.isTrusted || session.isMediaNotificationController(controller) ||
-                    controller.isPackageNameVerified && (session.isAutoCompanionController(controller) || session.isAutomotiveController(controller))
-                // Media3 by itself lets a car without notification access only look.
-                if (known) return MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
-                return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                    .setAvailableSessionCommands(SessionCommands.EMPTY)
-                    .setAvailablePlayerCommands(TRANSPORT_ONLY)
-                    .build()
+            val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            val name = controller.packageName.takeIf { controller.isPackageNameVerified }
+            return when {
+                controller.uid == Process.myUid() -> {
+                    // Also passed on to the system media panel, which needs the library commands to find the last song.
+                    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                    if (!session.isMediaNotificationController(controller)) commands.add(SessionContract.SLEEP_TIMER)
+                    result.setAvailableSessionCommands(commands.build()).build()
+                }
+                controller.isTrusted || apps.has(controller.uid, name) -> result.setAvailablePlayerCommands(
+                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                        .removeAll(Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS).build(),
+                ).build()
+                controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION ->
+                    result.setAvailableSessionCommands(SessionCommands.EMPTY).setAvailablePlayerCommands(TRANSPORT_ONLY).build()
+                else -> MediaSession.ConnectionResult.reject().also { Log.i(TAG, "connection refused: uid=${controller.uid}") }
             }
-            // Also what the system media panel may do, which looks for the last song with a library command.
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                .add(SessionContract.SLEEP_TIMER)
-                .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                .setAvailableSessionCommands(commands)
-                .build()
         }
 
         override fun onCustomCommand(
