@@ -20,7 +20,7 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 dasar | Lagu lebih cepat mulai, pemeriksaan kategori tidak berulang, lint bersih | Selesai; masuk ke 1.2 |
 | 1.2 A | Gerakan: tarik mini player jadi Pemutar dan kembali, geser sampul untuk ganti lagu, sampul membesar dari mini player, getaran halus | Selesai di laptop; belum diuji di HP |
 | 1.2 B | Halaman album dan playlist, artis dengan foto serta album dan single, Cari album/artis/playlist | Selesai di laptop; belum diuji di HP |
-| 1.2 C | Widget, pintasan ikon, lanjut dari panel media (diperbaiki di alpha14), buka link YouTube Music | Selesai di laptop; belum diuji di HP |
+| 1.2 C | Widget (digambar ulang di alpha16: 2x2, 4x1, 4x2), pintasan ikon, lanjut dari panel media (diperbaiki di alpha14), buka link YouTube Music | Selesai di laptop; belum diuji di HP |
 | 1.2 D | Pemutar baru: sampul tinggi, judul besar, seek bar tebal, satu panel opsi, kartu lirik dan antrean yang ditarik ke atas | Selesai di laptop; menunggu penilaian pengguna di HP |
 | 1.2 E | Seek bar berbentuk suara lagu, cahaya Pemutar mengikuti bas | Selesai di laptop; belum diuji di HP |
 | 1.2 F1 | Fondasi rombak UI: warna, teks, dan baris lagu baru, cahaya dari sampul di semua menu | Selesai dan dicek di HP uji; disetujui pengguna |

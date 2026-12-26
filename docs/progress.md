@@ -733,3 +733,24 @@ Satu commit per perbaikan, masing-masing dengan tes yang gagal kalau perbaikanny
   - Diuji dengan server tiruan di laptop. Penolakan sungguhan dari YouTube tidak dipancing.
 - Tes otomatis: `:core` 149, `:provider-youtube` 21 (5 uji jaringan dilewati), `:app` 253, semuanya lulus. Lint 0 error; APK rilis ditandatangani kunci yang sama. Izin dan skema database (5) tidak berubah.
 - **Belum dipasang atau diperiksa di HP.** Tiga perbaikan ini tidak masuk ke 1.1.1; di sana dicatat sebagai kekurangan yang diketahui.
+
+## 2026-12-27: 1.2.0-alpha16, widget baru dan penolakan YouTube yang tidak membuat macet
+
+**Penolakan YouTube (HTTP 403).** Cara alpha15 menanganinya diperiksa ulang, dan ada beberapa hal yang masih bisa membuat aplikasi terasa macet:
+
+- "Coba lagi" atau lagu lain dalam 2 detik setelah penolakan tidak benar-benar dikirim. Sekarang setiap ketukan dikirim satu kali, saat itu juga.
+- Status "ditolak" tidak punya batas waktu dan ikut terbawa ke jaringan lain. Sekarang paling lama 10 menit, dan hilang begitu jaringannya berganti.
+- Pindah langsung dari Wi-Fi ke data seluler tidak terdeteksi. Sekarang lagu yang ditolak, halaman yang terbuka, Auto-DJ, dan Beranda masing-masing mencoba lagi satu kali. Tidak dilakukan kalau lagunya sudah dijeda, berhenti lebih dari 10 menit lalu, atau YouTube meminta login atau verifikasi bot.
+- Lagu dari file di HP tetap bisa diputar selama YouTube menolak. Ini sudah benar sebelumnya, sekarang ada tesnya.
+
+**Widget** digambar ulang sesuai sketsa yang disetujui: 2x2 (baru), 4x1, dan 4x2, dengan cahaya dari sampul dan lengkungan Pemutar. Aturannya ada di `docs/design.md`.
+
+- Saat tidak ada lagu yang dimuat, widget menampilkan lagu dari antrean terakhir (atau lagu yang terakhir diputar), dan tombolnya langsung memutar. Cari hanya dibuka kalau memang belum pernah ada lagu.
+- Digambar hanya saat lagu, status putar, atau ukurannya berubah. Jeda memakai gambar yang sudah ada.
+- Pratinjau di pemilih widget sama dengan hasil aslinya, dan ada tes yang menjaganya.
+- Tidak ada izin, komponen terbuka, atau pustaka baru. Tombolnya memakai `PendingIntent` yang tidak bisa diubah aplikasi lain, seperti sebelumnya.
+- Diuji di laptop dengan Robolectric (Android 8, 11, 12, dan 16): 27 ukuran, 4 ukuran huruf, judul panjang, tanpa sampul, sampul putih dan gelap, launcher yang memberi ukuran aneh, dan sampul yang lambat dimuat. Kode sengaja dirusak di 15 tempat, dan semuanya ditemukan oleh tes (satu baru ketahuan setelah tesnya dipertajam).
+
+**Hasil:** tes otomatis `:core` 153, `:provider-youtube` 29 (5 uji jaringan dilewati), dan `:app` 299, semuanya lulus. Lint 0 error. APK rilis ditandatangani kunci yang sama; izin, komponen, pustaka, dan skema database (5) tidak berubah.
+
+**Belum diperiksa:** alpha15 dan alpha16 belum dipasang di HP. Widget belum dilihat di layar utama sungguhan, jadi ukuran sel dan sudut di launcher HP uji belum pasti. Setelah ukuran huruf HP diubah, widget baru mengikuti saat lagu, status putar, atau ukurannya berubah. Penolakan sungguhan dari YouTube dan perpindahan jaringan sungguhan juga belum diuji; keduanya hanya ditiru di laptop.
