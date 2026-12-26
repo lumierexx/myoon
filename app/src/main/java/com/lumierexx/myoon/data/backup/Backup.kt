@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.data.backup
 
+import android.util.JsonReader
+import android.util.JsonToken
+import java.io.IOException
+import java.io.InputStream
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 
 /** A song as stored in a backup: enough to show and play it again. */
@@ -41,8 +44,15 @@ class BackupFormatException(message: String) : Exception(message)
 object BackupCodec {
     const val FORMAT = "myoon-backup"
     const val VERSION = 1
-    const val MAX_BYTES = 20L * 1024 * 1024
+    /** Room for some 60,000 songs. */
+    private const val MAX_BYTES = 20L * 1024 * 1024
+    /** One text or number of the file. */
+    private const val MAX_VALUE = 4L * 1024 * 1024
     private const val MAX_ITEMS = 100_000
+    private const val MAX_PLAYLISTS = 5_000
+    /** Songs in all playlists together. */
+    private const val MAX_PLAYLIST_SONGS = 300_000
+    private const val MAX_DEPTH = 16
     /** Longer texts are cut: one oversized row would make its whole list unreadable. */
     private const val MAX_TEXT = 500
     private val ID = Regex("[A-Za-z0-9:_-]{1,64}")
@@ -92,60 +102,198 @@ object BackupCodec {
         }))
     }.toString()
 
-    fun decode(text: String): BackupData {
-        val root = try {
-            JSONObject(text)
-        } catch (e: JSONException) {
-            throw BackupFormatException("not JSON")
-        }
-        if (root.optString("format") != FORMAT) throw BackupFormatException("not a Myōon backup")
-        val version = root.optInt("version", -1)
-        if (version !in 1..VERSION) throw BackupFormatException("unsupported version $version")
+    fun decode(text: String): BackupData = decode(text.byteInputStream())
+
+    /**
+     * Reads piece by piece and stops at the first thing that is too much, so a file made to be huge or
+     * endlessly nested never fills the memory. A [BackupFormatException] never quotes the file.
+     */
+    fun decode(file: InputStream): BackupData {
+        val source = Source(file)
         try {
-            val tracks = root.list("tracks") { o ->
-                BackupTrack(
-                    id = o.text("id").also { require(ID.matches(it)) { "bad song id" } },
-                    title = o.text("title").take(MAX_TEXT),
-                    artist = o.getString("artist").take(MAX_TEXT),
-                    album = o.optText("album")?.take(MAX_TEXT),
-                    durationMs = if (o.has("durationMs")) o.getLong("durationMs").also { require(it >= 0) } else null,
-                    artworkUrl = safeCover(o.optText("artworkUrl")),
-                )
-            }
-            val known = tracks.mapTo(HashSet()) { it.id }
-            require(known.size == tracks.size) { "duplicate songs" }
-            fun ref(id: String): String {
-                require(id in known) { "unknown song" }
-                return id
-            }
-            val liked = root.list("liked") { o -> BackupLiked(ref(o.text("trackId")), o.getLong("likedAt")) }
-            val playlists = root.list("playlists") { o ->
-                val ids = o.getJSONArray("tracks")
-                BackupPlaylist(
-                    name = o.text("name").trim().also { require(it.isNotEmpty() && it.length <= 200) },
-                    createdAt = o.getLong("createdAt"),
-                    playedAt = if (o.has("playedAt") && !o.isNull("playedAt")) o.getLong("playedAt") else null,
-                    trackIds = (0 until ids.length()).map { ref(ids.getString(it)) }.distinct(),
-                )
-            }
-            val history = root.list("history") { o ->
-                BackupPlay(ref(o.text("trackId")), o.getLong("playedAt"), o.getInt("playCount").also { require(it >= 1) })
-            }
-            return BackupData(root.optLong("exportedAt", 0), tracks, liked, playlists, history)
-        } catch (e: JSONException) {
-            throw BackupFormatException("damaged: ${e.message}")
-        } catch (e: IllegalArgumentException) {
-            throw BackupFormatException("damaged: ${e.message}")
+            return Reading(source).backup()
+        } catch (e: IOException) {
+            // The storage failed, or the text is no JSON.
+            source.failure?.let { throw it }
+            throw BackupFormatException("damaged")
+        } catch (e: RuntimeException) {
+            throw BackupFormatException("damaged")
+        } catch (e: OutOfMemoryError) {
+            throw BackupFormatException("too large")
         }
     }
 
-    private fun <T> JSONObject.list(key: String, item: (JSONObject) -> T): List<T> {
-        val a = getJSONArray(key)
-        require(a.length() <= MAX_ITEMS) { "too many $key" }
-        return (0 until a.length()).map { item(a.getJSONObject(it)) }
+    /** Counts what is read of the file, and of one value since the last [next]. */
+    private class Source(private val file: InputStream) : InputStream() {
+        private var total = 0L
+        private var value = 0L
+        var failure: IOException? = null
+            private set
+
+        fun next() {
+            value = 0
+        }
+
+        override fun read(): Int = ByteArray(1).let { if (read(it, 0, 1) < 0) -1 else it[0].toInt() and 0xff }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val n = try {
+                file.read(buffer, offset, length)
+            } catch (e: IOException) {
+                failure = e
+                throw e
+            }
+            if (n > 0) {
+                total += n
+                value += n
+                if (total > MAX_BYTES || value > MAX_VALUE) throw BackupFormatException("too large")
+            }
+            return n
+        }
     }
 
-    private fun JSONObject.text(key: String): String = getString(key).also { require(it.isNotBlank()) { "empty $key" } }
+    private class Reading(private val source: Source) {
+        private val json = JsonReader(source.reader())
+        private var playlistSongs = 0
 
-    private fun JSONObject.optText(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null
+        fun backup(): BackupData {
+            var format: String? = null
+            var version = 0
+            var exportedAt = 0L
+            var tracks: List<BackupTrack>? = null
+            var liked: List<BackupLiked>? = null
+            var playlists: List<BackupPlaylist>? = null
+            var history: List<BackupPlay>? = null
+            fields { key ->
+                when (key) {
+                    "format" -> format = json.nextString()
+                    "version" -> version = json.nextInt()
+                    "exportedAt" -> exportedAt = json.nextLong()
+                    "tracks" -> tracks = items(MAX_ITEMS) { track() }
+                    "liked" -> liked = items(MAX_ITEMS) { like() }
+                    "playlists" -> playlists = items(MAX_PLAYLISTS) { playlist() }
+                    "history" -> history = items(MAX_ITEMS) { play() }
+                    else -> skip()
+                }
+            }
+            if (format != FORMAT) throw BackupFormatException("not a Myōon backup")
+            if (version !in 1..VERSION) throw BackupFormatException("unsupported version")
+            val data = BackupData(exportedAt, tracks!!, liked!!, playlists!!, history!!)
+            val known = data.tracks.mapTo(HashSet()) { it.id }
+            require(known.size == data.tracks.size)
+            require(data.liked.all { it.trackId in known } && data.history.all { it.trackId in known })
+            require(data.playlists.all { known.containsAll(it.trackIds) })
+            return data
+        }
+
+        private fun track(): BackupTrack {
+            var id = ""
+            var title: String? = null
+            var artist: String? = null
+            var album: String? = null
+            var durationMs: Long? = null
+            var artworkUrl: String? = null
+            fields { key ->
+                when (key) {
+                    "id" -> id = json.nextString()
+                    "title" -> title = json.nextString().also { require(it.isNotBlank()) }.take(MAX_TEXT)
+                    "artist" -> artist = json.nextString().take(MAX_TEXT)
+                    "album" -> album = optional { nextString() }?.take(MAX_TEXT)
+                    "durationMs" -> durationMs = json.nextLong().also { require(it >= 0) }
+                    "artworkUrl" -> artworkUrl = safeCover(optional { nextString() })
+                    else -> skip()
+                }
+            }
+            require(ID.matches(id))
+            return BackupTrack(id, title!!, artist!!, album, durationMs, artworkUrl)
+        }
+
+        private fun like(): BackupLiked {
+            var id: String? = null
+            var at: Long? = null
+            fields { key ->
+                when (key) {
+                    "trackId" -> id = json.nextString()
+                    "likedAt" -> at = json.nextLong()
+                    else -> skip()
+                }
+            }
+            return BackupLiked(id!!, at!!)
+        }
+
+        private fun playlist(): BackupPlaylist {
+            var name = ""
+            var createdAt: Long? = null
+            var playedAt: Long? = null
+            var songs: Set<String>? = null
+            fields { key ->
+                when (key) {
+                    "name" -> name = json.nextString().trim()
+                    "createdAt" -> createdAt = json.nextLong()
+                    "playedAt" -> playedAt = optional { nextLong() }
+                    "tracks" -> songs = items(MAX_PLAYLIST_SONGS - playlistSongs) { json.nextString() }.also { playlistSongs += it.size }.toSet()
+                    else -> skip()
+                }
+            }
+            require(name.isNotEmpty() && name.length <= 200)
+            return BackupPlaylist(name, createdAt!!, playedAt, songs!!.toList())
+        }
+
+        private fun play(): BackupPlay {
+            var id: String? = null
+            var at: Long? = null
+            var count = 0
+            fields { key ->
+                when (key) {
+                    "trackId" -> id = json.nextString()
+                    "playedAt" -> at = json.nextLong()
+                    "playCount" -> count = json.nextInt()
+                    else -> skip()
+                }
+            }
+            require(count >= 1)
+            return BackupPlay(id!!, at!!, count)
+        }
+
+        private inline fun fields(read: (String) -> Unit) {
+            json.beginObject()
+            while (json.hasNext()) {
+                source.next()
+                read(json.nextName())
+            }
+            json.endObject()
+        }
+
+        private inline fun <T> items(max: Int, read: () -> T): List<T> {
+            val out = ArrayList<T>()
+            json.beginArray()
+            while (json.hasNext()) {
+                if (out.size == max) throw BackupFormatException("too many entries")
+                source.next()
+                out += read()
+            }
+            json.endArray()
+            return out
+        }
+
+        private inline fun <T> optional(read: JsonReader.() -> T): T? =
+            if (json.peek() == JsonToken.NULL) json.nextNull().let { null } else json.read()
+
+        /** A field of a later version or of another kind of file. The reader remembers each open level, so only a few are allowed. */
+        private fun skip(depth: Int = 0) {
+            if (depth > MAX_DEPTH) throw BackupFormatException("nested too deeply")
+            when (json.peek()) {
+                JsonToken.BEGIN_OBJECT -> fields { skip(depth + 1) }
+                JsonToken.BEGIN_ARRAY -> {
+                    json.beginArray()
+                    while (json.hasNext()) {
+                        source.next()
+                        skip(depth + 1)
+                    }
+                    json.endArray()
+                }
+                else -> json.skipValue()
+            }
+        }
+    }
 }
