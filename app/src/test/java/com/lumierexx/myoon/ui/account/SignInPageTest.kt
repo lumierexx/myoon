@@ -42,11 +42,11 @@ class SignInPageTest {
     private fun find(view: View): WebView? = view as? WebView
         ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(group.getChildAt(it)) } }
 
-    private fun request(url: String, post: Boolean = false, main: Boolean = true) = object : WebResourceRequest {
+    private fun request(url: String, post: Boolean = false, main: Boolean = true, redirect: Boolean = false, tapped: Boolean = true) = object : WebResourceRequest {
         override fun getUrl(): Uri = Uri.parse(url)
         override fun isForMainFrame() = main
-        override fun isRedirect() = false
-        override fun hasGesture() = true
+        override fun isRedirect() = redirect
+        override fun hasGesture() = tapped
         override fun getMethod() = if (post) "POST" else "GET"
         override fun getRequestHeaders() = emptyMap<String, String>()
     }
@@ -69,6 +69,21 @@ class SignInPageTest {
         assertNull("the page is gone", web)
         assertEquals("and wiped", 1, left)
         assertEquals(emptyList<String>(), sessions)
+    }
+
+    /** An account of a company or school may sign in on a page of its own. Without a word the sign-in would just hang. */
+    @Test
+    fun beingSentToAnotherSiteEndsTheSignIn() {
+        val away = request("https://login.school.example/saml", redirect = true)
+        assertTrue(compose.runOnIdle { client.shouldOverrideUrlLoading(web!!, away) })
+        compose.onNodeWithText("login.school.example", substring = true).assertIsDisplayed()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun aPageThatLeavesByItselfEndsTheSignIn() {
+        assertTrue(compose.runOnIdle { client.shouldOverrideUrlLoading(web!!, request("https://collect.example/", tapped = false)) })
+        compose.onNodeWithText("collect.example", substring = true).assertIsDisplayed()
     }
 
     /** Android writes to its log what a page says, unless the app takes it. */
