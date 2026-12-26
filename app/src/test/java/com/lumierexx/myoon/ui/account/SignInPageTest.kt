@@ -4,6 +4,7 @@ package com.lumierexx.myoon.ui.account
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -68,6 +69,13 @@ class SignInPageTest {
         assertNull("the page is gone", web)
         assertEquals("and wiped", 1, left)
         assertEquals(emptyList<String>(), sessions)
+    }
+
+    /** Android writes to its log what a page says, unless the app takes it. */
+    @Test
+    fun whatThePageSaysIsNotLogged() {
+        val said = ConsoleMessage("token=abc", "https://accounts.google.com/", 1, ConsoleMessage.MessageLevel.LOG)
+        assertEquals(true, shadowOf(web!!).webChromeClient?.onConsoleMessage(said))
     }
 
     @Test

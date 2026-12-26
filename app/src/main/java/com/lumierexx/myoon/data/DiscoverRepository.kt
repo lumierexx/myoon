@@ -62,7 +62,7 @@ class DiscoverRepository(
                 if (e.reason == StreamResolveException.Reason.BOT_CHECK || e.reason == StreamResolveException.Reason.LOGIN_REQUIRED) {
                     blocked = true
                 }
-                Log.w(TAG, "related ${seed.value} failed: ${e.reason}")
+                Log.w(TAG, "related failed: ${e.reason}")
                 cached(seed)
             }
         }

@@ -3,6 +3,9 @@ package com.lumierexx.myoon
 
 import android.app.Application
 import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.util.Log as MediaLog
+import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -14,8 +17,10 @@ import com.lumierexx.myoon.data.device.DeviceCoverFetcher
 class MyoonApp : Application(), SingletonImageLoader.Factory {
     val graph: AppGraph by lazy { AppGraph(this) }
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        MediaLog.setLogger(QuietMediaLog)
         graph.dropOldAudioCache()
     }
 

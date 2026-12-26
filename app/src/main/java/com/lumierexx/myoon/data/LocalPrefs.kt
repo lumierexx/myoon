@@ -8,6 +8,7 @@ import androidx.room.withTransaction
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.db.SearchEntity
 import com.lumierexx.myoon.data.db.SettingEntity
+import com.lumierexx.myoon.kind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,7 +79,7 @@ class LocalPrefs(
 
     init {
         scope.launch {
-            for (write in writes) runCatching { write() }.onFailure { Log.w(TAG, "prefs write failed", it) }
+            for (write in writes) runCatching { write() }.onFailure { Log.w(TAG, "prefs write failed: ${it.kind()}") }
         }
         if (legacy != null) write { migrateLegacy() }
     }

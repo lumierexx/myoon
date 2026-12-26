@@ -99,7 +99,7 @@ class AutoDjController(
 
     /** Marks [queue] (from [build]) as the running station. */
     fun start(base: Track, mood: Mood?, queue: List<Track>) {
-        Log.i(TAG, "station start base=${base.id} mood=$mood size=${queue.size}")
+        Log.i(TAG, "station start mood=$mood size=${queue.size}")
         _state.value = AutoDjState(session = AutoDjSession(base, mood, queue))
     }
 
