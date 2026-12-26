@@ -16,3 +16,4 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 7 | **Lirik** LRCLIB: sinkron, biasa, memuat, kosong, error, cache; tanpa Terjemahan | Selesai |
 | 8 | **Rilis 1.0.0**: rapikan beda dari desain, Tentang, lisensi, README, APK rilis bertanda tangan, suite instrumentasi | Sedang berjalan |
 | 1.1 | Login YouTube Music opsional (WebView, cookie AES-GCM + Keystore) | Sedang diuji |
+| 1.1.1 | Perbaikan keamanan dari audit 25 dan 26 Desember 2026 | Siap dirilis; belum diuji di HP |

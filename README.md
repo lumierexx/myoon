@@ -13,10 +13,10 @@ Myōon adalah klien streaming musik Android yang open source, untuk katalog YouT
 **Cek keaslian:** bandingkan SHA256 file yang kamu unduh dengan isi `SHA256SUMS` di halaman Release.
 
 ```sh
-sha256sum myoon-1.1.0-beta.apk
+sha256sum myoon-1.1.1-beta.apk
 ```
 
-Di Windows: `certutil -hashfile myoon-1.1.0-beta.apk SHA256`.
+Di Windows: `certutil -hashfile myoon-1.1.1-beta.apk SHA256`.
 
 ## Fitur
 
