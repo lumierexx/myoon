@@ -3,6 +3,7 @@ package com.lumierexx.myoon.core.lyrics
 
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.core.model.Track
+import java.util.regex.Pattern
 import kotlin.math.abs
 
 /** One timed line of synced lyrics. */
@@ -28,31 +29,45 @@ data class LyricsCandidate(
 )
 
 object LrcParser {
-    private val STAMP = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
+    /** One right after the other from the start of the line (\G), so that one matcher finds them all: on Android each new one copies the line. */
+    private val STAMP = Pattern.compile("""\G\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
     private val OFFSET = Regex("""^\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
 
-    /** Parses LRC text: several stamps per line allowed, metadata tags skipped, sorted by time. */
+    /** The most a song may hold, every line counted with its stamp. Real ones stay under 20,000. */
+    private const val MAX_TOTAL = 200_000
+
+    /** An offset is a correction by ear. */
+    private const val MAX_OFFSET_MS = 600_000L
+
+    /**
+     * Parses LRC text: several stamps per line allowed, metadata tags skipped, sorted by time. The text of a line
+     * comes once per stamp, so a small file can hold an endless one: beyond [MAX_TOTAL] it counts as empty.
+     */
     fun parse(lrc: String): List<LyricLine> {
         var offset = 0L
+        var total = 0L
         val out = ArrayList<LyricLine>()
-        lrc.lineSequence().forEach { raw ->
+        for (raw in lrc.lineSequence()) {
             val line = raw.trim()
-            OFFSET.find(line)?.let { offset = it.groupValues[1].toLong(); return@forEach }
-            val stamps = generateSequence(STAMP.matchAt(line, 0)) { prev -> STAMP.matchAt(line, prev.range.last + 1) }.toList()
-            if (stamps.isEmpty()) return@forEach
-            val text = line.substring(stamps.last().range.last + 1).trim()
-            stamps.forEach { m ->
-                val (min, sec, frac) = m.destructured
-                val fracMs = when (frac.length) {
-                    0 -> 0L
-                    1 -> frac.toLong() * 100
-                    2 -> frac.toLong() * 10
-                    else -> frac.take(3).toLong()
-                }
-                // A positive LRC offset shows lyrics earlier.
-                val t = (min.toLong() * 60_000 + sec.toLong() * 1_000 + fracMs - offset).coerceAtLeast(0)
-                out += LyricLine(t, text)
+            val shift = OFFSET.find(line)
+            if (shift != null) {
+                offset = shift.groupValues[1].toLongOrNull()?.takeIf { abs(it) <= MAX_OFFSET_MS } ?: 0
+                continue
             }
+            val stamp = STAMP.matcher(line)
+            val times = ArrayList<Long>()
+            var end = 0
+            while (stamp.find()) {
+                val frac = stamp.group(3).orEmpty()
+                val fracMs = if (frac.isEmpty()) 0 else frac.padEnd(3, '0').toLong()
+                // A positive LRC offset shows lyrics earlier.
+                times += (stamp.group(1)!!.toLong() * 60_000 + stamp.group(2)!!.toLong() * 1_000 + fracMs - offset).coerceAtLeast(0)
+                end = stamp.end()
+            }
+            val text = line.substring(end).trim()
+            total += times.size * (text.length + 10L)
+            if (total > MAX_TOTAL) return emptyList()
+            times.mapTo(out) { LyricLine(it, text) }
         }
         return out.sortedBy { it.timeMs }
     }

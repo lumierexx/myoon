@@ -72,10 +72,18 @@ class StrangeLyricsTest {
 
     /** Longer than the phone's database can give back: the song would never show lyrics again. */
     @Test
-    fun aBookIsNoLyrics() = runBlocking {
+    fun aBookIsNoLyrics() = "a".repeat(3_000_000).let { noLyrics(it, "[00:01.00]$it") }
+
+    /** The text of a line comes once for each of its stamps, so a few letters can become a book too, or fill the memory. */
+    @Test
+    fun lyricsThatUnfoldAreNone() {
+        noLyrics("", "[0:1]".repeat(60) + "a".repeat(40_000))
+        noLyrics("", "[0:1]".repeat(10_000) + "a".repeat(49_000))
+    }
+
+    private fun noLyrics(plain: String, synced: String) = runBlocking {
         val db = testDatabase()
-        val book = "a".repeat(3_000_000)
-        val record = """{"trackName":"Bertaut","artistName":"Nadin Amizah","duration":316,"plainLyrics":"$book","syncedLyrics":"[00:01.00]$book"}"""
+        val record = """{"trackName":"Bertaut","artistName":"Nadin Amizah","duration":316,"plainLyrics":"$plain","syncedLyrics":"$synced"}"""
         val repo = LyricsRepository(db, object : com.lumierexx.myoon.data.lyrics.LyricsSource by source({ record.toResponseBody() }) {
             override suspend fun search(title: String, artist: String) = source { "[$record]".toResponseBody() }.search(title, artist)
         })
