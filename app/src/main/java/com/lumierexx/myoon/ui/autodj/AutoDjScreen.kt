@@ -49,9 +49,11 @@ import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.discover.Mood
 import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.playback.NetworkResume
 import com.lumierexx.myoon.data.AutoDjProblem
 import com.lumierexx.myoon.ui.components.AccountButton
 import com.lumierexx.myoon.ui.components.Artwork
+import com.lumierexx.myoon.ui.components.AskAgainOnNewConnection
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PageHeader
@@ -121,6 +123,8 @@ fun AutoDjScreen(
         if (!active && playback.queue.isNotEmpty()) confirmFresh = fresh else onStart(fresh)
     }
     val listState = rememberLazyListState()
+    // A running station does so itself, with this page closed too. Long after "Mulai", music would come as a surprise.
+    if (!active && state.station.problem == AutoDjProblem.Refused) AskAgainOnNewConnection(NetworkResume.DEFAULT_WINDOW_MS) { onStart(false) }
 
     Box(modifier.fillMaxSize()) {
         LazyColumn(

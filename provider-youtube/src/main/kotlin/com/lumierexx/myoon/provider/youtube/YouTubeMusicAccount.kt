@@ -14,6 +14,7 @@ import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.core.provider.AccountProblem
 import com.lumierexx.myoon.core.provider.AccountHome
 import com.lumierexx.myoon.core.provider.AccountShelf
+import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -99,7 +100,8 @@ class YouTubeMusicAccount(
         val sapisid = cookieValue(cookies, "SAPISID") ?: cookieValue(cookies, "__Secure-3PAPISID")
             ?: throw AccountException(AccountProblem.SignedOut, "No session")
         val version = runCatching { clientVersion() }.getOrElse {
-            throw AccountException(AccountProblem.Network, "Client version unavailable", it)
+            val refused = failureReason(it) in listOf(Reason.REFUSED, Reason.BOT_CHECK)
+            throw AccountException(if (refused) AccountProblem.Refused else AccountProblem.Network, "Client version unavailable", it)
         }
         body.put("context", context(version))
         val request = Request.Builder()

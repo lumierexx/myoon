@@ -149,13 +149,11 @@ class AutoDjController(
         var picks = AutoDj.pick(lists, session.mood, session.seen, queueArtists, seenSongs = songs, base = session.base)
         picks = picks + fill(session.base, session.mood, session.seen, queueArtists, picks, songs)
         Log.i(TAG, "refill +${picks.size}")
-        if (picks.isEmpty()) {
-            if (discover.blocked) _state.update { it.copy(problem = problem()) }
-            return emptyList()
-        }
+        // An earlier refusal is over once YouTube answers again.
+        val problem = if (picks.isEmpty() && discover.blocked) problem() else null
         // The station may have been stopped or replaced meanwhile.
         val now = _state.value.session?.takeIf { it.id == session.id } ?: return emptyList()
-        _state.update { it.copy(session = now.copy(queued = now.queued + picks)) }
+        _state.update { it.copy(session = now.copy(queued = now.queued + picks), problem = problem) }
         picks
     }
 

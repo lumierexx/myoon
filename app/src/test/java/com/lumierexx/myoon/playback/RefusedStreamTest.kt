@@ -16,11 +16,8 @@ import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.provider.RoutingProvider
 import com.lumierexx.myoon.replace
 import com.lumierexx.myoon.ui.player.PlaybackFailure
-import java.net.InetAddress
-import java.net.ServerSocket
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,11 +32,8 @@ class RefusedStreamTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     // A cover of its own: without one, YouTube's would be asked for.
     private val song = Track(TrackId("song"), "Judul", "Artis", durationMs = 60_000, artworkUrl = "file:///android_asset/none.png")
-    private val tone = app.assets.open("test-audio/uji-1.ogg").use { it.readBytes() }
-
-    @Volatile private var status = 403
-    private val opened = AtomicInteger()
-    private val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
+    private val server = SongServer(app).apply { status = 403 }
+    private val opened get() = server.opened
 
     /** Null: the song's address is found. */
     private var unresolved: Reason? = null
@@ -51,7 +45,7 @@ class RefusedStreamTest {
         override suspend fun resolve(id: TrackId): ResolvedStream {
             val n = resolved.incrementAndGet()
             unresolved?.let { throw StreamResolveException(it, "refused") }
-            return ResolvedStream(id, "http://127.0.0.1:${server.localPort}/$n", null)
+            return ResolvedStream(id, server.address(n), null)
         }
     }
 
@@ -60,23 +54,6 @@ class RefusedStreamTest {
 
     @Before
     fun open() {
-        thread(isDaemon = true) {
-            while (true) {
-                val client = runCatching { server.accept() }.getOrNull() ?: break
-                client.use {
-                    val request = it.getInputStream().bufferedReader()
-                    while (!request.readLine().isNullOrEmpty()) Unit
-                    opened.incrementAndGet()
-                    val body = if (status == 200) tone else ByteArray(0)
-                    val out = it.getOutputStream()
-                    runCatching {
-                        out.write("HTTP/1.1 $status x\r\nContent-Type: audio/ogg\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
-                        out.write(body)
-                        out.flush()
-                    }
-                }
-            }
-        }
         app.appGraph.replace("router", RoutingProvider(null, catalog, catalog))
         real.open()
     }
@@ -109,7 +86,7 @@ class RefusedStreamTest {
         assertEquals(PlaybackFailure(Reason.REFUSED, autoResume = false), failure)
 
         // "Coba lagi", when YouTube is willing again: with an address that was never refused.
-        status = 200
+        server.status = 200
         real.screen.retry()
         real.waitFor("the song is loaded") { real.songIsLoaded }
         assertNull(failure)
@@ -118,7 +95,7 @@ class RefusedStreamTest {
 
     @Test
     fun tooManyRequestsIsARefusalToo() {
-        status = 429
+        server.status = 429
         play()
         halfAnHour()
         assertEquals(PlaybackFailure(Reason.REFUSED, autoResume = false), failure)

@@ -71,6 +71,7 @@ import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.core.search.SearchScope
 import com.lumierexx.myoon.ui.browse.catalogItems
 import com.lumierexx.myoon.ui.components.AccountButton
+import com.lumierexx.myoon.ui.components.AskAgainOnNewConnection
 import com.lumierexx.myoon.ui.components.FilterChip
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.PageHeader
@@ -81,6 +82,7 @@ import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
 import com.lumierexx.myoon.ui.components.failureText
+import com.lumierexx.myoon.ui.components.isOfConnection
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.library.trackMenu
 import com.lumierexx.myoon.ui.theme.MyoonColors
@@ -353,6 +355,7 @@ private fun LoadingSkeleton() {
 
 @Composable
 private fun FailurePanel(reason: Reason, onRetry: () -> Unit) {
+    if (reason.isOfConnection) AskAgainOnNewConnection(ask = onRetry)
     val text = failureText(reason, forSearch = true)
     StatePanel(
         icon = text.icon,

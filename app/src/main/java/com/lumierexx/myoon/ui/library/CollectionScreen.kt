@@ -63,6 +63,7 @@ import com.lumierexx.myoon.ui.account.AccountUi
 import com.lumierexx.myoon.ui.account.Load
 import com.lumierexx.myoon.ui.components.AccountButton
 import com.lumierexx.myoon.ui.components.Artwork
+import com.lumierexx.myoon.ui.components.AskAgainOnNewConnection
 import com.lumierexx.myoon.ui.components.FilterChip
 import com.lumierexx.myoon.ui.components.HeaderButton
 import com.lumierexx.myoon.ui.components.IconButton48
@@ -798,6 +799,7 @@ private fun AccountLoading() {
 @Composable
 private fun AccountFailed(problem: AccountProblem, onRetry: () -> Unit) {
     val refused = problem == AccountProblem.Refused
+    if (refused || problem == AccountProblem.Network) AskAgainOnNewConnection(ask = onRetry)
     StatePanel(
         if (refused) Symbols.Block else Symbols.Error,
         stringResource(if (refused) R.string.fail_refused_title else R.string.account_load_failed),

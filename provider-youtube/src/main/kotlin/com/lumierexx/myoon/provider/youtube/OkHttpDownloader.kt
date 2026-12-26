@@ -2,6 +2,9 @@
 package com.lumierexx.myoon.provider.youtube
 
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.asContextElement
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -21,16 +24,24 @@ internal class OkHttpDownloader(
 
     private val skipNext = ThreadLocal<Boolean>()
 
-    private class Refusal(val host: String, val at: Long, val captcha: Boolean)
+    /** During one question: the hosts that refused, and whether they want a captcha. */
+    private val refusedBy = ThreadLocal<MutableMap<String, Boolean>>()
 
-    @Volatile private var refusal: Refusal? = null
+    /** When YouTube last answered, if that was a refusal. */
+    @Volatile private var refusedAt: Long? = null
 
-    /** Whether YouTube's last answer was a refusal. */
-    val refused: Boolean get() = refusal != null
+    /** Whether YouTube's last answer was a refusal, no longer ago than [REFUSED_MS]. */
+    val refused: Boolean get() = refusedAt?.let { clock() - it in 0 until REFUSED_MS } ?: false
 
     fun forgetRefusal() {
-        refusal = null
+        refusedAt = null
     }
+
+    /**
+     * What is asked in this context, on any thread, belongs to one question. The extractor goes on with other
+     * pages of a host that refused, and so do searches side by side: those are not sent. The next question is.
+     */
+    fun oneQuestion(): CoroutineContext = refusedBy.asContextElement(ConcurrentHashMap())
 
     private fun refuse(captcha: Boolean, url: String): Nothing =
         // YouTube wants a captcha: report it, never solve it.
@@ -54,9 +65,9 @@ internal class OkHttpDownloader(
         if (skipNext.get() == true && NEXT_PATH in request.url()) {
             return Response(200, "OK", mapOf("Content-Type" to listOf("application/json")), EMPTY_NEXT, request.url())
         }
-        // After a refusal the extractor goes on with other pages there, and so do searches side by side: not sent.
         val host = request.url().toHttpUrlOrNull()?.host.orEmpty()
-        refusal?.let { if (it.host == host && clock() - it.at in 0 until QUIET_MS) refuse(it.captcha, request.url()) }
+        val refusals = refusedBy.get()
+        refusals?.get(host)?.let { captcha -> refuse(captcha, request.url()) }
         val body = request.dataToSend()?.toRequestBody()
         val builder = okhttp3.Request.Builder()
             .url(request.url())
@@ -69,8 +80,12 @@ internal class OkHttpDownloader(
 
         client.newCall(builder.build()).execute().use { response ->
             val captcha = response.code == 429 || response.request.url.encodedPath.startsWith("/sorry")
-            refusal = if (captcha || response.code == 403) Refusal(host, clock(), captcha) else null
-            refusal?.let { refuse(it.captcha, request.url()) }
+            if (captcha || response.code == 403) {
+                refusedAt = clock()
+                refusals?.put(host, captcha)
+                refuse(captcha, request.url())
+            }
+            refusedAt = null
             if (response.body.source().request(MAX_BYTES + 1)) throw IOException("Answer too large")
             val text = response.body.string()
             return Response(
@@ -87,8 +102,8 @@ internal class OkHttpDownloader(
         /** An answer is held in memory. The largest real one, the player script, has 3 MB. */
         const val MAX_BYTES = 16L * 1024 * 1024
 
-        /** Nothing is sent to a host for this long after it refused. */
-        const val QUIET_MS = 2_000L
+        /** A refusal says little about what YouTube answers this long after it. */
+        const val REFUSED_MS = 10 * 60_000L
         private const val NEXT_PATH = "/youtubei/v1/next?"
         // The extractor rejects JSON answers shorter than 50 characters.
         private const val EMPTY_NEXT = """{"responseContext":{},"contents":{},"skipped":"related videos and comments"}"""

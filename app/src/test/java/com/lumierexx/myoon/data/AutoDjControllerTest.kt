@@ -130,6 +130,16 @@ class AutoDjControllerTest {
         assertTrue(controller.asked.value != before)
         assertTrue(controller.refill(emptyList()).isNotEmpty())
         assertEquals(3, asked)
+
+        // Refused again, and then YouTube answered something else: the message goes with the next songs.
+        refuses = true
+        controller.start(song("other", "Other"), null, listOf(song("other", "Other")))
+        controller.refill(emptyList())
+        assertEquals(AutoDjProblem.Refused, problem())
+        refuses = false
+        catalog.refusing = false
+        assertTrue(controller.refill(emptyList()).isNotEmpty())
+        assertNull(problem())
     }
 
     @Test

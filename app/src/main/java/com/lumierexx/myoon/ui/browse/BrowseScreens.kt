@@ -49,6 +49,7 @@ import com.lumierexx.myoon.core.model.CatalogCollection
 import com.lumierexx.myoon.core.model.CatalogItem
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.ui.components.Artwork
+import com.lumierexx.myoon.ui.components.AskAgainOnNewConnection
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PillButton
@@ -61,6 +62,7 @@ import com.lumierexx.myoon.ui.components.TrackRow
 import com.lumierexx.myoon.ui.components.androidxHeading
 import com.lumierexx.myoon.ui.components.failureText
 import com.lumierexx.myoon.ui.components.formatDuration
+import com.lumierexx.myoon.ui.components.isOfConnection
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberCoverAccent
 import com.lumierexx.myoon.ui.library.trackMenu
@@ -272,6 +274,7 @@ private fun LazyListScope.songsState(page: BrowsePage, actions: BrowseActions, l
     item(key = "state") {
         when (val s = page.songs) {
             is PageSongs.Failed -> {
+                if (s.reason.isOfConnection) AskAgainOnNewConnection { actions.retry(page) }
                 val text = failureText(s.reason, forSearch = true)
                 StatePanel(
                     text.icon,

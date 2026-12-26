@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
-import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
@@ -45,6 +44,7 @@ import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.playback.NetworkResume
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
+import com.lumierexx.myoon.data.AutoDjProblem
 import com.lumierexx.myoon.kind
 import com.lumierexx.myoon.widget.NowPlayingState
 import com.lumierexx.myoon.widget.isActive
@@ -57,6 +57,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -89,7 +90,6 @@ class PlaybackService : MediaLibraryService() {
 
     // Stage 4: history, saved queue, resume after a dropped connection.
     private val networkResume = NetworkResume(now = SystemClock::elapsedRealtime)
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var recordedItemId: String? = null
     /** Whether anything was heard since the service is there. */
     private var played = false
@@ -109,8 +109,9 @@ class PlaybackService : MediaLibraryService() {
         val graph = appGraph
 
         // No audio cache: every play streams (seeks use range requests on the resolved URL).
+        val retries = NoRetryOnRefusalPolicy { graph.online.connection.value }
         val sources = DefaultMediaSourceFactory(TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache))
-            .setLoadErrorHandlingPolicy(NoRetryOnRefusalPolicy())
+            .setLoadErrorHandlingPolicy(retries)
         val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true))
             .setMediaSourceFactory(sources)
             .setAudioAttributes(
@@ -147,13 +148,16 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(PauseReasonLogger)
         player.addListener(object : Player.Listener {
             override fun onPlayerErrorChanged(error: PlaybackException?) {
-                errorReason = error?.let(SessionContract::providerReason)?.name
+                val reason = error?.let(SessionContract::providerReason)
+                errorReason = reason?.name
                 if (error != null) {
-                    networkResume.onError(isNetworkFailure(error), player.playWhenReady)
+                    networkResume.onError(isNetworkFailure(error), player.playWhenReady, retries.refusedOn.takeIf { reason == Reason.REFUSED })
                     Log.i(TAG, "error code=${error.errorCode} reason=$errorReason autoResume=${networkResume.isPending}")
                 }
                 publishExtras()
                 if (error != null) scheduleResumeCheck() else resumeCheck?.cancel()
+                // Refused while it was loaded ahead, and the connection is another one by now.
+                if (reason == Reason.REFUSED) scope.launch(Dispatchers.Main) { maybeResume() }
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -232,7 +236,7 @@ class PlaybackService : MediaLibraryService() {
             for (write in dbWrites) runCatching { write() }.onFailure { Log.w(TAG, "database write failed: ${it.kind()}") }
         }
         restoreQueue(graph)
-        watchNetwork()
+        watchNetwork(graph)
         positionJob = scope.launch {
             while (true) {
                 delay(POSITION_SAVE_INTERVAL_MS)
@@ -300,29 +304,25 @@ class PlaybackService : MediaLibraryService() {
         dbWrites.trySend { library.recordPlay(track) }
     }
 
-    /** When the device is online again, continue a song the network had stopped (see [NetworkResume]). */
-    private fun watchNetwork() {
-        val cm = getSystemService(ConnectivityManager::class.java) ?: return
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-                    scope.launch { maybeResume() }
-                }
+    /** On a new connection, asks once more for what the last one stopped (see [NetworkResume]). */
+    private fun watchNetwork(graph: AppGraph) {
+        scope.launch {
+            graph.online.connection.drop(1).collect {
+                maybeResume()
+                val autoDj = graph.autoDj
+                if (autoDj.isActive && autoDj.state.value.problem == AutoDjProblem.Refused) autoDj.askAgain()
             }
         }
-        runCatching { cm.registerDefaultNetworkCallback(callback) }
-            .onSuccess { networkCallback = callback }
-            .onFailure { Log.w(TAG, "network callback unavailable: ${it.kind()}") }
     }
 
     private fun maybeResume() {
         if (exo.playerError == null || !exo.playWhenReady) return
-        if (!networkResume.onOnline()) {
+        if (!networkResume.onOnline(appGraph.online.connection.value)) {
             // Too late to continue by itself: the error card must stop promising it.
             publishExtras()
             return
         }
-        Log.i(TAG, "online again: resuming after network failure")
+        Log.i(TAG, "online: resuming after a failure of the connection")
         exo.prepare()
     }
 
@@ -444,10 +444,6 @@ class PlaybackService : MediaLibraryService() {
             publishNowPlaying(stopping = true)
         }
         dbWrites.close()
-        networkCallback?.let { cb ->
-            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
-                .onFailure { Log.w(TAG, "network callback unregister failed: ${it.kind()}") }
-        }
         crossfader?.release()
         crossfader = null
         sound?.release()

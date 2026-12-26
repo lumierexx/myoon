@@ -25,6 +25,21 @@ class NoRetryOnRefusalPolicyTest {
     private fun retries(e: IOException): Boolean =
         NoRetryOnRefusalPolicy().getRetryDelayMsFor(LoadErrorInfo(LoadEventInfo(1, spec, 0), MediaLoadData(C.DATA_TYPE_MEDIA), e, 1)) != C.TIME_UNSET
 
+    /** The player may stop at the song much later, on another connection. */
+    @Test
+    fun itKnowsOnWhichConnectionTheLastSongWasRefused() {
+        var connection = 1
+        val policy = NoRetryOnRefusalPolicy { connection }
+        fun failed(e: IOException) = policy.getRetryDelayMsFor(LoadErrorInfo(LoadEventInfo(1, spec, 0), MediaLoadData(C.DATA_TYPE_MEDIA), e, 1))
+        failed(answer(403))
+        connection = 2
+        failed(answer(503))
+        failed(TrackUnavailableException(StreamResolveException(Reason.BOT_CHECK, "x")))
+        assertEquals(1, policy.refusedOn)
+        failed(TrackUnavailableException(StreamResolveException(Reason.REFUSED, "x")))
+        assertEquals(2, policy.refusedOn)
+    }
+
     private fun answer(code: Int) = HttpDataSource.InvalidResponseCodeException(code, null, null, emptyMap(), spec, ByteArray(0))
 
     @Test

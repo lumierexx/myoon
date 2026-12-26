@@ -21,6 +21,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
 /** YouTube says no (HTTP 403), as it does to a connection that asked for too much: told as it is, and not asked on. */
 class RefusalTest {
@@ -62,15 +63,29 @@ class RefusalTest {
         else -> throw e
     }
 
+    /** Each time the person asks, however soon after the last refusal: asked once, and not on. */
     @Test
     fun aRefusalIsToldAsOneAndNothingMoreIsAsked() {
         for ((what, most, call) in calls) {
-            now += 60_000
-            asked.set(0)
-            assertEquals(what, Reason.REFUSED, reasonOf(call))
-            assertTrue("$what: ${asked.get()} requests", asked.get() in 1..most)
-            assertTrue(what, provider.refusing)
+            for (time in listOf("at first", "asked again at once")) {
+                asked.set(0)
+                assertEquals("$what, $time", Reason.REFUSED, reasonOf(call))
+                assertTrue("$what, $time: ${asked.get()} requests", asked.get() in 1..most)
+                assertTrue(what, provider.refusing)
+            }
         }
+    }
+
+    /** One refusal does not hold the next question back, whatever it is. */
+    @Test
+    fun anotherSongIsAskedForAtOnce() {
+        assertEquals(Reason.REFUSED, reasonOf { provider.resolve(song) })
+        asked.set(0)
+        code = 200
+        // An answer with nothing useful in it.
+        assertEquals(Reason.UNKNOWN, reasonOf { provider.resolve(TrackId("9bZkp7q19f0")) })
+        assertTrue(asked.get() > 0)
+        assertFalse(provider.refusing)
     }
 
     /** "Semua" asks YouTube Music for songs and YouTube for videos: refused by one, it still shows the other. */
@@ -102,29 +117,22 @@ class RefusalTest {
         for ((status, page) in listOf(429 to null, 403 to "https://www.google.com/sorry/index?q=1", 200 to "https://www.google.com/sorry/index?q=1")) {
             code = status
             landsOn = page
-            now += 60_000
             assertEquals("$status $page", Reason.BOT_CHECK, reasonOf { provider.search("x", SearchScope.Songs) })
             assertTrue(provider.refusing)
         }
     }
 
+    /** While YouTube refuses, Myōon asks for nothing by itself, like suggestions while typing. */
     @Test
     fun aRefusalCountsUntilTheNextAnswer() = runBlocking {
         assertFalse(provider.refusing)
         reasonOf { provider.search("x", SearchScope.Songs) }
         assertTrue(provider.refusing)
-
-        // Tapped again and again, "Coba lagi" does not send more.
         asked.set(0)
-        now += OkHttpDownloader.QUIET_MS - 1
-        assertEquals(Reason.REFUSED, reasonOf { provider.search("x", SearchScope.Songs) })
-        assertEquals(0, asked.get())
-        // Nor do suggestions while typing, however long ago it was: the person did not ask for them.
-        now += 60_000
         assertEquals(emptyList<String>(), provider.suggestions("x"))
         assertEquals(0, asked.get())
 
-        // A tap does by then. No connection is no answer.
+        // No connection is no answer.
         code = 0
         assertEquals(Reason.NETWORK, reasonOf { provider.search("x", SearchScope.Songs) })
         assertTrue(provider.refusing)
@@ -132,15 +140,32 @@ class RefusalTest {
         code = 200
         assertEquals(Reason.UNKNOWN, reasonOf { provider.search("x", SearchScope.Songs) })
         assertFalse(provider.refusing)
+        asked.set(0)
+        provider.suggestions("x")
+        assertEquals(1, asked.get())
+    }
+
+    /** Nobody may ask for anything for a long time: the refusal ends by itself too. */
+    @Test
+    fun aRefusalIsNotRememberedForLong() = runBlocking {
+        reasonOf { provider.resolve(song) }
+        now += OkHttpDownloader.REFUSED_MS - 1
+        assertTrue(provider.refusing)
+        now += 1
+        assertFalse(provider.refusing)
+        // Asked then, and refused: it counts anew.
+        asked.set(0)
+        repeat(3) { provider.suggestions("x") }
+        assertEquals(1, asked.get())
+        assertTrue(provider.refusing)
     }
 
     /** The phone's clock may be set back meanwhile. */
     @Test
-    fun anotherTimeOnTheClockDoesNotHoldASearchBack() {
+    fun anotherTimeOnTheClockDoesNotMakeItLonger() {
         reasonOf { provider.resolve(song) }
-        code = 200
         now -= 3_600_000
-        assertEquals(Reason.UNKNOWN, reasonOf { provider.search("x", SearchScope.Songs) })
+        assertFalse(provider.refusing)
     }
 
     @Test
@@ -160,5 +185,16 @@ class RefusalTest {
             val e = runCatching { account.playlists("SID=s; SAPISID=abc123; HSID=h") }.exceptionOrNull() as AccountException
             assertEquals("$status", AccountProblem.Refused, e.problem)
         }
+    }
+
+    /** Before its first question, the account needs the version of YouTube Music's page. */
+    @Test
+    fun aRefusedVersionIsARefusalOfTheAccountToo() = runBlocking {
+        suspend fun problem(e: Exception) =
+            (runCatching { YouTubeMusicAccount(client, clientVersion = { throw e }).playlists("SID=s; SAPISID=abc123; HSID=h") }.exceptionOrNull() as AccountException).problem
+        assertEquals(AccountProblem.Refused, problem(RefusedException()))
+        assertEquals(AccountProblem.Refused, problem(ReCaptchaException("captcha", "https://music.youtube.com/")))
+        assertEquals(AccountProblem.Network, problem(IOException("offline")))
+        assertEquals(0, asked.get())
     }
 }

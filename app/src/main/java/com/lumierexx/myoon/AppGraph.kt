@@ -73,7 +73,8 @@ class AppGraph(private val app: Context) {
     }
     /** Music already on the phone (MediaStore), read only after the person allows it. */
     val deviceMusic by lazy { DeviceMusic(app, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
-    val online by lazy { OnlineSignal(app) }
+    /** A refusal belongs to the connection it came on. */
+    val online by lazy { OnlineSignal(app) { catalog.forgetRefusal() } }
     val musicCheck by lazy { MusicCheck(database, catalog, { discover.blocked }) }
     val autoDj by lazy {
         AutoDjController(

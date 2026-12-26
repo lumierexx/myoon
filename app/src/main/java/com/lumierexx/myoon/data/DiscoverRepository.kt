@@ -22,7 +22,7 @@ import kotlinx.coroutines.sync.withLock
  * Network use is kept small: a seed is fetched at most once per [maxAgeMs], one
  * request at a time, and after a bot check or login wall no more requests are made
  * until the app restarts (no workaround is tried). After a refusal (HTTP 403) none are
- * made until YouTube answers something the person asked for.
+ * made for as long as [CatalogProvider.refusing] says.
  */
 class DiscoverRepository(
     db: MyoonDatabase,

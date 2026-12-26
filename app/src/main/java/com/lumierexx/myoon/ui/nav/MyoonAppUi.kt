@@ -93,6 +93,7 @@ import com.lumierexx.myoon.ui.components.DockTab
 import com.lumierexx.myoon.ui.components.FloatingDock
 import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
+import com.lumierexx.myoon.ui.components.LocalConnection
 import com.lumierexx.myoon.ui.components.LocalOnline
 import com.lumierexx.myoon.ui.components.LiquidGlass
 import com.lumierexx.myoon.ui.components.MenuHost
@@ -453,6 +454,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         LocalGlass provides GlassEnvironment(haze, lightMode, liquid = if (liquidOn) pageBackdrop else null, lens = true),
         LocalLibrary provides LibraryEnvironment(libraryState.likedIds, trackActions),
         LocalOnline provides online,
+        LocalConnection provides onlineSignal.connection,
         LocalPlaying provides playing,
         LocalOpenArtist provides { name: String -> openArtist(name) },
         LocalTrackMissing provides { id: String -> id.startsWith(TrackId.LOCAL_PREFIX) && missingIds != null && id !in missingIds },

@@ -49,18 +49,20 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     val feed: StateFlow<HomeFeed> = _feed.asStateFlow()
 
     private var refreshJob: Job? = null
-    private var refreshedSeeds: Set<TrackId> = emptySet()
+
+    /** What the related songs were last fetched for, and on which connection; null after a refusal. */
+    @Volatile private var refreshed: Pair<Set<TrackId>, Int>? = null
 
     init {
         viewModelScope.launch {
             // Recommendations are built from music only; non-music history stays in Riwayat.
-            combine(library.played(HISTORY_WINDOW), library.likedTracks, discover.changes, graph.musicCheck.notMusic) { played, liked, _, notMusic ->
-                played.musicOnly(notMusic) to liked
-            }
+            combine(
+                library.played(HISTORY_WINDOW), library.likedTracks, discover.changes, graph.musicCheck.notMusic, graph.online.connection,
+            ) { played, liked, _, notMusic, connection -> Triple(played.musicOnly(notMusic), liked, connection) }
                 .debounce(150)
-                .collect { (played, liked) ->
+                .collect { (played, liked, connection) ->
                     _feed.value = withContext(Dispatchers.Default) { build(played, liked) }
-                    refreshSeeds(played, liked)
+                    refreshSeeds(played, liked, connection)
                 }
         }
     }
@@ -88,13 +90,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         return HomeFeed(top, featured, quick, artists, cont, Mixer.listenAgain(played, skipRecent = SHELF_RECENT))
     }
 
-    /** Fetches related songs for new seeds, one after another, in the background. */
-    private fun refreshSeeds(played: List<Played>, liked: List<Track>) {
+    /**
+     * Fetches related songs for new seeds, one after another, in the background. What is missing after a
+     * refusal or without internet is fetched on the next connection; lists that are there are not asked for again.
+     */
+    private fun refreshSeeds(played: List<Played>, liked: List<Track>, connection: Int) {
         val seeds = (Mixer.seeds(played, liked) + listOfNotNull(Mixer.favoriteArtists(played, liked).firstOrNull()?.topTrack))
             .distinctBy { it.id }
-        val ids = seeds.map { it.id }.toSet()
-        if (ids == refreshedSeeds || refreshJob?.isActive == true) return
-        refreshedSeeds = ids
+        val wanted = seeds.map { it.id }.toSet() to connection
+        if (wanted == refreshed || refreshJob?.isActive == true) return
+        refreshed = wanted
         refreshJob = viewModelScope.launch(Dispatchers.IO) {
             // A seed found not to be music drops out of the feed (and its list is never used).
             graph.musicCheck.check(seeds)
@@ -104,6 +109,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 if (discover.blocked) break
                 discover.related(seed.id)
             }
+            if (discover.blocked) refreshed = null
             discover.trim()
         }
     }

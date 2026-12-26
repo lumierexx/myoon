@@ -15,6 +15,7 @@ import com.lumierexx.myoon.core.search.SearchMerge
 import com.lumierexx.myoon.core.search.SearchScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -83,6 +84,9 @@ class YouTubeMusicProvider(
 
     override fun forgetRefusal() = downloader.forgetRefusal()
 
+    /** Everything [block] sends is for one question of the person's, or of Myōon's own. */
+    private suspend fun <T> ask(block: suspend CoroutineScope.() -> T): T = withContext(io + downloader.oneQuestion(), block)
+
     /**
      * Opens the connections a song needs (DNS, TLS) before one is tapped, so the first play
      * after opening the app does not wait for them. Sends no song, account or device data;
@@ -114,7 +118,7 @@ class YouTubeMusicProvider(
      * All: songs and regular YouTube video results side by side, merged by [SearchMerge]
      * (remixes, slowed versions, DJ edits and covers often exist only as uploads).
      */
-    override suspend fun search(query: String, scope: SearchScope): List<Track> = withContext(io) {
+    override suspend fun search(query: String, scope: SearchScope): List<Track> = ask {
         try {
             when (scope) {
                 SearchScope.Songs -> fetch(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) { TrackKind.Song }
@@ -137,12 +141,12 @@ class YouTubeMusicProvider(
         }
     }
 
-    override suspend fun browse(query: String, scope: SearchScope): List<CatalogItem> = withContext(io) {
+    override suspend fun browse(query: String, scope: SearchScope): List<CatalogItem> = ask {
         val filter = when (scope) {
             SearchScope.Albums -> YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS
             SearchScope.Artists -> YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS
             SearchScope.Playlists -> YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS
-            else -> return@withContext emptyList()
+            else -> return@ask emptyList()
         }
         try {
             val extractor = service.getSearchExtractor(query, listOf(filter), "")
@@ -176,8 +180,8 @@ class YouTubeMusicProvider(
             .distinctBy { it.id }
     }
 
-    override suspend fun suggestions(query: String): List<String> = withContext(io) {
-        if (refusing) return@withContext emptyList()
+    override suspend fun suggestions(query: String): List<String> = ask {
+        if (refusing) return@ask emptyList()
         try {
             service.suggestionExtractor.suggestionList(query).distinct().take(MAX_SUGGESTIONS)
         } catch (e: Throwable) {
@@ -187,7 +191,7 @@ class YouTubeMusicProvider(
 
     override suspend fun track(id: TrackId): Track? {
         synchronized(known) { known[id] }?.let { return it }
-        return withContext(io) {
+        return ask {
             try {
                 val extractor = fetchSong(id)
                 Track(
@@ -210,7 +214,7 @@ class YouTubeMusicProvider(
      */
     override suspend fun related(id: TrackId): List<Track> {
         synchronized(relatedCache) { relatedCache[id] }?.let { return it }
-        return withContext(io) {
+        return ask {
             try {
                 val extractor = service.getPlaylistExtractor("https://www.youtube.com/watch?v=${id.value}&list=$MUSIC_RADIO${id.value}")
                 extractor.fetchPage()
@@ -235,7 +239,7 @@ class YouTubeMusicProvider(
      */
     override suspend fun isMusic(id: TrackId): Boolean? {
         synchronized(musicVerdicts) { musicVerdicts[id] }?.let { return it }
-        return withContext(io) {
+        return ask {
             runCatching {
                 noteCategory(id, fetchSong(id))
             }.getOrNull()
@@ -254,7 +258,7 @@ class YouTubeMusicProvider(
      * A public or unlisted playlist, page by page, without login. Songs that cannot be
      * played (private or removed videos, no length, repeats) are counted as skipped.
      */
-    override suspend fun playlist(listId: String): RemotePlaylist = withContext(io) {
+    override suspend fun playlist(listId: String): RemotePlaylist = ask {
         try {
             val extractor = service.getPlaylistExtractor("https://www.youtube.com/playlist?list=$listId")
             extractor.fetchPage()
@@ -289,7 +293,7 @@ class YouTubeMusicProvider(
         }
     }
 
-    override suspend fun resolve(id: TrackId): ResolvedStream = withContext(io) {
+    override suspend fun resolve(id: TrackId): ResolvedStream = ask {
         var loudness: Float? = null
         val audio = try {
             val extractor = fetchSong(id)

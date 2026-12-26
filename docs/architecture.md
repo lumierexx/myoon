@@ -35,8 +35,11 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 - **Cache URL sampai kedaluwarsa.** `StreamUrlCache` (`:core`) memakai ulang `ResolvedStream` selama `expiresAtMs` belum lewat, dengan margin keamanan, dan menggabungkan permintaan paralel untuk ID yang sama.
 - **Retry 403 satu kali.** Jika upstream membalas HTTP 403, entri cache dibuang, URL di-resolve ulang, dan pembukaan dicoba sekali lagi. Jika 403 terulang, error diteruskan ke pemutar sebagai `REFUSED` dan URL kedua ikut dibuang, jadi "Coba lagi" mulai dengan URL baru.
 - **Penolakan ditampilkan, bukan diulang.** HTTP 403 dari halaman, pencarian, atau stream menjadi alasan `REFUSED` dengan pesan sendiri dan tombol "Coba lagi".
-  - `OkHttpDownloader` tidak mengirim apa pun ke alamat yang menolak selama 2 detik, karena extractor sebenarnya masih akan membuka halaman lain.
-  - `CatalogProvider.refusing` bernilai true sampai YouTube menjawab lagi. Selama itu Beranda, pemeriksa musik, isi ulang Auto-DJ, dan saran pencarian tidak bertanya sendiri. Yang diminta pengguna tetap dikirim.
+  - Satu pertanyaan (satu pencarian, satu lagu, atau satu halaman) berhenti di penolakan pertama, karena extractor sebenarnya masih akan membuka halaman lain di alamat yang sama (`OkHttpDownloader.oneQuestion`). Pertanyaan berikutnya selalu dikirim, jadi "Coba lagi" atau lagu lain langsung mencoba satu kali.
+  - `CatalogProvider.refusing` bernilai true sampai YouTube menjawab lagi, paling lama 10 menit. Selama itu Beranda, pemeriksa musik, isi ulang Auto-DJ, dan saran pencarian tidak bertanya sendiri. Yang diminta pengguna tetap dikirim.
+  - Saat HP memakai sambungan lain, misalnya Wi-Fi ke data seluler, penolakan lama dilupakan dan masing-masing mencoba satu kali: lagu yang berhenti karena ditolak, halaman yang sedang tampil (`AskAgainOnNewConnection`), stasiun Auto-DJ yang berjalan, dan Beranda. `OnlineSignal.connection` memberi nomor pada setiap sambungan, juga saat jaringan di bawah VPN berganti.
+  - Verifikasi bot dan permintaan login tidak pernah dicoba sendiri.
+  - Lagu dari file di HP tidak lewat katalog, jadi tetap bisa diputar selama YouTube menolak.
   - `NoRetryOnRefusalPolicy` dipakai oleh pemutar utama dan pemutar crossfade.
   - Untuk akun, 403 berarti `Refused`, bukan sesi berakhir, jadi pengguna tidak dikeluarkan.
 - **Resolve hanya mengambil yang perlu.** Permintaan `next` milik extractor (video terkait dan komentar, sekitar 480 KB) dijawab lokal dengan JSON kosong lewat `OkHttpDownloader.withoutNext`, karena stream, durasi, dan kategori berasal dari respons `player`. Daftar terkait dan playlist tetap memakai jawaban asli.
@@ -52,10 +55,10 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - Posisi disimpan saat jeda, saat pindah lagu, setiap 15 detik selama bermain, dan saat service dihancurkan.
   - Saat service dibuat lagi, antrean dipulihkan dalam keadaan jeda tanpa `prepare`, jadi belum ada resolve atau jaringan. Jika controller sudah mengirim antrean baru lebih dulu, antrean baru itu tidak ditimpa.
 - **Lanjut otomatis setelah jaringan putus (tahap 4).**
-  - Aturannya di `NetworkResume` (`:core`, dites di JVM). Yang berlaku hanya kegagalan jaringan, yaitu alasan provider `NETWORK` atau kode error IO jaringan/timeout ExoPlayer. Verifikasi bot, perlu login, dan lagu tidak tersedia tidak pernah dicoba ulang.
+  - Aturannya di `NetworkResume` (`:core`, dites di JVM). Yang berlaku hanya kegagalan jaringan, yaitu alasan provider `NETWORK` atau kode error IO jaringan/timeout ExoPlayer. Lagu yang ditolak (HTTP 403) dicoba satu kali di sambungan lain. Verifikasi bot, perlu login, dan lagu tidak tersedia tidak pernah dicoba ulang.
   - Hanya jika `playWhenReady` masih true. Jeda dari pengguna, audio focus, atau headset membatalkannya.
   - Hanya dalam 10 menit sejak kegagalan pertama; kegagalan berulang tidak memperpanjang batas itu.
-  - Service mendengarkan `registerDefaultNetworkCallback`. Saat jaringan `VALIDATED`, service memanggil `prepare()`.
+  - `OnlineSignal` mendengarkan `registerDefaultNetworkCallback`. Saat ada sambungan baru yang `VALIDATED`, service memanggil `prepare()`. Setelah jaringan putus, service juga melihat lagi sendiri dengan jeda 4 sampai 60 detik.
   - Selama menunggu, session extra `myoon.auto_resume` membuat kartu error menampilkan "Lagu akan dilanjutkan otomatis saat kembali online".
   - Batasan: jika proses dimatikan sistem selama menunggu, tidak ada yang dilanjutkan.
 - **R8 (release).** Rhino dipertahankan utuh, dalam versi 1.9.3 yang dipaksa lewat `strictly` (NewPipe Extractor meminta 1.8.1). Pola `timeago` NewPipe dan field pesan protobuf-lite juga dipertahankan (`app/proguard-rules.pro`).

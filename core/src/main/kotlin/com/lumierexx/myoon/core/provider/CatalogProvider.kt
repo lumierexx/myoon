@@ -15,12 +15,12 @@ import kotlinx.coroutines.coroutineScope
 /** Source of track metadata: search, lookup and related tracks. */
 interface CatalogProvider {
     /**
-     * True from a refusal (HTTP 403 or a captcha) until the catalog answers again. Meanwhile Myōon asks for
-     * nothing by itself; what the person asks for is still asked.
+     * True from a refusal (HTTP 403 or a captcha) until the catalog answers again, for ten minutes at most.
+     * Meanwhile Myōon asks for nothing by itself; what the person asks for is always asked.
      */
     val refusing: Boolean get() = false
 
-    /** The person asks again: the last refusal no longer counts. */
+    /** The person asks again, or the phone is on another connection: the last refusal no longer counts. */
     fun forgetRefusal() = Unit
 
     /** YouTube Music songs for [query]. */
