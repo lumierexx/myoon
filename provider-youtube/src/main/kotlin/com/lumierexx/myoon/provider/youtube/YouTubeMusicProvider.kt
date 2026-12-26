@@ -48,6 +48,9 @@ import org.schabi.newpipe.extractor.stream.StreamType
  *
  * Cari searches YouTube Music songs or videos, or ("Semua") songs together with regular
  * YouTube results; see [search].
+ *
+ * Whatever goes wrong while an answer is read is caught, errors too: nested without end, it
+ * overflows the stack of the extractor's parsers.
  */
 class YouTubeMusicProvider(
     private val client: OkHttpClient = defaultClient(),
@@ -125,7 +128,7 @@ class YouTubeMusicProvider(
             }.also(::remember)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             throw CatalogException(failureReason(e), "Search failed: ${e.message}", e)
         }
     }
@@ -144,7 +147,7 @@ class YouTubeMusicProvider(
                 .distinctBy { if (it is CatalogCollection) it.id else it.name.lowercase() }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             throw CatalogException(failureReason(e), "Search failed: ${e.message}", e)
         }
     }
@@ -172,7 +175,7 @@ class YouTubeMusicProvider(
     override suspend fun suggestions(query: String): List<String> = withContext(io) {
         try {
             service.suggestionExtractor.suggestionList(query).distinct().take(MAX_SUGGESTIONS)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             emptyList()
         }
     }
@@ -189,7 +192,7 @@ class YouTubeMusicProvider(
                     durationMs = extractor.length.takeIf { it > 0 }?.times(1000),
                     artworkUrl = bestImage(extractor.thumbnails),
                 ).also { remember(listOf(it)) }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 null
             }
         }
@@ -214,7 +217,7 @@ class YouTubeMusicProvider(
                 remember(tracks)
                 synchronized(relatedCache) { relatedCache[id] = tracks }
                 tracks
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 throw CatalogException(failureReason(e), "Related failed for $id: ${e.message}", e)
             }
         }
@@ -274,7 +277,7 @@ class YouTubeMusicProvider(
                 owner = runCatching { extractor.uploaderName }.getOrNull().orEmpty().removeSuffix(TOPIC_SUFFIX),
                 artworkUrl = runCatching { bestImage(extractor.thumbnails) }.getOrNull(),
             )
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Bot checks and login stay as they are; "not available" means private or removed here.
             val reason = failureReason(e).let { if (it == StreamResolveException.Reason.UNAVAILABLE) StreamResolveException.Reason.NOT_FOUND else it }
             throw CatalogException(reason, "Playlist $listId failed: ${e.message}", e)
@@ -288,7 +291,7 @@ class YouTubeMusicProvider(
             noteCategory(id, extractor)
             loudness = loudnessOf(extractor)
             extractor.audioStreams
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             throw StreamResolveException(failureReason(e), "Cannot resolve $id: ${e.message}", e)
         }
         val best = pickAudio(audio)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.provider.youtube
 
+import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -47,6 +48,7 @@ internal class OkHttpDownloader(private val client: OkHttpClient) : Downloader()
         client.newCall(builder.build()).execute().use { response ->
             // YouTube answers 429 when it wants a captcha: report it, never solve it.
             if (response.code == 429) throw ReCaptchaException("YouTube asked for a captcha", request.url())
+            if (response.body.source().request(MAX_BYTES + 1)) throw IOException("Answer too large")
             val text = response.body.string()
             return Response(
                 response.code,
@@ -59,6 +61,8 @@ internal class OkHttpDownloader(private val client: OkHttpClient) : Downloader()
     }
 
     internal companion object {
+        /** An answer is held in memory. The largest real one, the player script, has 3 MB. */
+        const val MAX_BYTES = 16L * 1024 * 1024
         private const val NEXT_PATH = "/youtubei/v1/next?"
         // The extractor rejects JSON answers shorter than 50 characters.
         private const val EMPTY_NEXT = """{"responseContext":{},"contents":{},"skipped":"related videos and comments"}"""
