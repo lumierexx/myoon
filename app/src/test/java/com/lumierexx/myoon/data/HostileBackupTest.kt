@@ -62,6 +62,47 @@ class HostileBackupTest {
         }
     }
 
+    /** The next play keeps the newest 500 plays: a file must not push out the ones made on this phone. */
+    @Test
+    fun aFileFullOfFuturePlaysDoesNotEraseThePlaysOfThisPhone() = runBlocking {
+        val clock = FakeClock(1_900_000_000_000)
+        val db = testDatabase()
+        val library = LibraryRepository(db, clock::now)
+        for (i in 1..450) { library.recordPlay(track("own$i")); clock.tick() }
+        for (dates in listOf(Long.MAX_VALUE, clock.now + 60_000, clock.now - 1)) {
+            val songs = List(600) { BackupTrack("f$dates-$it".takeLast(40), "t", "a", null, null, null) }
+            val data = BackupData(1, songs, emptyList(), emptyList(), songs.mapIndexed { i, t -> BackupPlay(t.id, dates - i, 9) })
+            BackupRepository(db, clock::now).restore(BackupCodec.decode(BackupCodec.encode(data)))
+            clock.tick()
+            // Playing on, also something new.
+            library.recordPlay(track("own1"))
+            assertEquals(450, db.backup().allHistory().count { it.trackId.startsWith("own") })
+        }
+        library.recordPlay(track("new"))
+        val shown = library.played(600).first()
+        assertEquals(500, shown.size)
+        assertEquals(listOf("new", "own1"), shown.take(2).map { it.track.id.value })
+        assertEquals(true, shown.all { it.playedAt <= clock.now })
+        db.close()
+    }
+
+    /** Dates after today would keep likes and playlists on top for ever. */
+    @Test
+    fun datesOfAFileEndToday() = runBlocking {
+        val clock = FakeClock(1_900_000_000_000)
+        val db = testDatabase()
+        val data = BackupData(
+            1, listOf(BackupTrack("a", "t", "a", null, null, null)), listOf(BackupLiked("a", Long.MAX_VALUE)),
+            listOf(BackupPlaylist("P", Long.MAX_VALUE, clock.now + 1, listOf("a")), BackupPlaylist("Lama", 7, null, listOf("a"))),
+            listOf(BackupPlay("a", Long.MIN_VALUE, 1)),
+        )
+        BackupRepository(db, clock::now).restore(BackupCodec.decode(BackupCodec.encode(data)))
+        assertEquals(clock.now, db.backup().allLiked().single().likedAt)
+        assertEquals(listOf(7L to null, clock.now to clock.now), db.backup().allPlaylists().map { it.createdAt to it.playedAt })
+        assertEquals(0L, db.backup().historyEntry("a")!!.playedAt)
+        db.close()
+    }
+
     @Test
     fun onlyCatalogAndDeviceCoversAreKept() {
         val good = listOf("https://i.ytimg.com/vi/abc/hqdefault.jpg", "https://lh3.googleusercontent.com/x=w544-h544-l90-rj", "content://media/external/audio/media/5")

@@ -76,15 +76,35 @@ class DamagedDatabaseTest {
         assertEquals(4, db.backup().historyEntry("good")!!.playCount)
     }
 
+    /** Plays dated after today filled the history, and every new play fell out of it at once. */
+    @Test
+    fun playsFromTheFutureMakeRoomAgain() = opened(4, fill = {
+        repeat(500) {
+            put("tracks", "id" to "f$it", "title" to "t", "artist" to "a")
+            put("play_history", "trackId" to "f$it", "playCount" to 1, "playedAt" to Long.MAX_VALUE - it)
+        }
+        put("liked_tracks", "trackId" to "f1", "likedAt" to Long.MAX_VALUE)
+        put("playlists", "id" to 8L, "name" to "Nanti", "createdAt" to Long.MAX_VALUE, "playedAt" to Long.MAX_VALUE)
+    }) { db ->
+        val library = LibraryRepository(db)
+        Thread.sleep(5)
+        library.recordPlay(track("new"))
+        assertEquals("new", library.recentTracks(1).first().single().id.value)
+        library.setLiked(track("new"), true)
+        assertEquals(listOf("new", "f1"), library.likedTracks.first().map { it.id.value })
+        library.markPlaylistPlayed(7)
+        assertEquals(listOf(7L, 8L), library.playlists.first().map { it.id })
+    }
+
     /** Also a sum of lengths that each fit. */
     @Test
-    fun aTotalNeverOverflows() = opened(5, fill = { repeat(3) { song("s$it") } }) { db ->
+    fun aTotalNeverOverflows() = opened(4, fill = { repeat(3) { song("s$it") } }) { db ->
         db.openHelper.writableDatabase.execSQL("UPDATE tracks SET durationMs = ${Long.MAX_VALUE / 2}")
         assertTrue(LibraryRepository(db).playlists.first().single().totalMs >= 0)
     }
 
     @Test
-    fun anHonestCollectionIsNotTouched() = opened(5, fill = {
+    fun anHonestCollectionIsNotTouched() = opened(4, fill = {
         song("good", title = "Membasuh")
         song("local:12", art = "content://media/external/audio/media/12", length = 2_000_000_000)
         put("tracks", "id" to "a-_9", "title" to "t", "artist" to "")

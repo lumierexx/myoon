@@ -14,6 +14,9 @@ object Limits {
     /** 31 days; the longest videos there are take 25. */
     const val DURATION_MS = 2_678_400_000L
     const val PLAYS = 1_000_000
+
+    /** The latest time a like or a play can have. A clock before 2026-12-26, when this was written, is not set yet. */
+    fun latest(now: Long): Long = maxOf(now, 1_798_243_200_000)
 }
 
 /**
@@ -49,6 +52,11 @@ internal object Repair : RoomDatabase.Callback() {
         db.execSQL("UPDATE playlists SET name = substr(name, 1, ${Limits.PLAYLIST_NAME}) WHERE length(name) > ${Limits.PLAYLIST_NAME}")
         db.execSQL("UPDATE tracks SET durationMs = NULL WHERE durationMs NOT BETWEEN 1 AND ${Limits.DURATION_MS}")
         db.execSQL("UPDATE play_history SET playCount = max(1, min(playCount, ${Limits.PLAYS})) WHERE playCount NOT BETWEEN 1 AND ${Limits.PLAYS}")
+        // Dates after today stay on top for ever, and what is new falls out of the history.
+        val latest = Limits.latest(System.currentTimeMillis())
+        for ((table, column) in listOf("liked_tracks" to "likedAt", "playlists" to "createdAt", "playlists" to "playedAt", "play_history" to "playedAt")) {
+            db.execSQL("UPDATE $table SET $column = $latest WHERE $column > $latest")
+        }
         // Covers from other servers, which would learn when a list is opened.
         db.execSQL("UPDATE tracks SET artworkUrl = NULL WHERE length(artworkUrl) > ${Limits.URL}")
         val elsewhere = ArrayList<String>()

@@ -2,7 +2,9 @@
 package com.lumierexx.myoon.data.backup
 
 import androidx.room.withTransaction
+import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.db.LikedEntity
+import com.lumierexx.myoon.data.db.Limits
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.db.PlayHistoryEntity
 import com.lumierexx.myoon.data.db.PlaylistEntity
@@ -17,6 +19,10 @@ data class RestoreResult(val liked: Int, val playlistsNew: Int, val playlistsMer
  * likes and history entries are added when missing (history keeps the later
  * time and the higher count), a playlist with the same name gets the songs it
  * lacks appended, other playlists are created. All of it is one transaction.
+ *
+ * The history holds [LibraryRepository.MAX_HISTORY] plays, and the next play drops the
+ * oldest beyond that. So a file only fills the free places, with its newest plays, and
+ * no date is later than today: this phone's own plays never go because of a file.
  */
 class BackupRepository(private val db: MyoonDatabase, private val now: () -> Long = System::currentTimeMillis) {
     private val dao = db.backup()
@@ -36,9 +42,11 @@ class BackupRepository(private val db: MyoonDatabase, private val now: () -> Lon
     }
 
     suspend fun restore(data: BackupData): RestoreResult = db.withTransaction {
+        val latest = Limits.latest(now())
+        fun Long.past() = coerceIn(0, latest)
         dao.insertTracksIfAbsent(data.tracks.map { TrackEntity(it.id, it.title, it.artist, it.album, it.durationMs, it.artworkUrl) })
         var liked = 0
-        data.liked.forEach { if (dao.insertLikedIfAbsent(LikedEntity(it.trackId, it.likedAt)) != -1L) liked++ }
+        data.liked.forEach { if (dao.insertLikedIfAbsent(LikedEntity(it.trackId, it.likedAt.past())) != -1L) liked++ }
         var created = 0
         var merged = 0
         var songs = 0
@@ -49,7 +57,7 @@ class BackupRepository(private val db: MyoonDatabase, private val now: () -> Lon
                 existing.id
             } else {
                 created++
-                dao.insertPlaylist(PlaylistEntity(name = p.name, createdAt = p.createdAt, playedAt = p.playedAt))
+                dao.insertPlaylist(PlaylistEntity(name = p.name, createdAt = p.createdAt.past(), playedAt = p.playedAt?.past()))
             }
             var position = dao.maxPosition(id) + 1
             p.trackIds.forEach { trackId ->
@@ -60,13 +68,14 @@ class BackupRepository(private val db: MyoonDatabase, private val now: () -> Lon
             }
         }
         var history = 0
-        data.history.forEach { h ->
+        val room = LibraryRepository.MAX_HISTORY - dao.allHistory().size
+        data.history.map { it.copy(playedAt = it.playedAt.past()) }.sortedByDescending { it.playedAt }.forEach { h ->
             val current = dao.historyEntry(h.trackId)
-            if (current == null) {
+            if (current != null) {
+                dao.upsertHistory(PlayHistoryEntity(h.trackId, maxOf(current.playedAt, h.playedAt), maxOf(current.playCount, h.playCount)))
+            } else if (history < room) {
                 dao.upsertHistory(PlayHistoryEntity(h.trackId, h.playedAt, h.playCount))
                 history++
-            } else {
-                dao.upsertHistory(PlayHistoryEntity(h.trackId, maxOf(current.playedAt, h.playedAt), maxOf(current.playCount, h.playCount)))
             }
         }
         RestoreResult(liked, created, merged, songs, history)
