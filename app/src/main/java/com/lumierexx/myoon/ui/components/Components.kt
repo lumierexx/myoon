@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -149,10 +150,17 @@ fun HeaderButton(icon: ImageVector, contentDescription: String, onClick: () -> U
     background = Modifier.background(MyoonColors.Card, CircleShape),
 )
 
-/** Header account button. */
+/** Profil has something to tell that was not looked at yet. */
+val LocalProfileNews = compositionLocalOf { false }
+
+/** Header account button, with a dot while there is news in Profil. */
 @Composable
-fun AccountButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
-    HeaderButton(Symbols.Person, stringResource(R.string.action_account), onClick, modifier)
+fun AccountButton(onClick: () -> Unit, modifier: Modifier = Modifier) = Box(modifier) {
+    val news = LocalProfileNews.current
+    HeaderButton(Symbols.Person, stringResource(if (news) R.string.action_account_news else R.string.action_account), onClick)
+    // On the edge of the round button.
+    if (news) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(8.dp).background(MyoonColors.TextPrimary, CircleShape))
+}
 
 /** Top of a page opened from another one: back, and the page's one large title under it. */
 @Composable

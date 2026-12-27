@@ -59,6 +59,14 @@ class LocalPrefs(
         .map { it == "1" }
         .stateIn(scope, SharingStarted.Eagerly, false)
 
+    /** "Kabar versi baru" ([VersionNews]); on unless turned off. */
+    val versionNews: StateFlow<Boolean> = dao.setting(KEY_VERSION_NEWS)
+        .map { it != "0" }
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
+    /** What is stored, also in the first moment after the start. */
+    suspend fun versionNewsNow(): Boolean = dao.settingNow(KEY_VERSION_NEWS) != "0"
+
     /** Equalizer (Profil and Pemutar ⋮ → Equalizer); off unless turned on. */
     val eq: StateFlow<EqSettings> = combine(
         dao.setting(KEY_EQ_ON), dao.setting(KEY_EQ_PRESET), dao.setting(KEY_EQ_CUSTOM), dao.setting(KEY_EQ_BASS),
@@ -102,6 +110,8 @@ class LocalPrefs(
     fun setNormalize(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_NORMALIZE, if (on) "1" else "0")) }
 
     fun setDataSaver(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_DATA_SAVER, if (on) "1" else "0")) }
+
+    fun setVersionNews(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_VERSION_NEWS, if (on) "1" else "0")) }
 
     fun setEqEnabled(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_EQ_ON, if (on) "1" else "0")) }
 
@@ -172,6 +182,7 @@ class LocalPrefs(
         private const val KEY_QUEUE_COLLECTION = "queue_collection"
         private const val KEY_NORMALIZE = "normalize"
         private const val KEY_DATA_SAVER = "data_saver"
+        private const val KEY_VERSION_NEWS = "version_news"
         private const val KEY_EQ_ON = "eq_on"
         private const val KEY_DEVICE_ASKED = "device_asked"
         private const val KEY_EQ_PRESET = "eq_preset"

@@ -16,6 +16,8 @@
 
     <!-- Shared -->
     <string name="action_account">Profil Myōon</string>
+    <string name="action_account_news">Profil Myōon, ada versi baru</string>
+    <string name="link_no_browser">Tidak ada aplikasi untuk membuka halaman ini.</string>
     <string name="action_more">Opsi lagu %1$s</string>
     <string name="action_enqueue">Tambah ke antrean</string>
     <string name="action_play_next">Putar berikutnya</string>
@@ -383,6 +385,11 @@
     <string name="profile_data_saver">Hemat data</string>
     <string name="profile_data_saver_on">Aktif · suara lebih ringan di data seluler</string>
     <string name="profile_data_saver_off">Mati · suara terbaik di semua jaringan</string>
+    <string name="profile_version_news">Kabar versi baru</string>
+    <string name="profile_version_news_on">Aktif · cek ke GitHub paling sering sekali sehari</string>
+    <string name="profile_version_news_off">Mati · tidak pernah cek ke GitHub</string>
+    <string name="version_new">Myōon %1$s sudah ada</string>
+    <string name="version_new_sub">Buka halaman rilis di GitHub</string>
     <string name="profile_crossfade">Transisi halus antarlagu</string>
     <string name="profile_crossfade_on">Aktif · lagu berbaur 4 detik di Auto-DJ dan antrean</string>
     <string name="profile_crossfade_off">Mati · lagu berganti langsung</string>

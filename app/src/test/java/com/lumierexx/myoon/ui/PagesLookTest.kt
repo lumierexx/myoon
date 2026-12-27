@@ -55,6 +55,7 @@ import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.components.LocalPageVisible
 import com.lumierexx.myoon.ui.components.LocalPlaying
+import com.lumierexx.myoon.ui.components.LocalProfileNews
 import com.lumierexx.myoon.ui.components.MenuTint
 import com.lumierexx.myoon.ui.components.TopTint
 import com.lumierexx.myoon.ui.components.animateAppLight
@@ -143,6 +144,7 @@ class PagesLookTest {
             LocalLibrary provides LibraryEnvironment(library.likedIds, songActions),
             LocalPlaying provides { playing },
             LocalPageVisible provides visible,
+            LocalProfileNews provides true,
             LocalGlass provides GlassEnvironment(null, lightMode),
         ) {
             MyoonTheme {
@@ -173,7 +175,7 @@ class PagesLookTest {
         { CollectionScreen(library, filter, {}, open, {}, "s1", collection, 150.dp) }
 
     private val profile: @Composable () -> Unit = {
-        ProfileScreen(library, false, {}, {}, {}, {}, {}, 150.dp, account = AccountUi(AccountState.SignedIn("Nama Akun")))
+        ProfileScreen(library, false, {}, {}, {}, {}, {}, 150.dp, account = AccountUi(AccountState.SignedIn("Nama Akun")), newVersion = "1.2.0-beta")
     }
 
     private val about: @Composable () -> Unit = { AboutScreen({}) }

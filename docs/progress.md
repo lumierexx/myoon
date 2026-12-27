@@ -774,3 +774,10 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
    - Tes: pilihan mutu, saklar dari layar sampai tersimpan, jaringan (juga VPN), lagu yang terputus di tengah saat jaringan berganti, dan alamat yang kedaluwarsa di tengah lagu. Tesnya gagal kalau aturannya dicabut.
    - Belum diuji: berkas ringan yang asli dari YouTube dan penghematannya di data seluler sungguhan.
    - Tes sekarang bisa menjalankan seluruh layar aplikasi (`RealApp`) dengan pemutar dan database asli, dan lagu dari laptop.
+4. **Kabar versi baru:** aplikasi bertanya ke daftar rilis GitHub paling sering sekali sehari, saat dibuka. Kalau ada yang lebih baru, muncul titik di tombol akun dan satu baris di Profil yang membuka halaman rilis di browser. Saklarnya di Profil, bawaannya menyala.
+   - Yang dikirim ke GitHub hanya permintaan daftar publik dengan nama "Myoon". Versi yang terpasang tidak dikirim.
+   - Keputusan kecil: pertanyaan pertama sehari setelah aplikasi pertama dibuka; titiknya hilang setelah Profil dibuka, barisnya tetap ada sampai aplikasi diperbarui; versi jadi tidak dikabari versi uji.
+   - Tautan yang dibuka dari aplikasi (rilis, kode sumber, Recap) tidak lagi membuat aplikasi tertutup di HP tanpa browser.
+   - Tes: urutan versi, batas sehari (juga setelah aplikasi ditutup, saat gagal, dan saat jam HP mundur), tanpa internet, saklar, jawaban aneh, isi permintaannya, dan jalan dari titik sampai halaman rilis. Tesnya gagal kalau aturannya dicabut.
+   - Dicek sekali dari laptop: daftar rilis proyek ini berisi satu rilis, `v1.1.0-beta`, sekitar 7 KB.
+   - Belum diuji: kabar dari rilis sungguhan di HP. Itu baru bisa terjadi setelah ada rilis yang lebih baru dari versi yang terpasang.

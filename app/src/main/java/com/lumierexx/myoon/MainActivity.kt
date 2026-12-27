@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // The first song after opening the app starts sooner with the connections already open.
         appGraph.appScope.launch { appGraph.youTubeMusic.warmUp() }
+        appGraph.appScope.launch { appGraph.versionNews.check() }
     }
 
     private fun requestNotificationPermissionIfNeeded() {

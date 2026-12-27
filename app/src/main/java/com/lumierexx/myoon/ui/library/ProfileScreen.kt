@@ -87,6 +87,10 @@ fun ProfileScreen(
     onDataSaverChange: (Boolean) -> Unit = {},
     eqOn: Boolean = false,
     onEqualizer: () -> Unit = {},
+    versionNews: Boolean = true,
+    onVersionNewsChange: (Boolean) -> Unit = {},
+    newVersion: String? = null,
+    onNewVersion: () -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var warnSignIn by rememberSaveable { mutableStateOf(false) }
@@ -110,6 +114,11 @@ fun ProfileScreen(
         ) {
             BackHeader(stringResource(R.string.profile_title), onBack)
             Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                if (newVersion != null) {
+                    Column(Modifier.fillMaxWidth().card()) {
+                        SettingRow(Symbols.NewReleases, stringResource(R.string.version_new, newVersion), stringResource(R.string.version_new_sub), onNewVersion)
+                    }
+                }
                 Stats(state, onOpenCollection)
                 AccountCard(account, onSignIn = { warnSignIn = true }, onSignOut = { confirmSignOut = true })
                 Settings(
@@ -126,6 +135,8 @@ fun ProfileScreen(
                     onDataSaverChange = onDataSaverChange,
                     eqOn = eqOn,
                     onEqualizer = onEqualizer,
+                    versionNews = versionNews,
+                    onVersionNewsChange = onVersionNewsChange,
                     onClearHistory = { confirmClear = true },
                     onAbout = onAbout,
                     onBackup = { createFile.launch(backupFileName()) },
@@ -245,6 +256,8 @@ private fun Settings(
     onDataSaverChange: (Boolean) -> Unit,
     eqOn: Boolean,
     onEqualizer: () -> Unit,
+    versionNews: Boolean,
+    onVersionNewsChange: (Boolean) -> Unit,
     onClearHistory: () -> Unit,
     onAbout: () -> Unit,
     onBackup: () -> Unit,
@@ -308,6 +321,13 @@ private fun Settings(
             lightMode,
             onLightModeChange,
             a11y = stringResource(R.string.about_light_mode_a11y),
+        )
+        ToggleRow(
+            Symbols.NewReleases,
+            stringResource(R.string.profile_version_news),
+            stringResource(if (versionNews) R.string.profile_version_news_on else R.string.profile_version_news_off),
+            versionNews,
+            onVersionNewsChange,
         )
         SettingRow(
             Symbols.Info,

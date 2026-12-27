@@ -61,7 +61,7 @@ Jarak dalam dp:
 - **Cahaya di atas halaman:** warna sampul lagu yang sedang ada di pemutar, memudar dari tepi atas. Tanpa lagu, tiap menu memakai warnanya sendiri. Sampul abu-abu dan lagu tanpa sampul memakai perak.
 - **Lagu yang sedang diputar:** tiga bar kecil bergerak di atas sampulnya (atau di tempat nomornya pada album), rendah dan diam saat dijeda. Diam juga di Mode Ringan, saat animasi sistem mati, dan saat halamannya tertutup.
 - **Halaman yang dibuka dari halaman lain:** tombol kembali, lalu judul besar di bawahnya (Profil, Tentang, Equalizer, Recap).
-- **Profil:** tiga kotak angka, akun, lalu tiga kartu: suara, data, dan aplikasi.
+- **Profil:** tiga kotak angka, akun, lalu tiga kartu: suara, data, dan aplikasi. Kalau ada versi baru, satu baris muncul paling atas, dan tombol akun di setiap menu diberi titik putih 8 dp sampai Profil dibuka.
 - **Cari:** keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo:
   - kosong → riwayat;
   - mengetik → saran;

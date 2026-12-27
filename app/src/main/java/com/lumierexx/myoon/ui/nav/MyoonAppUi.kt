@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.lumierexx.myoon.appGraph
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -102,6 +103,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.lumierexx.myoon.ui.components.LocalPageVisible
 import com.lumierexx.myoon.ui.components.LocalPlaying
+import com.lumierexx.myoon.ui.components.LocalProfileNews
+import com.lumierexx.myoon.ui.components.openLink
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
@@ -164,6 +167,11 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val crossfadeCollections by prefs.crossfadeCollections.collectAsStateWithLifecycle()
     val normalize by prefs.normalize.collectAsStateWithLifecycle()
     val dataSaver by prefs.dataSaver.collectAsStateWithLifecycle()
+    val versionNewsOn by prefs.versionNews.collectAsStateWithLifecycle()
+    val versionNews = LocalContext.current.appGraph.versionNews
+    val newVersion by versionNews.newer.collectAsStateWithLifecycle()
+    val newVersionUnseen by versionNews.unseen.collectAsStateWithLifecycle()
+    val releasesPage = stringResource(R.string.source_url) + "/releases"
     val eq by prefs.eq.collectAsStateWithLifecycle()
     var eqOpen by rememberSaveable { mutableStateOf(false) }
     val deviceMusic = LocalContext.current.appGraph.deviceMusic
@@ -190,6 +198,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         playerOpen = open
     }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(profileOpen, newVersion) { if (profileOpen) versionNews.markSeen() }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
     var recapOpen by rememberSaveable { mutableStateOf(false) }
     var signInOpen by rememberSaveable { mutableStateOf(false) }
@@ -457,6 +466,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         LocalOnline provides online,
         LocalConnection provides onlineSignal.connection,
         LocalPlaying provides playing,
+        LocalProfileNews provides newVersionUnseen,
         LocalOpenArtist provides { name: String -> openArtist(name) },
         LocalTrackMissing provides { id: String -> id.startsWith(TrackId.LOCAL_PREFIX) && missingIds != null && id !in missingIds },
     ) {
@@ -596,6 +606,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onNormalizeChange = prefs::setNormalize,
                             dataSaver = dataSaver,
                             onDataSaverChange = prefs::setDataSaver,
+                            versionNews = versionNewsOn,
+                            onVersionNewsChange = prefs::setVersionNews,
+                            newVersion = newVersion?.toString(),
+                            onNewVersion = { openLink(context, releasesPage) },
                             eqOn = eq.enabled,
                             onEqualizer = { eqOpen = true },
                             lightMode = lightMode,

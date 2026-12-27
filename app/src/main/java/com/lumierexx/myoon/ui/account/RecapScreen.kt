@@ -36,6 +36,7 @@ import com.lumierexx.myoon.ui.components.PillStyle
 import com.lumierexx.myoon.ui.components.SectionHeading
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
+import com.lumierexx.myoon.ui.components.openLink
 import com.lumierexx.myoon.ui.library.trackMenu
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -52,7 +53,7 @@ fun openFullRecap(context: Context) {
     try {
         context.startActivity(Intent(view).setPackage(MUSIC_APP))
     } catch (e: ActivityNotFoundException) {
-        runCatching { context.startActivity(view) }
+        openLink(context, RECAP_URL)
     }
 }
 

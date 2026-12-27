@@ -116,6 +116,11 @@ Acuan: [design.md](design.md).
   - riwayat (`LocalPrefs` di Room, maksimal 20);
   - saran (`CatalogProvider.suggestions`, debounce 250 ms);
   - memuat, hasil, kosong, atau gagal dengan alasan dari `CatalogException`.
+- **Kabar versi baru (1.2):** `VersionNews` bertanya ke daftar rilis publik GitHub (`GitHubReleases`) paling sering sekali per 24 jam, saat aplikasi dibuka, ada internet, dan saklarnya di Profil menyala.
+  - Waktunya dicatat sebelum bertanya, jadi kegagalan juga dihitung. Pertanyaan pertama baru sehari setelah aplikasi pertama dibuka, supaya ada waktu untuk mematikannya.
+  - Yang dibaca hanya nomor versi (`AppVersion`, `:core`). Tulisan di layar disusun dari angka itu, bukan dari jawaban server. Versi jadi hanya dikabari versi jadi; versi uji dikabari keduanya.
+  - Baris di Profil membuka halaman rilis yang alamatnya tetap di aplikasi. Tidak ada yang diunduh atau dipasang.
+  - Jawaban JSON dari LRCLIB dan GitHub dibaca lewat satu tempat, `answer()`, dengan batas ukuran dan penanganan jawaban rusak yang sama.
 - **Lirik (tahap 7):** `LyricsRepository` mengambil dari LRCLIB (`/api/get`, lalu `/api/search`) lewat OkHttp, tanpa akun atau key. Yang dikirim hanya judul, artis, dan durasi. `LyricsMatch` (`:core`) baru menerima hasil kalau durasinya berselisih ≤3 detik, judulnya sama setelah dibersihkan, dan artisnya cocok. Kalau salah satu durasi tidak ada, judul harus persis sama. Versi remix, live, akustik, atau cover harus sama-sama ada di kedua sisi. Selain itu dianggap meragukan dan ditampilkan kosong. Hasil disimpan di tabel Room `lyrics` (skema 3). "Tidak ada lirik" ditanya ulang setelah 7 hari, sedangkan kegagalan jaringan tidak di-cache. Lirik hanya diminta saat Pemutar atau Lirik terbuka. Tombol Terjemahan dari desain tidak dipasang.
 - **Batas MediaSession:**
   - Penyebab exception tidak menyeberang session. Karena itu `PlaybackService` menaruh alasan gagal dari provider (`myoon.error_reason`) dan status timer tidur di session extras (`SessionContract`).

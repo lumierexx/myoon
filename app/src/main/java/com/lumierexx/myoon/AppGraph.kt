@@ -12,8 +12,10 @@ import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
+import com.lumierexx.myoon.data.GitHubReleases
 import com.lumierexx.myoon.data.MusicCheck
 import com.lumierexx.myoon.data.OnlineSignal
+import com.lumierexx.myoon.data.VersionNews
 import com.lumierexx.myoon.data.account.AccountRepository
 import com.lumierexx.myoon.data.account.KeystoreCipher
 import com.lumierexx.myoon.data.account.SessionStore
@@ -39,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Manual dependency graph. */
 class AppGraph(private val app: Context) {
@@ -96,8 +99,14 @@ class AppGraph(private val app: Context) {
         )
     }
     private val http by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
+    private val version by lazy { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev" }
+    val versionNews by lazy {
+        val releases = GitHubReleases(http, app.getString(R.string.source_url).removePrefix("https://github.com/"))
+        VersionNews(prefs, database.prefs(), appScope, version, tags = releases::tags, online = {
+            withTimeoutOrNull(10_000) { online.working.first { it } } != null
+        })
+    }
     val lyrics by lazy {
-        val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"
         LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"), sidecar = { deviceMusic.lrcFor(it.id) }, rulesSince = LYRICS_RULES_SINCE)
     }
 

@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,6 +46,7 @@ import com.lumierexx.myoon.ui.components.BackHeader
 import com.lumierexx.myoon.ui.components.SectionHeading
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.card
+import com.lumierexx.myoon.ui.components.openLink
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.library.SettingRow
 import com.lumierexx.myoon.ui.theme.MyoonColors
@@ -103,8 +103,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     // Shown only once the public repository exists (res/values/config.xml).
                     val sourceUrl = stringResource(R.string.source_url)
                     if (sourceUrl.isNotBlank()) {
-                        val uri = LocalUriHandler.current
-                        Box(Modifier.pressClickable(role = Role.Button, onClickLabel = stringResource(R.string.about_source_open)) { uri.openUri(sourceUrl) }) {
+                        Box(Modifier.pressClickable(role = Role.Button, onClickLabel = stringResource(R.string.about_source_open)) { openLink(context, sourceUrl) }) {
                             InfoRow(stringResource(R.string.about_source), sourceUrl.removePrefix("https://"))
                         }
                     }

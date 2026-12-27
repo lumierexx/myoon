@@ -9,6 +9,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.FakeConnection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -76,6 +78,19 @@ class OnlineSignalTest {
         then { phone.mobileData() }
         then { phone.off() }
         assertEquals(listOf(false, true, false, true, false, false, true, false), told)
+    }
+
+    @Test
+    fun itKnowsWhetherThereIsInternet() {
+        assertFalse(signal.working.value)
+        phone.wifi()
+        assertTrue(signal.working.value)
+        phone.on(101, TRANSPORT_WIFI, works = false)
+        assertFalse("connected, but without internet", signal.working.value)
+        phone.mobileData()
+        assertTrue(signal.working.value)
+        phone.off()
+        assertFalse(signal.working.value)
     }
 
     @Test
