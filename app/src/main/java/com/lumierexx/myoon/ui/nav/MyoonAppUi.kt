@@ -8,6 +8,7 @@ import com.lumierexx.myoon.ui.player.pullCard
 import com.lumierexx.myoon.ui.player.PullDown
 import com.lumierexx.myoon.ui.player.QueueList
 import com.lumierexx.myoon.ui.components.animateAppLight
+import com.lumierexx.myoon.ui.components.PageSwap
 import com.lumierexx.myoon.ui.components.TopTint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -567,19 +568,14 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     .hazeSource(haze)
                     .nestedScroll(dockScroll.connection),
             ) {
-                TopTint({ appLight.value })
                 // Hidden under Pemutar, Profil and other pages: the bars on the playing song stop.
                 CompositionLocalProvider(LocalPageVisible provides !overlay) {
-                    // Switching menus: the new screen fades in and slides a little from the side
-                    // of its menu (left or right of the old one), the old one fades out.
-                    AnimatedContent(
-                        targetState = tab,
-                        transitionSpec = {
-                            val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                            (fadeIn(tween(220, delayMillis = 60)) + slideInHorizontally(tween(280)) { dir * it / 12 })
-                                .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(280)) { -dir * it / 16 })
-                        },
-                        label = "tab",
+                    // Switching menus: the new screen comes from the side of its menu, left or right of the old one.
+                    PageSwap(
+                        tab,
+                        Modifier.fillMaxSize(),
+                        side = { from, to -> if (to.ordinal > from.ordinal) 1 else -1 },
+                        background = { TopTint({ appLight.value }) },
                     ) { shownTab ->
                     when (shownTab) {
                         DockTab.Home -> HomeScreen(
