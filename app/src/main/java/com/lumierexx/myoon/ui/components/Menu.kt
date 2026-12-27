@@ -3,9 +3,6 @@ package com.lumierexx.myoon.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -63,6 +60,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -161,9 +159,9 @@ private fun MenuLayer(state: MenuHostState, backdrop: Backdrop?) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(request) {
         if (request != null) {
-            progress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
+            progress.animateTo(1f, Motion.small())
         } else {
-            progress.animateTo(0f, tween(140))
+            progress.animateTo(0f, Motion.small())
             shown = null
         }
     }

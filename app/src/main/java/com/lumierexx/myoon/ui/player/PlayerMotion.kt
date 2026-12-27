@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.runtime.Composable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Stable
@@ -29,6 +28,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.util.lerp
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.Radius
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
@@ -120,7 +120,7 @@ class PlayerMotion(open: Boolean, private val scope: CoroutineScope) {
         job?.cancel()
         job = scope.launch {
             val end = if (open) 1f else 0f
-            animate(progress, end, velocity, spring(Spring.DampingRatioNoBouncy, 380f, 0.001f)) { v, _ -> progress = v.coerceIn(0f, 1f) }
+            animate(progress, end, velocity, Motion.follow(0.001f)) { v, _ -> progress = v.coerceIn(0f, 1f) }
             progress = end
         }
     }
@@ -184,7 +184,7 @@ internal class CoverSwipe {
     }
 
     suspend fun animateTo(end: Float, velocity: Float = 0f) =
-        animate(offset, end, velocity, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, 0.5f)) { v, _ -> offset = v }
+        animate(offset, end, velocity, Motion.follow(0.5f)) { v, _ -> offset = v }
 }
 
 /**

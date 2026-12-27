@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -95,7 +96,7 @@ fun FloatingDock(
     val folded = compact && miniPlayer != null
     val progress = remember { Animatable(0f) }
     LaunchedEffect(folded) {
-        progress.animateTo(if (folded) 1f else 0f, spring(dampingRatio = 0.86f, stiffness = 420f))
+        progress.animateTo(if (folded) 1f else 0f, Motion.follow())
     }
     val p = { progress.value }
     val gap = with(LocalDensity.current) { Space.sm.roundToPx() }

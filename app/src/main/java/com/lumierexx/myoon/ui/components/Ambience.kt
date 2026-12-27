@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import com.lumierexx.myoon.core.discover.CoverLight
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -69,7 +70,7 @@ fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, bea
                 if (beat != null) pulse.floatValue = beat()
             }
         } else {
-            animate(pulse.floatValue, 0f, animationSpec = tween(300)) { v, _ -> pulse.floatValue = v }
+            animate(pulse.floatValue, 0f, animationSpec = Motion.screen()) { v, _ -> pulse.floatValue = v }
         }
     }
     val tones = rememberCoverLight(url)

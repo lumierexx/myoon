@@ -2,10 +2,8 @@
 package com.lumierexx.myoon.ui.player
 
 import com.lumierexx.myoon.ui.components.shown
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +59,7 @@ import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberReduceMotion
 import com.lumierexx.myoon.ui.library.PlaylistNameDialog
 import com.lumierexx.myoon.ui.library.SheetRow
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -126,12 +125,12 @@ internal fun QueueList(
                 val isCurrent = i == state.currentIndex
                 val name = entry.shown
                 val held = drag.isHeld(place)
-                val lifted by animateFloatAsState(if (held && drag.inHand) 1f else 0f, tween(if (still) 0 else 150), label = "lifted")
+                val lifted by animateFloatAsState(if (held && drag.inHand) 1f else 0f, if (still) snap() else Motion.small(), label = "lifted")
                 val position = stringResource(R.string.a11y_queue_place, place + 1, order.size)
                 Row(
                     Modifier
                         // Rows glide out of the way; the held one is moved by the finger alone.
-                        .animateItem(fadeInSpec = null, placementSpec = if (held || still) null else spring(stiffness = Spring.StiffnessMediumLow), fadeOutSpec = null)
+                        .animateItem(fadeInSpec = null, placementSpec = if (held || still) null else Motion.follow(), fadeOutSpec = null)
                         .then(if (held) Modifier.zIndex(1f).graphicsLayer { translationY = drag.shift() } else Modifier)
                         .drawBehind {
                             if (lifted == 0f) return@drawBehind

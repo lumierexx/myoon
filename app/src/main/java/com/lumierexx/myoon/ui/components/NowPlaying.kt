@@ -2,7 +2,6 @@
 package com.lumierexx.myoon.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.Radius
 import kotlin.math.PI
@@ -62,7 +62,7 @@ fun EqualizerBars(modifier: Modifier = Modifier) {
     val playing = LocalPlaying.current()
     val moving = playing && LocalPageVisible.current && !LocalGlass.current.lightMode && !rememberReduceMotion()
     val lift = remember { Animatable(if (playing) 1f else 0f) }
-    LaunchedEffect(playing) { lift.animateTo(if (playing) 1f else 0f, tween(250)) }
+    LaunchedEffect(playing) { lift.animateTo(if (playing) 1f else 0f, Motion.small()) }
     var seconds by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(moving) {
         if (!moving) return@LaunchedEffect

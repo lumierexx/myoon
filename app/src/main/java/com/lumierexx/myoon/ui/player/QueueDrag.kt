@@ -2,7 +2,6 @@
 package com.lumierexx.myoon.ui.player
 
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -21,6 +20,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.lumierexx.myoon.ui.theme.Motion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -185,7 +185,7 @@ internal class QueueDrag(
         if (to != from) onMove(from, to)
         val place = placeOf(to)?.offset
         job = scope.launch {
-            if (place != null && !still) animate(top, place.toFloat(), animationSpec = tween(SETTLE_MS)) { v, _ -> top = v }
+            if (place != null && !still) animate(top, place.toFloat(), animationSpec = Motion.small()) { v, _ -> top = v }
             held = NONE
             // The player has long answered by then. If it did not, the queue is shown as it really is.
             delay(ANSWER_MS)
@@ -207,7 +207,6 @@ internal class QueueDrag(
 
     private companion object {
         const val NONE = -1
-        const val SETTLE_MS = 200
         const val ANSWER_MS = 500L
 
         /** How close to an edge the held row makes the list roll, and how far back the finger goes to stop it, in dp. */

@@ -13,10 +13,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.util.lerp
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -41,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 
 /**
@@ -65,7 +64,7 @@ fun SeekBar(
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val shown = if (dragging) dragValue else progress.coerceIn(0f, 1f)
-    val swell = animateFloatAsState(if (dragging) 1f else 0f, spring(0.7f, 500f), label = "seekSwell")
+    val swell = animateFloatAsState(if (dragging) 1f else 0f, Motion.small(), label = "seekSwell")
     val seek by rememberUpdatedState(onSeek)
     val scrub by rememberUpdatedState(onScrub)
     val shape = remember(print, durationMs) { Ribbon.thickness(print, durationMs) }
@@ -141,7 +140,7 @@ private class Ribbon(private var to: FloatArray) {
         from = now
         to = next
         way.snapTo(0f)
-        if (still) way.snapTo(1f) else way.animateTo(1f, tween(MORPH_MS))
+        if (still) way.snapTo(1f) else way.animateTo(1f, Motion.screen())
     }
 
     /** Half thickness (dp) at point [i]. */
@@ -182,7 +181,6 @@ private class Ribbon(private var to: FloatArray) {
 
     companion object {
         private const val POINTS = 80
-        private const val MORPH_MS = 450
 
         /** How far from the ends (dp) the outline may still be rounding off. */
         private const val ROUNDING = 12f

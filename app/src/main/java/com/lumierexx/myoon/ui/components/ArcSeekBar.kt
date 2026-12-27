@@ -2,8 +2,8 @@
 package com.lumierexx.myoon.ui.components
 
 import android.os.Build
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 
 /**
@@ -62,7 +63,7 @@ internal fun ArcSeekBar(
     var dragged by remember { mutableStateOf<Float?>(null) }
     val shown = { (dragged ?: progress()).coerceIn(0f, 1f) }
     val still = LocalGlass.current.lightMode || rememberReduceMotion()
-    val swell = animateFloatAsState(if (dragged != null) 1f else 0f, tween(if (still) 0 else 200), label = "neonSwell")
+    val swell = animateFloatAsState(if (dragged != null) 1f else 0f, if (still) snap() else Motion.small(), label = "neonSwell")
     val seek by rememberUpdatedState(onSeek)
     val scrub by rememberUpdatedState(onScrub)
     val shape by rememberUpdatedState(track)

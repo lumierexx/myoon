@@ -7,6 +7,7 @@ import com.lumierexx.myoon.ui.components.shown
 import com.lumierexx.myoon.ui.components.HeroArtwork
 import android.os.Build
 import android.os.SystemClock
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -92,6 +93,7 @@ import com.lumierexx.myoon.ui.components.formatDuration
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberNeon
 import com.lumierexx.myoon.ui.components.rememberReduceMotion
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
@@ -166,11 +168,9 @@ internal class Scrub(private val fade: State<Float>, private val finger: Mutable
 internal fun rememberScrub(): Scrub {
     val finger = remember { mutableStateOf<Float?>(null) }
     val still = LocalGlass.current.lightMode || rememberReduceMotion()
-    val fade = animateFloatAsState(if (finger.value != null) 1f else 0f, tween(if (still) 0 else SCRUB_MS), label = "scrubDim")
+    val fade = animateFloatAsState(if (finger.value != null) 1f else 0f, if (still) snap() else Motion.small(), label = "scrubDim")
     return remember { Scrub(fade, finger) }
 }
-
-private const val SCRUB_MS = 250
 
 /** The cover of the song and its neighbours, cut to [shape]. */
 @Composable
@@ -286,7 +286,7 @@ private fun LoadingRing(loading: Boolean, modifier: Modifier) {
         if (loading) delay(LOADING_AFTER_MS)
         shown = loading
     }
-    val fade by animateFloatAsState(if (shown) 1f else 0f, tween(250), label = "loadingFade")
+    val fade by animateFloatAsState(if (shown) 1f else 0f, Motion.small(), label = "loadingFade")
     if (!shown && fade == 0f) return
     val still = LocalGlass.current.lightMode || rememberReduceMotion()
     val turn = remember { Animatable(0f) }

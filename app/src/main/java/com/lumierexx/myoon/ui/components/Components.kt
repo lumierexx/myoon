@@ -82,6 +82,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -124,8 +125,8 @@ fun IconButton48(
             AnimatedContent(
                 targetState = icon,
                 transitionSpec = {
-                    (fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.6f)) togetherWith
-                        (fadeOut(tween(140)) + scaleOut(tween(180), targetScale = 0.6f)) using SizeTransform(clip = false)
+                    (fadeIn(Motion.small()) + scaleIn(Motion.small(), initialScale = 0.6f)) togetherWith
+                        (fadeOut(Motion.small()) + scaleOut(Motion.small(), targetScale = 0.6f)) using SizeTransform(clip = false)
                 },
                 contentAlignment = Alignment.Center,
                 label = "icon",

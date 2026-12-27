@@ -77,6 +77,7 @@ import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.ui.components.Symbols
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -405,9 +406,9 @@ private fun DialogButton(text: String, onClick: () -> Unit, primary: Boolean, en
 /** 48 × 28 switch track with a 20 dp knob (Mode ringan). */
 @Composable
 fun SwitchTrack(on: Boolean) {
-    val track by animateColorAsState(if (on) MyoonColors.Primary else MyoonColors.SurfaceElevated, label = "track")
-    val knob by animateColorAsState(if (on) MyoonColors.OnPrimary else MyoonColors.Primary, label = "knob")
-    val shift by animateDpAsState(if (on) 20.dp else 0.dp, label = "shift")
+    val track by animateColorAsState(if (on) MyoonColors.Primary else MyoonColors.SurfaceElevated, Motion.small(), label = "track")
+    val knob by animateColorAsState(if (on) MyoonColors.OnPrimary else MyoonColors.Primary, Motion.small(), label = "knob")
+    val shift by animateDpAsState(if (on) 20.dp else 0.dp, Motion.small(), label = "shift")
     Box(
         Modifier
             .size(48.dp, 28.dp)

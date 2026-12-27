@@ -5,7 +5,6 @@ import androidx.compose.foundation.LocalIndication
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
@@ -42,12 +42,12 @@ import kotlin.math.sign
 
 /**
  * Chip: a flat pill, lighter with bright text when active. The colours move to the new state
- * over 200 ms in the draw phase (the chip is not recomposed per frame). [toggle]: can be
+ * in the draw phase (the chip is not recomposed per frame). [toggle]: can be
  * switched off again (Suasana), so TalkBack calls it a switch instead of a tab.
  */
 @Composable
 fun FilterChip(text: String, active: Boolean, toggle: Boolean = false, onClick: () -> Unit) {
-    val spec = tween<androidx.compose.ui.graphics.Color>(200)
+    val spec = Motion.small<androidx.compose.ui.graphics.Color>()
     val fill = animateColorAsState(if (active) MyoonColors.Active else MyoonColors.Card, spec, label = "chipFill")
     val label = animateColorAsState(if (active) MyoonColors.TextPrimary else MyoonColors.TextSecondary, spec, label = "chipLabel")
     val press = rememberPressSource()
@@ -72,8 +72,8 @@ fun FilterChip(text: String, active: Boolean, toggle: Boolean = false, onClick: 
 }
 
 /**
- * Switches the list below the chips: the old content fades out (90 ms), the list goes back
- * to the top, the new content fades in while sliding 16 dp from the side of its chip (160 ms).
+ * Switches the list below the chips: the old content fades out, the list goes back
+ * to the top, the new content fades in while sliding 16 dp from the side of its chip.
  * [shown] is what the list renders; the chips use the target straight away.
  * Durations follow the system animation scale (off = instant).
  */
@@ -91,17 +91,17 @@ fun <T> rememberFilterSwap(target: T, order: (T) -> Int, listState: LazyListStat
     val swap = remember { FilterSwap(target) }
     LaunchedEffect(target) {
         if (target == swap.shown) {
-            swap.fade.animateTo(1f, tween(120))
+            swap.fade.animateTo(1f, Motion.small())
             return@LaunchedEffect
         }
         swap.direction = sign((order(target) - order(swap.shown)).toFloat())
         swap.entering = false
-        swap.fade.animateTo(0f, tween(90, easing = LinearEasing))
+        swap.fade.animateTo(0f, tween(Motion.SMALL_MS / 2, easing = LinearEasing))
         swap.shown = target
         listState.scrollToItem(0)
         swap.entering = true
         swap.fade.snapTo(0f)
-        swap.fade.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
+        swap.fade.animateTo(1f, Motion.small())
     }
     return swap
 }

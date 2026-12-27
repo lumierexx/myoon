@@ -2,7 +2,6 @@
 package com.lumierexx.myoon.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -27,6 +26,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
@@ -44,8 +44,8 @@ fun UndoCapsule(offer: UndoOffer?, modifier: Modifier = Modifier) {
     AnimatedVisibility(
         visible = offer != null,
         modifier = modifier,
-        enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 2 },
-        exit = fadeOut(tween(200)) + slideOutVertically(tween(200)) { it / 2 },
+        enter = fadeIn(Motion.small()) + slideInVertically(Motion.small()) { it / 2 },
+        exit = fadeOut(Motion.small()) + slideOutVertically(Motion.small()) { it / 2 },
     ) {
         val said = last ?: return@AnimatedVisibility
         Row(

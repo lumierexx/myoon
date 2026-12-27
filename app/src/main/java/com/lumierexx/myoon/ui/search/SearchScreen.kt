@@ -7,7 +7,6 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -85,6 +84,7 @@ import com.lumierexx.myoon.ui.components.failureText
 import com.lumierexx.myoon.ui.components.isOfConnection
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.library.trackMenu
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -191,7 +191,7 @@ private fun Modifier.liveRegionPolite() = semantics { liveRegion = LiveRegionMod
 private fun SearchField(field: TextFieldState, onSubmit: () -> Unit, onVoice: (String) -> Unit, focus: FocusRequester) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val fill by animateColorAsState(if (focused) MyoonColors.Active else MyoonColors.Card, tween(200), label = "searchFill")
+    val fill by animateColorAsState(if (focused) MyoonColors.Active else MyoonColors.Card, Motion.small(), label = "searchFill")
     val a11y = stringResource(R.string.search_a11y)
     Row(
         Modifier

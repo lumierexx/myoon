@@ -18,9 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.mutableFloatStateOf
@@ -68,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
@@ -139,7 +137,7 @@ fun NavPill(
 
     fun slotOf(i: Int) = i * cellPx
     fun indexAt(px: Float) = ((px - inset) / cellPx).toInt().coerceIn(0, tabs.lastIndex)
-    val settle = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+    val settle = Motion.follow<Float>()
 
     // Finger position the lifted lens follows (px, like x).
     var dragTarget by remember { mutableFloatStateOf(0f) }
@@ -150,12 +148,12 @@ fun NavPill(
         if (cellPx <= 0f || dragging) return@LaunchedEffect
         launch { lift.animateTo(0f, settle) }
         if (selectedIndex < 0) {
-            shown.animateTo(0f, tween(150))
+            shown.animateTo(0f, Motion.small())
         } else if (shown.value == 0f) {
             x.snapTo(slotOf(selectedIndex))
-            shown.animateTo(1f, tween(150))
+            shown.animateTo(1f, Motion.small())
         } else {
-            launch { shown.animateTo(1f, tween(120)) }
+            launch { shown.animateTo(1f, Motion.small()) }
             x.animateTo(slotOf(selectedIndex), settle)
         }
     }
@@ -225,7 +223,7 @@ fun NavPill(
         ) {
             tabs.forEachIndexed { i, tab ->
                 val active = if (dragging) i in covered else tab == selected
-                val fg by animateColorAsState(if (active) MyoonColors.TextPrimary else TabIdle, tween(180), label = "tabFg")
+                val fg by animateColorAsState(if (active) MyoonColors.TextPrimary else TabIdle, Motion.small(), label = "tabFg")
                 Column(
                     Modifier
                         .weight(1f)
@@ -324,7 +322,7 @@ fun NavPill(
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 followJob = scope.launch {
                                     if (shown.value == 0f) x.snapTo(dragTarget)
-                                    launch { shown.animateTo(1f, tween(120)) }
+                                    launch { shown.animateTo(1f, Motion.small()) }
                                     launch { lift.animateTo(1f, settle) }
                                     // Follows the finger every frame, eased so the first jump to it glides.
                                     while (isActive) {

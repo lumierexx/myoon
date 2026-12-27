@@ -27,6 +27,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
+import com.lumierexx.myoon.ui.theme.Motion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -38,7 +39,7 @@ object PressScale {
 
 /**
  * The one press feedback of the app: while [source] reports a press, the element shrinks
- * to [pressedScale]; on release it springs back with a little bounce. A quick tap still
+ * to [pressedScale]; on release it comes back. A quick tap still
  * shows the whole dip. Only the layer changes (draw phase, no recomposition), and the
  * springs follow the system animation scale (off means no movement).
  *
@@ -149,7 +150,7 @@ private class PressScaleNode(var source: InteractionSource, var pressedScale: Fl
                     launch {
                         // Let the dip finish first, so even a quick tap is seen.
                         previous?.join()
-                        scale.animateTo(1f, spring(0.8f, Spring.StiffnessMediumLow))
+                        scale.animateTo(1f, Motion.follow())
                     }
                 }
             }

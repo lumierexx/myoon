@@ -93,6 +93,7 @@ import com.lumierexx.myoon.ui.components.SkeletonBlock
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.player.QueueEntry
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -246,8 +247,8 @@ fun LyricsScreen(
             }
             AnimatedVisibility(
                 fixing && !beside && !showQueue && song != null && song.lyrics != Lyrics.None,
-                enter = fadeIn(tween(200)) + expandVertically(tween(200)),
-                exit = fadeOut(tween(200)) + shrinkVertically(tween(200)),
+                enter = fadeIn(Motion.small()) + expandVertically(Motion.small()),
+                exit = fadeOut(Motion.small()) + shrinkVertically(Motion.small()),
             ) { if (song != null) LyricsFix(song, actions, Modifier.fillMaxWidth().padding(top = Space.md)) }
             Column(Modifier.padding(top = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 LyricsSeek(position, durationMs, soundPrint, onSeek = ::seekTo, onScrub = { f ->
