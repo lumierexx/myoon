@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,8 +99,8 @@ internal fun QueueList(
     val list = rememberLazyListState((state.currentIndex - 1).coerceAtLeast(0))
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val edge = with(LocalDensity.current) { 56.dp.toPx() }
-    val drag = remember(list, edge) { QueueDrag(list, scope, haptics, edge) }
+    val dp = LocalDensity.current.density
+    val drag = remember(list, dp) { QueueDrag(list, scope, haptics, dp) }
     LaunchedEffect(drag, state.queue) { drag.queueChanged(state.queue) }
     val still = LocalGlass.current.lightMode || rememberReduceMotion()
     // Shuffled, the songs do not play in this order: nothing to arrange.
@@ -109,6 +110,7 @@ internal fun QueueList(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val keys = remember(state.queue) { rowKeys(state.queue) }
     val order = drag.order(state.queue)
+    SideEffect { drag.keepStill() }
     val nowPlaying = stringResource(R.string.now_playing)
     val up = stringResource(R.string.action_move_up)
     val down = stringResource(R.string.action_move_down)
