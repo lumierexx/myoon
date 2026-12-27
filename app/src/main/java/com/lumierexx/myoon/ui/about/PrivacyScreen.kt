@@ -98,6 +98,7 @@ fun PrivacyScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Pairs(
                     R.string.privacy_delete_history to R.string.privacy_delete_history_how,
                     R.string.privacy_delete_searches to R.string.privacy_delete_searches_how,
+                    R.string.privacy_delete_not_suggested to R.string.privacy_delete_not_suggested_how,
                     R.string.privacy_delete_account to R.string.privacy_delete_account_how,
                     R.string.privacy_delete_all to R.string.privacy_delete_all_how,
                 )

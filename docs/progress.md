@@ -788,3 +788,12 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
    - Keputusan kecil: petunjuk satu baris hilang setelah pertama kali menggeser; saat Acak menyala antrean tidak bisa digeser, karena urutannya memang tidak dipakai; "Urungkan" hilang kalau antreannya sudah berubah.
    - Tes memakai seluruh aplikasi dengan pemutar asli: digeser naik dan turun, ditahan di tepi, ketuk, gulir, TalkBack, Acak, antrean yang berubah di tengah geseran, satu-satunya lagu di antrean, dan playlist. Tesnya gagal kalau aturannya dicabut.
    - Belum diuji: rasa getar dan kelancarannya di HP.
+7. **"Jangan sarankan lagi":** ada di menu ⋮ setiap lagu dan di opsi Pemutar, untuk lagunya saja atau semua lagu artisnya. Yang dipilih tidak muncul lagi di Beranda dan Auto-DJ, tapi tetap bisa dicari, diputar, disukai, dan ada di playlist. "Urungkan" muncul sesudahnya, dan daftarnya ada di Profil → Tidak disarankan.
+   - Sampul di Beranda tidak punya ⋮, jadi ditahan untuk membuka menu yang sama.
+   - Lagu dikenali juga di unggahan lain (video resmi, kanal VEVO atau Topic). Artis berlaku untuk semua lagu yang mencantumkannya sebagai penyanyi. Tamu yang hanya disebut di judul tidak ikut.
+   - Auto-DJ yang sedang berjalan langsung membuang lagu pilihannya sendiri. Lagu yang sedang diputar dan yang ditambah pengguna tetap ada.
+   - Keputusan kecil: "Baru Diputar" dan Riwayat tetap menampilkan semuanya, karena itu catatan, bukan saran. Lagu yang dipilih sendiri sebagai dasar Auto-DJ tetap diputar. Baris Profil hanya muncul kalau daftarnya berisi.
+   - Database naik ke versi 6: satu tabel baru, yang lama tidak disentuh. Migrasinya dites dari versi 1 sampai 5 dengan data berisi. File cadangan ikut memuat daftarnya; file lama tetap terbaca, dan lagu dari file HP tidak ikut.
+   - Tes: aturan lagu dan artis, Beranda, Auto-DJ (saat dibuat, diisi ulang, dan dasar lagunya), baris rekomendasi dari akun, antrean yang sedang diputar, cadangan, dan file cadangan yang rusak. Tesnya gagal kalau aturannya dicabut.
+   - Tes biasa sekarang tidak bisa keluar dari laptop. Sebelumnya beberapa tes layar diam-diam mencoba mengambil sampul dan lirik, dan bertanya ke YouTube Music, setiap kali dijalankan.
+   - Belum diuji: menu, daftar, dan tahan sampul di HP, juga dengan TalkBack di sana.

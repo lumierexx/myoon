@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -48,17 +49,25 @@ object PressScale {
 fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = PressScale.Button): Modifier =
     this then PressScaleElement(source, pressedScale)
 
-/** [clickable] with the shared ripple and [pressScale]. */
+/** [clickable] with the shared ripple and [pressScale]. [onHold]: what holding it does, and how TalkBack says that. */
 fun Modifier.pressClickable(
     enabled: Boolean = true,
     onClickLabel: String? = null,
     role: Role? = null,
     pressedScale: Float = PressScale.Button,
+    onHold: Pair<String, () -> Unit>? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
-    pressScale(source, pressedScale)
-        .clickable(source, LocalIndication.current, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
+    val pressed = pressScale(source, pressedScale)
+    if (onHold == null) {
+        pressed.clickable(source, LocalIndication.current, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
+    } else {
+        pressed.combinedClickable(
+            source, LocalIndication.current, enabled = enabled, onClickLabel = onClickLabel, role = role,
+            onLongClickLabel = onHold.first, onLongClick = onHold.second, onClick = onClick,
+        )
+    }
 }
 
 /** [toggleable] with the shared ripple and [pressScale]. */

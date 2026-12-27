@@ -2,7 +2,10 @@
 package com.lumierexx.myoon.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.core.discover.AutoDj
 import com.lumierexx.myoon.core.discover.Mood
+import com.lumierexx.myoon.core.discover.NotSuggested
+import com.lumierexx.myoon.core.discover.Unwanted
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.model.TrackKind
@@ -164,5 +167,48 @@ class AutoDjControllerTest {
         gate.complete(Unit)
         assertEquals(emptyList<Track>(), refill.await())
         assertEquals(listOf("other"), controller.state.value.session?.queued?.map { it.id.value })
+    }
+
+    /** Related songs, the title style, the artist's other songs, liked songs: none of them brings back what is not wanted. */
+    @Test
+    fun whatIsNotWantedIsNeverPicked() = runTest {
+        val unwanted = NotSuggested(listOf(Unwanted.Artist("Artist p1"), Unwanted.Song(song("p2", "Plain Song 2")), Unwanted.Artist("Base Artist")))
+        val more = listOf(song("p1", "Another one").copy(id = TrackId("x1")), base.copy(id = TrackId("x2"), title = "Other Base Song (slowed)"), song("x3", "Fine"))
+        val controller = AutoDjController(DiscoverRepository(db, Catalog(related)), { unwanted }, fallback = { listOf(more) }, styleSearch = { more })
+        val queue = controller.build(base, null)!!
+        assertEquals("the person chose it", base, queue.first())
+        val picks = queue.drop(1)
+        assertTrue("$picks", picks.size >= AutoDj.BATCH)
+        assertTrue("$picks", picks.none { it in unwanted })
+
+        controller.start(base, null, queue)
+        val refill = controller.refill(queue.map { it.artist })
+        assertTrue("$refill", refill.none { it in unwanted })
+    }
+
+    /** Said while YouTube was still answering: the songs that come in do not have it either, and it leads to no others. */
+    @Test
+    fun aRefillKeepsToWhatWasJustSaid() = runTest {
+        val last = song("last", "Last Song")
+        var unwanted = NotSuggested(listOf(Unwanted.Song(last)))
+        val asked = mutableListOf<String>()
+        val catalog = object : CatalogProvider {
+            override suspend fun search(query: String) = emptyList<Track>()
+            override suspend fun track(id: TrackId): Track? = null
+            override suspend fun related(id: TrackId): List<Track> {
+                asked += id.value
+                return listOf(song("n1", "One"), song("n2", "Two"))
+            }
+        }
+        val controller = AutoDjController(
+            DiscoverRepository(db, catalog), { unwanted },
+            fallback = {
+                unwanted = NotSuggested(listOf(Unwanted.Song(last), Unwanted.Artist("Artist n1")))
+                emptyList()
+            },
+        )
+        controller.start(base, null, listOf(base, last))
+        assertEquals(listOf("n2"), controller.refill(listOf("Base Artist")).map { it.id.value })
+        assertEquals("not by the song that is no longer wanted", listOf("base"), asked)
     }
 }

@@ -104,6 +104,27 @@ class HostileBackupTest {
         db.close()
     }
 
+    private fun list(entry: String) = """{"format":"myoon-backup","version":1,"tracks":[],"liked":[],"playlists":[],"history":[],"notSuggested":[$entry]}"""
+
+    /** "Jangan sarankan lagi" from a file: cut to size, dated no later than today, and never the phone's own numbers. */
+    @Test
+    fun theListOfWhatIsNotSuggestedIsCheckedToo() = runBlocking {
+        val clock = FakeClock(1_900_000_000_000)
+        val db = testDatabase()
+        val long = "N".repeat(1_000_000)
+        val file = list("""{"artist":"$long","addedAt":${Long.MAX_VALUE}},{"trackId":"abc","title":"$long","artist":"$long","addedAt":-5,"more":[{}]},{"trackId":"local:1","title":"t","artist":"a","addedAt":1}""")
+        assertEquals(2, BackupRepository(db, clock::now).restore(BackupCodec.decode(file)).notSuggested)
+        val rows = db.notSuggested().list()
+        assertEquals(listOf(0L, clock.now), rows.map { it.addedAt })
+        assertEquals(listOf(500, 500), rows.map { it.artist.length })
+        assertEquals(500, rows.first().title!!.length)
+        for (bad in listOf(
+            """{"addedAt":1}""", """{"artist":" ","addedAt":1}""", """{"artist":"a"}""", """{"trackId":"a b","title":"t","artist":"a","addedAt":1}""",
+            """{"trackId":"","title":"t","artist":"a","addedAt":1}""", """{"trackId":"abc","artist":"a","addedAt":1}""", """{"artist":"a","addedAt":"x"}""", "7", "[]",
+        )) assertThrows(bad, BackupFormatException::class.java) { BackupCodec.decode(list(bad)) }
+        db.close()
+    }
+
     @Test
     fun onlyCatalogAndDeviceCoversAreKept() {
         val good = listOf("https://i.ytimg.com/vi/abc/hqdefault.jpg", "https://lh3.googleusercontent.com/x=w544-h544-l90-rj", "content://media/external/audio/media/5")

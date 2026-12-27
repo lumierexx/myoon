@@ -2,15 +2,19 @@
 package com.lumierexx.myoon.data.backup
 
 import androidx.room.withTransaction
+import com.lumierexx.myoon.core.discover.Unwanted
 import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.db.LikedEntity
 import com.lumierexx.myoon.data.db.Limits
 import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.db.NotSuggestedEntity
 import com.lumierexx.myoon.data.db.PlayHistoryEntity
 import com.lumierexx.myoon.data.db.PlaylistEntity
 import com.lumierexx.myoon.data.db.PlaylistTrackEntity
 import com.lumierexx.myoon.data.db.TrackEntity
+import com.lumierexx.myoon.data.toEntity
 
 /** What a restore added. [deviceSkipped]: songs from the phone's own files that are not (visibly) on this phone. */
 data class RestoreResult(
@@ -20,11 +24,12 @@ data class RestoreResult(
     val playlistSongs: Int,
     val history: Int,
     val deviceSkipped: Int = 0,
+    val notSuggested: Int = 0,
 )
 
 /**
  * Writes and merges backups. Restoring never removes or replaces anything:
- * likes and history entries are added when missing (history keeps the later
+ * likes, history entries and what is not to be suggested are added when missing (history keeps the later
  * time and the higher count), a playlist with the same name gets the songs it
  * lacks appended, other playlists are created. All of it is one transaction.
  *
@@ -50,6 +55,9 @@ class BackupRepository(private val db: MyoonDatabase, private val now: () -> Lon
                 BackupPlaylist(p.name, p.createdAt, p.playedAt, items[p.id].orEmpty().sortedBy { it.position }.map { it.trackId })
             },
             history = dao.allHistory().map { BackupPlay(it.trackId, it.playedAt, it.playCount) },
+            // A song file is another one on another phone, and nothing is lost when it is suggested again.
+            notSuggested = db.notSuggested().list().filterNot { it.key.startsWith(TrackId.LOCAL_PREFIX) }
+                .map { BackupNotSuggested(it.key.takeIf { _ -> it.kind == NotSuggestedEntity.SONG }, it.title, it.artist, it.addedAt) },
         )
     }
 
@@ -96,6 +104,10 @@ class BackupRepository(private val db: MyoonDatabase, private val now: () -> Lon
                 history++
             }
         }
-        RestoreResult(liked, created, merged, songs, history)
+        val unwanted = data.notSuggested.filterNot { it.trackId?.startsWith(TrackId.LOCAL_PREFIX) == true }.map { n ->
+            (n.trackId?.let { Unwanted.Song(Track(TrackId(it), n.title.orEmpty(), n.artist)) } ?: Unwanted.Artist(n.artist)).toEntity(n.addedAt.past())
+        }
+        val added = db.notSuggested().put(unwanted).count { it != -1L }
+        RestoreResult(liked, created, merged, songs, history, notSuggested = added)
     }
 }

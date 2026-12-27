@@ -120,6 +120,10 @@ import com.lumierexx.myoon.ui.library.CollectionScreen
 import com.lumierexx.myoon.ui.library.LibraryEnvironment
 import com.lumierexx.myoon.ui.library.DataNoticeDialog
 import com.lumierexx.myoon.ui.library.LibraryViewModel
+import com.lumierexx.myoon.ui.library.NotSuggestSheet
+import com.lumierexx.myoon.ui.library.NotSuggestedScreen
+import com.lumierexx.myoon.ui.library.SuggestionsViewModel
+import com.lumierexx.myoon.core.discover.NotSuggested
 import com.lumierexx.myoon.ui.account.AccountViewModel
 import com.lumierexx.myoon.ui.account.SignInScreen
 import com.lumierexx.myoon.ui.library.LocalLibrary
@@ -256,22 +260,39 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val dockScroll = remember(density) { DockScroll(with(density) { 48.dp.toPx() }) }
     val talkBack = rememberTouchExploration()
     val queueMoved by prefs.queueMoved.collectAsStateWithLifecycle()
-    // "Urungkan", for the last song removed from the queue or from a playlist.
-    val removedSong by vm.removed.collectAsStateWithLifecycle()
+    val suggestions: SuggestionsViewModel = viewModel()
+    val notSuggested by suggestions.entries.collectAsStateWithLifecycle()
+    val rules = remember(notSuggested) { NotSuggested(notSuggested) }
+    var notSuggestedOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(profileOpen) { if (!profileOpen) notSuggestedOpen = false }
+    // Song whose ⋮ menu said "Jangan sarankan lagi".
+    var notSuggestTarget by remember { mutableStateOf<Track?>(null) }
+    // "Urungkan", for the last thing removed from the queue, a playlist or the suggestions.
+    val removedSongs by vm.removed.collectAsStateWithLifecycle()
     val removedTrack by library.removed.collectAsStateWithLifecycle()
+    val suggestionChange by suggestions.change.collectAsStateWithLifecycle()
     val undo = when {
-        removedSong != null -> UndoOffer(stringResource(R.string.undo_queue), vm::putBack)
+        suggestionChange != null -> UndoOffer(stringResource(if (suggestionChange?.stopped == true) R.string.undo_not_suggest else R.string.undo_suggest_again)) {
+            suggestions.undo()
+            // The songs Auto-DJ had lined up.
+            vm.putBack()
+        }
+        removedSongs != null -> UndoOffer(stringResource(R.string.undo_queue), vm::putBack)
         removedTrack != null -> UndoOffer(stringResource(R.string.undo_playlist), library::putBack)
         else -> null
+    }
+    fun forgetUndo() {
+        vm.forgetRemoved()
+        library.forgetRemoved()
+        suggestions.forgetChange()
     }
     // As long as the person set in Android, and long enough to be reached with TalkBack.
     val undoMs = LocalAccessibilityManager.current
         ?.calculateRecommendedTimeoutMillis(if (talkBack) UNDO_TALKBACK_MS else UNDO_MS, containsIcons = false, containsText = true, containsControls = true) ?: UNDO_MS
-    LaunchedEffect(removedSong, removedTrack) {
+    LaunchedEffect(removedSongs, removedTrack, suggestionChange) {
         if (undo == null) return@LaunchedEffect
         delay(undoMs)
-        vm.forgetRemoved()
-        library.forgetRemoved()
+        forgetUndo()
     }
 
     val current = state.current
@@ -318,6 +339,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
     BackHandler(enabled = eqOpen) { eqOpen = false }
     BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
+    BackHandler(enabled = notSuggestedOpen && !aboutOpen && !playerOpen) { notSuggestedOpen = false }
     // Above Profil: Recap, then the pages opened from it or from anywhere else.
     BackHandler(enabled = recapShown && !playerOpen) { recapOpen = false }
     BackHandler(enabled = pages.isNotEmpty() && !playerOpen) { browseVm.back() }
@@ -413,7 +435,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun cycleRepeat() = vm.cycleRepeat()
             override fun playQueueItem(index: Int) = vm.playQueueItem(index)
             override fun removeQueueItem(index: Int) {
-                library.forgetRemoved()
+                forgetUndo()
                 vm.removeQueueItem(index)
             }
             override fun moveQueueItem(from: Int, to: Int) {
@@ -433,6 +455,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun openEqualizer() {
                 eqOpen = true
             }
+            override fun notSuggest() {
+                notSuggestTarget = vm.state.value.current?.toTrack()
+            }
             override fun openQueue() {
                 queueShown = true
                 lyricsOpen = true
@@ -451,6 +476,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 addTarget = track
             }
             override fun openArtist(name: String) = openArtist(name)
+            override fun notSuggest(track: Track) {
+                notSuggestTarget = track
+            }
         }
     }
     val collectionActions = remember(vm, library) {
@@ -463,7 +491,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun renamePlaylist(id: Long, name: String) = library.renamePlaylist(id, name)
             override fun deletePlaylist(id: Long) = library.deletePlaylist(id)
             override fun removeFromPlaylist(playlistId: Long, track: Track) {
-                vm.forgetRemoved()
+                forgetUndo()
                 library.removeFromPlaylist(playlistId, track)
             }
             override fun movePlaylistTrack(playlistId: Long, from: Int, to: Int) = library.movePlaylistTrack(playlistId, from, to)
@@ -478,6 +506,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 tab = DockTab.Search
             }
         }
+    }
+
+    val accountShelves = remember(account, rules) {
+        if (account.signedIn) account.shelves.mapNotNull { shelf -> shelf.only { it !in rules } } else emptyList()
     }
 
     // Pemutar hides all of it: menus, pages and the glass dock need no drawing then.
@@ -543,7 +575,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onAccount = { profileOpen = true },
                             onSearch = { tab = DockTab.Search },
                             bottomPadding = bottomPadding,
-                            accountShelves = if (account.signedIn) account.shelves else emptyList(),
+                            accountShelves = accountShelves,
                             recap = account.recap.takeIf { account.signedIn },
                             onOpenRecap = {
                                 recapOpen = true
@@ -655,7 +687,25 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             account = account,
                             onSignIn = { signInOpen = true },
                             onSignOut = accountVm::signOut,
+                            notSuggested = notSuggested,
+                            onNotSuggested = { notSuggestedOpen = true },
                             bottomPadding = bottomPadding,
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = notSuggestedOpen && profileOpen,
+                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                        exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
+                    ) {
+                        NotSuggestedScreen(
+                            notSuggested,
+                            onAllow = {
+                                forgetUndo()
+                                suggestions.allow(it)
+                            },
+                            onBack = { notSuggestedOpen = false },
+                            bottomPadding = bottomPadding,
+                            topTint = { appLight.value },
                         )
                     }
                     AnimatedVisibility(
@@ -691,8 +741,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 state.failure?.let { PlaybackErrorCard(it.reason, vm::retry, vm::dismissError, autoResume = it.autoResume, device = deviceProblem) }
-                // The open queue shows it itself.
-                UndoCapsule(undo.takeUnless { lyricsOpen && queueShown }, Modifier.align(Alignment.CenterHorizontally))
+                UndoCapsule(undo.takeUnless { playerOpen }, Modifier.align(Alignment.CenterHorizontally))
                 FloatingDock(
                     tabs = DockTab.entries,
                     // Over Profil no menu is active (design); a menu closes Profil.
@@ -825,6 +874,12 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 }
             }
 
+            // Over Pemutar and Lirik. The open queue shows it itself.
+            UndoCapsule(
+                undo.takeIf { playerOpen && !(lyricsOpen && queueShown) },
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Space.md),
+            )
+
             AnimatedVisibility(
                 visible = eqOpen,
                 enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
@@ -852,6 +907,18 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     },
                     onCreate = { name -> library.createPlaylist(name, thenAdd = track) },
                     onDismiss = { addTarget = null },
+                )
+            }
+            notSuggestTarget?.let { track ->
+                NotSuggestSheet(
+                    track,
+                    onPick = { entry ->
+                        notSuggestTarget = null
+                        forgetUndo()
+                        // Auto-DJ asks for more songs when some of its own leave the queue: only once this is stored.
+                        suggestions.stop(entry) { vm.leaveOut(NotSuggested(listOf(entry))) }
+                    },
+                    onDismiss = { notSuggestTarget = null },
                 )
             }
             DataNoticeDialog(library)

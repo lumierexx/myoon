@@ -205,6 +205,9 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun notice(title: Int, body: String) = DataNotice(app.getString(title), body)
 
+    /** One more line, for those who use "Jangan sarankan lagi". */
+    private fun notSuggested(count: Int) = if (count == 0) "" else "\n" + app.getString(R.string.data_not_suggested, count)
+
     /** "Cadangkan data": likes, playlists and history to the file the person picked. */
     fun backupTo(uri: Uri) {
         viewModelScope.launch {
@@ -214,7 +217,8 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
                     val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no stream")
                     out.bufferedWriter().use { it.write(BackupCodec.encode(data)) }
                 }
-                notice(R.string.backup_done, app.getString(R.string.backup_done_body, data.liked.size, data.playlists.size, data.history.size))
+                val done = app.getString(R.string.backup_done_body, data.liked.size, data.playlists.size, data.history.size)
+                notice(R.string.backup_done, done + notSuggested(data.notSuggested.size))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -238,7 +242,7 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
                 val r = backup.restore(data, app.appGraph.deviceMusic.scan())
                 // A widget that had no song to show may have one now.
                 app.appGraph.nowPlaying.redraw()
-                val done = app.getString(R.string.restore_done_body, r.liked, r.playlistsNew, r.playlistsMerged, r.history)
+                val done = app.getString(R.string.restore_done_body, r.liked, r.playlistsNew, r.playlistsMerged, r.history) + notSuggested(r.notSuggested)
                 notice(R.string.restore_done, if (r.deviceSkipped == 0) done else done + "\n\n" + app.getString(R.string.restore_device_skipped, r.deviceSkipped))
             } catch (e: CancellationException) {
                 throw e

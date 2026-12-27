@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.account.AccountUi
+import com.lumierexx.myoon.core.discover.Unwanted
 import com.lumierexx.myoon.ui.components.BackHeader
 import com.lumierexx.myoon.ui.components.MenuTint
 import com.lumierexx.myoon.ui.components.PressScale
@@ -91,6 +92,8 @@ fun ProfileScreen(
     onVersionNewsChange: (Boolean) -> Unit = {},
     newVersion: String? = null,
     onNewVersion: () -> Unit = {},
+    notSuggested: List<Unwanted> = emptyList(),
+    onNotSuggested: () -> Unit = {},
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var warnSignIn by rememberSaveable { mutableStateOf(false) }
@@ -137,6 +140,8 @@ fun ProfileScreen(
                     onEqualizer = onEqualizer,
                     versionNews = versionNews,
                     onVersionNewsChange = onVersionNewsChange,
+                    notSuggested = notSuggested,
+                    onNotSuggested = onNotSuggested,
                     onClearHistory = { confirmClear = true },
                     onAbout = onAbout,
                     onBackup = { createFile.launch(backupFileName()) },
@@ -258,6 +263,8 @@ private fun Settings(
     onEqualizer: () -> Unit,
     versionNews: Boolean,
     onVersionNewsChange: (Boolean) -> Unit,
+    notSuggested: List<Unwanted>,
+    onNotSuggested: () -> Unit,
     onClearHistory: () -> Unit,
     onAbout: () -> Unit,
     onBackup: () -> Unit,
@@ -303,6 +310,7 @@ private fun Settings(
         )
     }
     Column(Modifier.fillMaxWidth().card()) {
+        if (notSuggested.isNotEmpty()) SettingRow(Symbols.Block, stringResource(R.string.not_suggested_title), notSuggestedCount(notSuggested), onNotSuggested)
         SettingRow(Symbols.Upload, stringResource(R.string.profile_backup), stringResource(R.string.profile_backup_sub), onBackup)
         SettingRow(Symbols.Download, stringResource(R.string.profile_restore), stringResource(R.string.profile_restore_sub), onRestore)
         SettingRow(

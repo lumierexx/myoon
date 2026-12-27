@@ -14,6 +14,7 @@ import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
 import com.lumierexx.myoon.data.GitHubReleases
 import com.lumierexx.myoon.data.MusicCheck
+import com.lumierexx.myoon.data.NotSuggestedRepository
 import com.lumierexx.myoon.data.OnlineSignal
 import com.lumierexx.myoon.data.VersionNews
 import com.lumierexx.myoon.data.account.AccountRepository
@@ -68,6 +69,8 @@ class AppGraph(private val app: Context) {
     val importer by lazy { PlaylistImporter(database, router) }
     val queueStore by lazy { QueueStore(database) }
     val discover by lazy { DiscoverRepository(database, catalog) }
+    /** "Jangan sarankan lagi": left out by Beranda and Auto-DJ. */
+    val notSuggested by lazy { NotSuggestedRepository(database.notSuggested()) }
     val webLogin by lazy { WebLoginData(app) }
     /** Optional YouTube Music sign-in (1.1): encrypted session under no_backup. */
     val account by lazy {
@@ -84,6 +87,7 @@ class AppGraph(private val app: Context) {
     val autoDj by lazy {
         AutoDjController(
             discover,
+            notSuggested = { notSuggested.rules.first() },
             fallback = { base ->
                 // Songs-filtered search for the base artist, then liked songs; both pass the Auto-DJ filter.
                 // A file on the device: its artist name is not sent to the catalog.

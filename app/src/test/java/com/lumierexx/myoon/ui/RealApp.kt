@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.model.ResolvedStream
@@ -46,6 +47,8 @@ class RealApp(private val rule: ComposeContentTestRule) {
     }
 
     fun open() {
+        // Otherwise the screens' models keep the app, and the database, of the first test that opened one.
+        ViewModelProvider.AndroidViewModelFactory::class.java.getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
         graph.replace("router", RoutingProvider(null, catalog, catalog))
         real.open()
         val search = SearchViewModel(app)

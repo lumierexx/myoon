@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.discover.FavoriteArtist
 import com.lumierexx.myoon.core.discover.Mixer
+import com.lumierexx.myoon.core.discover.NotSuggested
 import com.lumierexx.myoon.core.discover.Played
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
@@ -55,27 +56,35 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            // Recommendations are built from music only; non-music history stays in Riwayat.
+            // Recommendations are built from music only, without what is not to be suggested; all of it stays in Riwayat.
             combine(
-                library.played(HISTORY_WINDOW), library.likedTracks, discover.changes, graph.musicCheck.notMusic, graph.online.connection,
-            ) { played, liked, _, notMusic, connection -> Triple(played.musicOnly(notMusic), liked, connection) }
+                library.played(HISTORY_WINDOW), library.likedTracks, discover.changes,
+                graph.musicCheck.notMusic.combine(graph.notSuggested.rules, ::Pair), graph.online.connection,
+            ) { played, liked, _, (notMusic, unwanted), connection ->
+                Listened(played.musicOnly(notMusic).filterNot { it.track in unwanted }, unwanted.leaveOut(liked), unwanted, connection)
+            }
                 .debounce(150)
-                .collect { (played, liked, connection) ->
-                    _feed.value = withContext(Dispatchers.Default) { build(played, liked) }
-                    refreshSeeds(played, liked, connection)
+                .collect { listened ->
+                    _feed.value = withContext(Dispatchers.Default) { build(listened) }
+                    refreshSeeds(listened.played, listened.liked, listened.connection)
                 }
         }
     }
 
-    private suspend fun build(played: List<Played>, liked: List<Track>): HomeFeed {
+    /** What Beranda picks from. */
+    private class Listened(val played: List<Played>, val liked: List<Track>, val unwanted: NotSuggested, val connection: Int)
+
+    private suspend fun build(listened: Listened): HomeFeed {
+        val (played, liked) = listened.played to listened.liked
+        suspend fun related(id: TrackId) = listened.unwanted.leaveOut(discover.cached(id))
         val artists = Mixer.favoriteArtists(played, liked)
         val top = artists.firstOrNull()
         val seeds = Mixer.seeds(played, liked)
         val recentIds = played.take(RECENT_EXCLUDE).map { it.track.id }.toSet()
         val likedIds = liked.map { it.id }.toSet()
-        val featured = top?.let { Mixer.featured(it, discover.cached(it.topTrack.id), exclude = recentIds) }
+        val featured = top?.let { Mixer.featured(it, related(it.topTrack.id), exclude = recentIds) }
         val quick = Mixer.diversify(
-            seeds.map { discover.cached(it.id) },
+            seeds.map { related(it.id) },
             exclude = recentIds + likedIds + listOfNotNull(featured?.id),
             maxPerArtist = 1,
             limit = QUICK_PICKS,

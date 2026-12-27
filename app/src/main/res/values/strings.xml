@@ -89,6 +89,10 @@
     <string name="add_to_playlist_row">%1$s (%2$d lagu)</string>
     <string name="playlist_new">Buat playlist baru</string>
     <string name="action_open_artist">Lihat artis</string>
+    <string name="not_suggest">Jangan sarankan lagi</string>
+    <string name="not_suggest_body">Tidak muncul lagi di Beranda dan Auto-DJ, tapi tetap bisa dicari dan diputar. Bisa dibatalkan dari Profil.</string>
+    <string name="not_suggest_song">Lagu “%1$s”</string>
+    <string name="not_suggest_artist">Semua lagu %1$s</string>
     <string name="artist_albums">Album dan single</string>
     <string name="artist_more">Tampilkan semua lagu</string>
     <string name="browse_album">Album</string>
@@ -195,6 +199,10 @@
         <item quantity="one">%1$d lagu</item>
         <item quantity="other">%1$d lagu</item>
     </plurals>
+    <plurals name="artist_count">
+        <item quantity="one">%1$d artis</item>
+        <item quantity="other">%1$d artis</item>
+    </plurals>
     <string name="duration_hours_minutes">%1$d jam %2$d mnt</string>
     <string name="duration_minutes">%1$d mnt</string>
 
@@ -206,6 +214,13 @@
     <string name="profile_stat_history">Riwayat</string>
     <string name="profile_clear_history">Hapus riwayat putar</string>
     <string name="profile_history_sub">%1$s di riwayat</string>
+    <string name="not_suggested_title">Tidak disarankan</string>
+    <string name="not_suggested_body">Tidak muncul di Beranda dan Auto-DJ. Hapus dari daftar supaya boleh disarankan lagi.</string>
+    <string name="not_suggested_song">Lagu · %1$s</string>
+    <string name="not_suggested_artist">Artis · semua lagunya</string>
+    <string name="not_suggested_empty_title">Daftarnya kosong</string>
+    <string name="not_suggested_empty_body">Semua lagu dan artis boleh disarankan.</string>
+    <string name="a11y_suggest_again">Sarankan lagi %1$s</string>
     <string name="profile_about_sub">Versi %1$s · Lisensi &amp; kredit</string>
     <string name="history_clear_title">Hapus riwayat putar?</string>
     <string name="history_clear_body">Daftar lagu yang pernah diputar di perangkat ini akan dihapus, termasuk bentuk suaranya di bar pemutar. Lagu Disukai dan playlist tidak berubah.</string>
@@ -280,6 +295,8 @@
     <string name="undo">Urungkan</string>
     <string name="undo_queue">Dihapus dari antrean</string>
     <string name="undo_playlist">Dihapus dari playlist</string>
+    <string name="undo_not_suggest">Tidak disarankan lagi</string>
+    <string name="undo_suggest_again">Boleh disarankan lagi</string>
     <string name="close_sheet">Tutup panel</string>
     <string name="timer">Timer Tidur</string>
     <string name="timer_open">Timer tidur</string>
@@ -327,6 +344,7 @@
     <string name="backup_failed_body">Coba pilih lokasi lain.</string>
     <string name="restore_done">Data dipulihkan</string>
     <string name="restore_done_body">%1$d suka baru\n%2$d playlist baru\n%3$d playlist digabung\n%4$d riwayat baru</string>
+    <string name="data_not_suggested">%1$d tidak disarankan</string>
     <string name="restore_device_skipped">%1$d lagu dari perangkat dilewati karena filenya tidak ditemukan di HP ini. Izinkan akses musik, lalu pulihkan lagi.</string>
     <string name="restore_failed">Data gagal dipulihkan</string>
     <string name="restore_bad_file">File ini bukan cadangan Myōon atau sudah rusak. Data tidak diubah.</string>

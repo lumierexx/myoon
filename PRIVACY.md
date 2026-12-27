@@ -20,11 +20,11 @@ Judul, artis, dan sampul lagu yang diputar terlihat di notifikasi, layar kunci, 
 
 ## Yang disimpan di HP
 
-Lagu disukai, playlist, 500 lagu terakhir di riwayat putar, 20 pencarian terakhir, antrean, lirik, daftar lagu serupa, bentuk suara lagu, sampul, dan pengaturan. File lagu di HP hanya dibaca.
+Lagu disukai, playlist, 500 lagu terakhir di riwayat putar, 20 pencarian terakhir, antrean, daftar tidak disarankan, lirik, daftar lagu serupa, bentuk suara lagu, sampul, dan pengaturan. File lagu di HP hanya dibaca.
 
 Kalau login, cookie sesinya disimpan terpisah dan terenkripsi. Password tidak pernah disimpan Myōon.
 
-Cadangan otomatis Android dimatikan. “Cadangkan data” membuat file berisi suka, playlist, dan riwayat tanpa enkripsi, jadi simpan di tempat yang kamu percaya. Sesi login tidak ikut.
+Cadangan otomatis Android dimatikan. “Cadangkan data” membuat file berisi suka, playlist, riwayat, dan daftar tidak disarankan tanpa enkripsi, jadi simpan di tempat yang kamu percaya. Sesi login tidak ikut.
 
 ## Cara menghapusnya
 
@@ -32,6 +32,7 @@ Cadangan otomatis Android dimatikan. “Cadangkan data” membuat file berisi su
 | --- | --- |
 | Riwayat putar | Profil → Hapus riwayat putar. |
 | Pencarian terakhir | Cari → Hapus semua. |
+| Daftar tidak disarankan | Profil → Tidak disarankan. |
 | Sesi akun | Profil → Keluar dari akun. Data halaman login ikut dihapus. |
 | Semuanya | Copot Myōon. File cadangan yang kamu simpan sendiri tetap ada. |
 

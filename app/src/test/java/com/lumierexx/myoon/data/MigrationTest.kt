@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.data
 
+import android.content.ContentValues
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.core.discover.Unwanted
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.db.SoundPrintEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -18,23 +19,35 @@ import org.junit.runner.RunWith
 class MigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    /** 1.0 left version 3, 1.1 version 4. */
     @Test
-    fun updatingFromVersion4KeepsEverything() = runBlocking {
-        oldDatabase(4) {
+    fun updatingKeepsEverythingFromAnyVersion() {
+        for (version in 1..5) updatingKeepsEverything(version)
+    }
+
+    private fun updatingKeepsEverything(version: Int) = runBlocking {
+        oldDatabase(version) {
             put("tracks", "id" to "yt:1", "title" to "Merawat", "artist" to "Hindia", "durationMs" to 200_000L)
             put("liked_tracks", "trackId" to "yt:1", "likedAt" to 5L)
             put("playlists", "id" to 7L, "name" to "Malam", "createdAt" to 6L)
             put("playlist_tracks", "playlistId" to 7L, "trackId" to "yt:1", "position" to 0)
             put("play_history", "trackId" to "yt:1", "playCount" to 3, "playedAt" to 9L)
+            put("settings", "key" to "light_mode", "value" to "true")
+            if (version >= 5) insertOrThrow("sound_prints", null, ContentValues().apply { put("trackId", "yt:1"); put("levels", byteArrayOf(4, 5)); put("updatedAt", 1L) })
         }
         val db = MyoonDatabase.open(context)
         try {
             val library = LibraryRepository(db)
-            assertEquals(listOf("Merawat"), library.likedTracks.first().map { it.title })
+            assertEquals("from $version", listOf("Merawat"), library.likedTracks.first().map { it.title })
             assertEquals(listOf("Malam" to 1), library.playlists.first().map { it.name to it.trackCount })
             assertEquals(3, library.played().first().single().playCount)
-            // The new table is there, empty, and works.
-            assertNull(db.soundPrints().get("yt:1"))
+            assertEquals("true", db.prefs().settingNow("light_mode"))
+            assertEquals(if (version >= 5) 2 else null, db.soundPrints().get("yt:1")?.levels?.size)
+            // The new tables are there, empty, and work.
+            val left = NotSuggestedRepository(db.notSuggested())
+            assertEquals(emptyList<Unwanted>(), left.entries.first())
+            left.add(Unwanted.Artist("Hindia"))
+            assertEquals(listOf(Unwanted.Artist("Hindia")), left.entries.first())
             db.soundPrints().put(SoundPrintEntity("yt:1", byteArrayOf(1, 2, 3), 1))
             assertEquals(3, db.soundPrints().get("yt:1")!!.levels.size)
         } finally {

@@ -122,6 +122,27 @@ class SoundPrintEntity(
     val updatedAt: Long,
 )
 
+/**
+ * "Jangan sarankan lagi": a song or an artist that Beranda and Auto-DJ leave out. Kept with its name, so it can
+ * be shown and matched without the catalog. Added in schema 6.
+ */
+@Entity(tableName = "not_suggested", primaryKeys = ["kind", "key"])
+data class NotSuggestedEntity(
+    /** [SONG] or [ARTIST]. */
+    val kind: String,
+    /** The song's ID, or the artist's name in the form names are compared in. */
+    val key: String,
+    /** The song's title; null for an artist. */
+    val title: String?,
+    val artist: String,
+    val addedAt: Long,
+) {
+    companion object {
+        const val SONG = "song"
+        const val ARTIST = "artist"
+    }
+}
+
 /** Recent searches. [key] is the lower-cased query, so "Tulus" and "tulus" are one entry. */
 @Entity(tableName = "search_history", indices = [Index("searchedAt")])
 data class SearchEntity(

@@ -285,6 +285,23 @@ interface SoundPrintDao {
     suspend fun clear()
 }
 
+@Dao
+interface NotSuggestedDao {
+    /** Newest first. */
+    @Query("SELECT * FROM not_suggested ORDER BY addedAt DESC, `key`")
+    fun all(): Flow<List<NotSuggestedEntity>>
+
+    @Query("SELECT * FROM not_suggested ORDER BY addedAt")
+    suspend fun list(): List<NotSuggestedEntity>
+
+    /** What is there already stays as it is, and counts as -1. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun put(rows: List<NotSuggestedEntity>): List<Long>
+
+    @Query("DELETE FROM not_suggested WHERE kind = :kind AND `key` = :key")
+    suspend fun remove(kind: String, key: String)
+}
+
 /** Reading everything for "Cadangkan data" and merging for "Pulihkan data". */
 @Dao
 interface BackupDao {

@@ -118,6 +118,9 @@ Acuan: [design.md](design.md).
   - memuat, hasil, kosong, atau gagal dengan alasan dari `CatalogException`.
 - **Geser antrean (1.2):** selama digeser, urutannya hanya berubah di layar (`QueueDrag`). Pemutar baru diberi tahu sekali saat jari dilepas, jadi crossfade, Auto-DJ, dan penyimpanan antrean tidak dihitung ulang di setiap baris. Kalau antreannya berubah dari tempat lain di tengah geseran, geseran itu dibatalkan; lagu yang ditambah di akhir (Auto-DJ) tidak mengganggu.
 - **"Urungkan" (1.2):** hanya ditawarkan selama lagunya bisa kembali persis ke tempatnya. Begitu antrean berubah selain bertambah di akhir, tawarannya hilang. Kalau yang terhapus lagu yang sedang diputar, musiknya juga kembali ke detik semula, kecuali pengguna sudah memilih lagu lain.
+- **"Jangan sarankan lagi" (1.2):** aturannya satu, `NotSuggested` (`:core`), dan ditanya oleh semua yang memilih lagu sendiri: Beranda (juga dasar rekomendasinya), Auto-DJ (lagu mirip, isi ulang, dan pilihan dasar lagu), dan baris rekomendasi dari akun. Pencarian, playlist, dan Riwayat tidak menanyakannya.
+  - Lagu dikenali dari ID, atau dari judul bersih (`Mixer.songKey`) dengan artis yang sama. Artis dikenali dari nama kanal yang disamakan, jadi kanal VEVO dan Topic termasuk.
+  - Setelah disimpan, `PlayerViewModel.leaveOut` membuang lagunya dari antrean, tapi hanya lagu yang dimasukkan stasiun Auto-DJ sendiri dan bukan yang sedang diputar. "Urungkan" mengembalikan semuanya ke tempatnya.
 - **Halaman privasi (1.2):** kalimatnya di `res/values/privacy.xml` dan `PRIVACY.md`. `PrivacyPageTest` mencocokkan keduanya, dan juga dengan kode: setiap alamat `https://` di kode dan setiap izin di manifest akhir harus tertulis di sana, dan permintaan ke LRCLIB tidak boleh berisi lebih dari yang ditulis. Jadi layanan atau izin baru membuat tes gagal sampai halamannya diperbarui.
 - **Kabar versi baru (1.2):** `VersionNews` bertanya ke daftar rilis publik GitHub (`GitHubReleases`) paling sering sekali per 24 jam, saat aplikasi dibuka, ada internet, dan saklarnya di Profil menyala.
   - Waktunya dicatat sebelum bertanya, jadi kegagalan juga dihitung. Pertanyaan pertama baru sehari setelah aplikasi pertama dibuka, supaya ada waktu untuk mematikannya.
@@ -140,7 +143,7 @@ Acuan: [design.md](design.md).
 
 ## Data (tahap 4)
 
-Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 5). Skemanya diekspor ke `app/schemas/` sebagai dasar migrasi berikutnya. Semua data tinggal di perangkat (`allowBackup=false`).
+Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 6). Skemanya diekspor ke `app/schemas/` sebagai dasar migrasi berikutnya. Semua data tinggal di perangkat (`allowBackup=false`).
 
 | Tabel | Isi |
 | --- | --- |
@@ -151,6 +154,7 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 5). Skem
 | `search_history` | Pencarian terakhir. Kuncinya huruf kecil, jadi tanpa duplikat beda huruf besar. Maksimal 20. |
 | `settings` | Mode Ringan, indeks, dan posisi antrean terakhir. |
 | `saved_queue` | Urutan ID antrean terakhir. |
+| `not_suggested` | Lagu dan artis dari "Jangan sarankan lagi", dengan waktu ditambahkan (versi 6). |
 
 - **Repository:** `LibraryRepository` (suka, playlist, riwayat), `QueueStore` (antrean terakhir), dan `LocalPrefs` (riwayat pencarian dan Mode Ringan).
 - **Migrasi data tahap 3.**
@@ -164,7 +168,7 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 5). Skem
 
 ## Keamanan
 
-- `android:allowBackup="false"`: tidak ada data yang ikut backup Android. Cadangan dibuat pengguna sendiri dari Profil dan tidak berisi sesi login.
+- `android:allowBackup="false"`: tidak ada data yang ikut backup Android. Cadangan dibuat pengguna sendiri dari Profil: suka, playlist, riwayat, dan daftar "Tidak disarankan" tanpa lagu dari file HP. Sesi login tidak ikut.
 - Signing key, keystore, dan cookie tidak pernah masuk Git (lihat `.gitignore`).
 - **Kelancaran:** posisi lagu (`PlayerViewModel.position`) terpisah dari `state` dan hanya dibaca seek bar. Cahaya sampul (`animateAppLight`) dibaca hanya saat menggambar, dan bar lagu berhenti saat tab tertutup (`LocalPageVisible`). Penanda dock (`NavPill`) digambar di `drawBehind` dari `Animatable`, bisa digeser setelah tekan lama, dan item tetap `selectable` untuk TalkBack.
 - **Auto-DJ (tahap 6):** stasiun dari satu lagu dasar.

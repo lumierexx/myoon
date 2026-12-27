@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,6 +71,7 @@ import com.lumierexx.myoon.ui.components.card
 import com.lumierexx.myoon.ui.components.filterSwap
 import com.lumierexx.myoon.ui.components.formatDuration
 import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.MyoonMenu
 import com.lumierexx.myoon.ui.components.pressScale
 import com.lumierexx.myoon.ui.components.rememberFilterSwap
 import com.lumierexx.myoon.ui.components.rememberPressSource
@@ -351,21 +353,33 @@ private fun RecentShelf(title: String, tracks: List<Track>, modifier: Modifier, 
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             itemsIndexed(tracks, key = { _, t -> t.id.value }) { i, t ->
-                Column(
-                    Modifier
-                        .width(132.dp)
-                        .clip(RoundedCornerShape(Radius.sm))
-                        .pressClickable(role = Role.Button) { onPlay(i) },
-                    verticalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
-                    Artwork(t.artworkUrl, Modifier.size(132.dp), RoundedCornerShape(Radius.cover))
-                    Column {
-                        OneLine(t.shown.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
-                        OneLine(t.shown.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                HeldMenu(t) { onHold ->
+                    Column(
+                        Modifier
+                            .width(132.dp)
+                            .clip(RoundedCornerShape(Radius.sm))
+                            .pressClickable(role = Role.Button, onHold = onHold) { onPlay(i) },
+                        verticalArrangement = Arrangement.spacedBy(Space.sm),
+                    ) {
+                        Artwork(t.artworkUrl, Modifier.size(132.dp), RoundedCornerShape(Radius.cover))
+                        Column {
+                            OneLine(t.shown.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                            OneLine(t.shown.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** A cover without a ⋮ button: holding it opens the menu a song row has. */
+@Composable
+private fun HeldMenu(track: Track, modifier: Modifier = Modifier, cover: @Composable (onHold: Pair<String, () -> Unit>) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        cover(stringResource(R.string.action_more, track.shown.title) to { open = true })
+        MyoonMenu(open, { open = false }, trackMenu(track))
     }
 }
 
@@ -378,15 +392,14 @@ private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, m
         SectionHeading(stringResource(R.string.home_similar_to, artist.name))
         val playLabel = stringResource(R.string.action_play_track, name.title)
         Row(Modifier.fillMaxWidth().card().height(IntrinsicSize.Min)) {
-            val press = rememberPressSource()
-            Box(
-                Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-                    .pressScale(press)
-                    .clickable(press, LocalIndication.current, role = Role.Button, onClick = onPlay)
-                    .semantics { contentDescription = playLabel },
-            ) { Artwork(track.artworkUrl, Modifier.fillMaxSize(), RectangleShape) }
+            HeldMenu(track, Modifier.weight(1f)) { onHold ->
+                Box(
+                    Modifier
+                        .aspectRatio(1f)
+                        .pressClickable(role = Role.Button, onHold = onHold, onClick = onPlay)
+                        .semantics { contentDescription = playLabel },
+                ) { Artwork(track.artworkUrl, Modifier.fillMaxSize(), RectangleShape) }
+            }
             Column(
                 Modifier.weight(1f).fillMaxHeight().padding(start = Space.lg, end = Space.md, top = Space.lg, bottom = Space.md),
                 verticalArrangement = Arrangement.SpaceBetween,

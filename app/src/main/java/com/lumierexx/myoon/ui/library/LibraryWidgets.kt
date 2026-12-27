@@ -91,6 +91,8 @@ interface TrackActions {
     fun addToPlaylist(track: Track)
     /** Opens the artist page of [name]. */
     fun openArtist(name: String) {}
+    /** "Jangan sarankan lagi": asks whether it is about [track] or its artist. */
+    fun notSuggest(track: Track) {}
 }
 
 /** Liked state and song actions, provided once by the app shell. */
@@ -112,6 +114,7 @@ fun trackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList())
         // Local files have no catalog artist page.
         (stringResource(R.string.action_open_artist) to { env.actions.openArtist(Mixer.primaryArtist(track.shown.artist)) })
             .takeIf { track.artist.isNotBlank() && !track.id.value.startsWith("local:") },
+        stringResource(R.string.not_suggest) to { env.actions.notSuggest(track) },
     ) + extra
 }
 

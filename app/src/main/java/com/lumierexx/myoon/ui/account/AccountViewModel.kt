@@ -91,7 +91,7 @@ class AccountViewModel(private val app: Application) : AndroidViewModel(app) {
             val home = attempt { account.home() }
             if (home is Load.Ready) {
                 // Recommendations follow the same music-only rule as Auto-DJ: no Shorts, live or plain videos.
-                val shelves = home.value.shelves.map { s -> s.copy(tracks = s.tracks.filter(AutoPickFilter::musicKind)) }.filter { it.tracks.size >= 3 }
+                val shelves = home.value.shelves.mapNotNull { it.only(AutoPickFilter::musicKind) }
                 _ui.update { it.copy(shelves = shelves) }
             }
             // Recap: read from the two pages already fetched, no extra request. Logged without names.

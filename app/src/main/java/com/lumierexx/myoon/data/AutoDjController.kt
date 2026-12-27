@@ -6,6 +6,7 @@ import com.lumierexx.myoon.core.discover.AutoDj
 import com.lumierexx.myoon.core.discover.AutoPickFilter
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.core.discover.Mood
+import com.lumierexx.myoon.core.discover.NotSuggested
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +43,8 @@ data class AutoDjState(
  */
 class AutoDjController(
     private val discover: DiscoverRepository,
+    /** What the person said "Jangan sarankan lagi" to. A base song they choose themselves still plays. */
+    private val notSuggested: suspend () -> NotSuggested = { NotSuggested() },
     /** More music when too few related songs pass the filter: the base artist's songs, then liked songs. */
     private val fallback: suspend (base: Track) -> List<List<Track>> = { emptyList() },
     /** Songs in the base's title style by its artist ("DIASS RMX slowed dj"); empty for a plain song. */
@@ -70,6 +73,12 @@ class AutoDjController(
         _asked.update { it + 1 }
     }
 
+    /** What may be picked next to [base]: music, and nothing that is not to be suggested. */
+    private suspend fun allowed(base: Track): (List<Track>) -> List<Track> {
+        val unwanted = notSuggested()
+        return { unwanted.leaveOut(AutoPickFilter.keep(it, base)) }
+    }
+
     private fun problem(): AutoDjProblem = when {
         discover.refused -> AutoDjProblem.Refused
         discover.blocked -> AutoDjProblem.Blocked
@@ -87,17 +96,18 @@ class AutoDjController(
         _state.update { it.copy(building = true, problem = null) }
         discover.askAgain()
         try {
-            var related = AutoPickFilter.keep(discover.related(base.id), base)
+            val allowed = allowed(base)
+            var related = allowed(discover.related(base.id))
             var picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
             if (picks.size < AutoDj.BATCH / 2 && avoid.isNotEmpty()) {
                 // "Ganti" used up the cached list: ask for a fresh one once.
-                related = AutoPickFilter.keep(discover.related(base.id, force = true), base)
+                related = allowed(discover.related(base.id, force = true))
                 picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
             }
             // Too few songs that belong with the base (its artist or title style): search for
             // more of that style by the base artist; unrelated songs then go to the back.
             if (picks.count { AutoDj.relevance(base, it) > 0 } < AutoDj.BATCH / 2) {
-                val styled = runCatching { styleSearch(base) }.getOrDefault(emptyList()).let { AutoPickFilter.keep(it, base) }
+                val styled = runCatching { styleSearch(base) }.getOrDefault(emptyList()).let(allowed)
                 if (styled.isNotEmpty()) {
                     picks = AutoDj.pick(listOf(styled, related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
                     Log.i(TAG, "style search +${styled.size} candidates")
@@ -105,7 +115,7 @@ class AutoDjController(
             }
             if (picks.isNotEmpty() && picks.size < AutoDj.BATCH) {
                 // A short list: widen with the related songs of the first picks.
-                val more = picks.take(2).map { AutoPickFilter.keep(discover.related(it.id), base) }
+                val more = picks.take(2).map { allowed(discover.related(it.id)) }
                 val extra = AutoDj.pick(
                     more, mood, avoid + base.id + picks.map { it.id }, listOf(base.artist) + picks.map(Mixer::artistOf),
                     AutoDj.BATCH - picks.size, seenSongs = avoidSongs + picks.map(Mixer::songKey), base = base,
@@ -144,10 +154,14 @@ class AutoDjController(
      */
     suspend fun refill(queueArtists: List<String>): List<Track> = refilling.withLock {
         val session = _state.value.session ?: return emptyList()
-        val lists = AutoDj.refillSeeds(session.queued, session.base).map { AutoPickFilter.keep(discover.related(it.id), session.base) }
+        val allowed = allowed(session.base)
+        // Songs like one that is no longer wanted are not looked for either.
+        val lists = AutoDj.refillSeeds(notSuggested().leaveOut(session.queued), session.base).map { allowed(discover.related(it.id)) }
         val songs = session.queued.mapTo(HashSet(), Mixer::songKey)
         var picks = AutoDj.pick(lists, session.mood, session.seen, queueArtists, seenSongs = songs, base = session.base)
         picks = picks + fill(session.base, session.mood, session.seen, queueArtists, picks, songs)
+        // Said while YouTube was answering.
+        picks = notSuggested().leaveOut(picks)
         Log.i(TAG, "refill +${picks.size}")
         // An earlier refusal is over once YouTube answers again.
         val problem = if (picks.isEmpty() && discover.blocked) problem() else null
@@ -170,7 +184,7 @@ class AutoDjController(
         seenSongs: Set<String>,
     ): List<Track> {
         if (picks.size >= AutoDj.BATCH) return emptyList()
-        val lists = runCatching { fallback(base) }.getOrDefault(emptyList()).map { AutoPickFilter.keep(it, base) }
+        val lists = runCatching { fallback(base) }.getOrDefault(emptyList()).map(allowed(base))
         if (lists.all { it.isEmpty() }) return emptyList()
         val extra = AutoDj.pick(
             lists, mood, seen + picks.map { it.id }, artists + picks.map(Mixer::artistOf),

@@ -54,7 +54,7 @@ data class SongName(val title: String, val artist: String) {
         private fun key(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
         /** "RonaUtaraVEVO", "Hindia Official" and "Tulus - Topic" are the artists' own channels. */
-        private fun channelKey(uploader: String): String = key(uploader.replace(CHANNEL, "")).ifEmpty { key(uploader) }
+        internal fun channelKey(uploader: String): String = key(uploader.replace(CHANNEL, "")).ifEmpty { key(uploader) }
 
         private val CHANNEL = Regex("""(vevo|\s+-\s+topic|\s+(official|music|musik|channel|tv))\s*$""", RegexOption.IGNORE_CASE)
         private val BRACKETS = Regex("""\s*(\([^()]*\)|\[[^\[\]]*]|【[^【】]*】)""")

@@ -26,6 +26,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.core.discover.NotSuggested
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
@@ -104,13 +105,13 @@ data class PlayerUiState(
     val current: QueueEntry? get() = queue.getOrNull(currentIndex)
 }
 
-/** A song just taken out of the queue, with what is needed to put it back as it was. */
-class RemovedSong internal constructor(
-    internal val item: MediaItem,
-    internal val index: Int,
-    /** The queue without it. Once that changes, its old place means nothing anymore. */
+/** Songs just taken out of the queue, with what is needed to put them back as they were. */
+class RemovedSongs internal constructor(
+    /** With their places in the queue as it was, first to last. */
+    internal val songs: List<IndexedValue<MediaItem>>,
+    /** The queue without them. Once that changes, their old places mean nothing anymore. */
     internal val left: List<String>,
-    /** Where it was, if it was the song playing. */
+    /** Where the first one was, if it was the song playing. */
     internal val positionMs: Long?,
     /** The song playing in its stead. */
     internal val next: Int,
@@ -347,26 +348,40 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         if (from in 0 until c.mediaItemCount && to in 0 until c.mediaItemCount) c.moveMediaItem(from, to)
     }
 
-    private val _removed = MutableStateFlow<RemovedSong?>(null)
+    private val _removed = MutableStateFlow<RemovedSongs?>(null)
 
-    /** The song just removed from the queue, as long as "Urungkan" can put it back exactly. */
-    val removed: StateFlow<RemovedSong?> = _removed.asStateFlow()
+    /** What was just removed from the queue, as long as "Urungkan" can put it back exactly. */
+    val removed: StateFlow<RemovedSongs?> = _removed.asStateFlow()
 
-    fun removeQueueItem(index: Int) = withController { c ->
-        if (index !in 0 until c.mediaItemCount) return@withController
-        val item = c.getMediaItemAt(index)
-        val position = c.currentPosition.takeIf { index == c.currentMediaItemIndex }
-        c.removeMediaItem(index)
-        _removed.value = RemovedSong(item, index, List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }, position, c.currentMediaItemIndex)
+    fun removeQueueItem(index: Int) = withController { c -> if (index in 0 until c.mediaItemCount) takeOut(c, listOf(index)) }
+
+    /** "Jangan sarankan lagi": what Auto-DJ had lined up of it goes. The song playing, and those the person chose, stay. */
+    fun leaveOut(unwanted: NotSuggested) = withController { c ->
+        val station = getApplication<Application>().appGraph.autoDj.state.value.session ?: return@withController
+        val picked = station.seen - station.base.id
+        takeOut(
+            c,
+            (0 until c.mediaItemCount).filter { i ->
+                i != c.currentMediaItemIndex && entry(c.getMediaItemAt(i)).toTrack().let { it.id in picked && it in unwanted }
+            },
+        )
     }
 
-    /** "Urungkan": the song returns to its place, and the music to it if it was playing and nothing else was chosen since. */
+    private fun takeOut(c: MediaController, places: List<Int>) {
+        if (places.isEmpty()) return
+        val songs = places.map { IndexedValue(it, c.getMediaItemAt(it)) }
+        val position = c.currentPosition.takeIf { places.first() == c.currentMediaItemIndex }
+        for (i in places.asReversed()) c.removeMediaItem(i)
+        _removed.value = RemovedSongs(songs, List(c.mediaItemCount) { c.getMediaItemAt(it).mediaId }, position, c.currentMediaItemIndex)
+    }
+
+    /** "Urungkan": the songs return to their places, and the music to the one that was playing if nothing else was chosen since. */
     fun putBack() = withController { c ->
         val r = _removed.value ?: return@withController
         _removed.value = null
         val wentOn = c.mediaItemCount == 0 || c.currentMediaItemIndex == r.next
-        c.addMediaItem(r.index, r.item)
-        if (r.positionMs != null && wentOn) c.seekTo(r.index, r.positionMs)
+        for ((index, item) in r.songs) c.addMediaItem(index, item)
+        if (r.positionMs != null && wentOn) c.seekTo(r.songs.first().index, r.positionMs)
     }
 
     fun forgetRemoved() {
@@ -408,20 +423,21 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun entry(item: MediaItem): QueueEntry {
+        val meta = item.mediaMetadata
+        return QueueEntry(
+            mediaId = item.mediaId,
+            title = meta.title?.toString() ?: item.mediaId,
+            artist = meta.artist?.toString().orEmpty(),
+            album = meta.albumTitle?.toString(),
+            artworkUrl = meta.artworkUri?.toString(),
+            durationMs = meta.durationMs,
+            shareUrl = shareUrl(item.mediaId),
+        )
+    }
+
     private fun sync(p: Player) {
-        val queue = List(p.mediaItemCount) { i ->
-            val item = p.getMediaItemAt(i)
-            val meta = item.mediaMetadata
-            QueueEntry(
-                mediaId = item.mediaId,
-                title = meta.title?.toString() ?: item.mediaId,
-                artist = meta.artist?.toString().orEmpty(),
-                album = meta.albumTitle?.toString(),
-                artworkUrl = meta.artworkUri?.toString(),
-                durationMs = meta.durationMs,
-                shareUrl = shareUrl(item.mediaId),
-            )
-        }
+        val queue = List(p.mediaItemCount) { entry(p.getMediaItemAt(it)) }
         if (_removed.value?.fits(queue) == false) forgetRemoved()
         val extras = (p as? MediaController)?.sessionExtras ?: Bundle.EMPTY
         val waiting = p.playerError != null && p.playWhenReady && extras.getBoolean(SessionContract.EXTRA_AUTO_RESUME, false)

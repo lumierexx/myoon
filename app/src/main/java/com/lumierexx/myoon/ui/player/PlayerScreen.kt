@@ -76,6 +76,8 @@ interface PlayerActions {
     /** Artist page of the current song. */
     fun openArtist()
     fun openEqualizer()
+    /** "Jangan sarankan lagi": asks whether it is about this song or its artist. */
+    fun notSuggest()
     /** The queue, next to the lyrics. */
     fun openQueue()
 }
@@ -163,6 +165,7 @@ fun PlayerScreen(
                         if (current != null) SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), closing(actions::addToPlaylist))
                         SheetRow(Symbols.Equalizer, stringResource(R.string.eq_title), closing(actions::openEqualizer))
                         if (current?.shareUrl != null) SheetRow(Symbols.Share, stringResource(R.string.share), closing { shareTrack(context, current) })
+                        if (current != null) SheetRow(Symbols.Block, stringResource(R.string.not_suggest), closing(actions::notSuggest))
                     }
                 }
                 Sheet.Timer -> SheetFrame(state.sleepTimer?.let { stringResource(R.string.timer_active, it.label()) } ?: stringResource(R.string.timer), onClose = { sheet = Sheet.None }) {

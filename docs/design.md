@@ -60,7 +60,7 @@ Jarak dalam dp:
 - **Dock:** dua kapsul terpisah, yaitu mini player di atas dan menu di bawah. Jaraknya 8 dp, 12 dp dari tepi layar, lebar maksimal 369 dp. Menu hanya memuat layar yang sudah berfungsi: Beranda, Cari, dan Koleksi (tahap 4). Auto-DJ masuk di tahap 6 di antara Cari dan Koleksi; setiap menu mendapat lebar yang sama, seperti `grid-cols-4` di desain.
 - **Cahaya di atas halaman:** warna sampul lagu yang sedang ada di pemutar, memudar dari tepi atas. Tanpa lagu, tiap menu memakai warnanya sendiri. Sampul abu-abu dan lagu tanpa sampul memakai perak.
 - **Lagu yang sedang diputar:** tiga bar kecil bergerak di atas sampulnya (atau di tempat nomornya pada album), rendah dan diam saat dijeda. Diam juga di Mode Ringan, saat animasi sistem mati, dan saat halamannya tertutup.
-- **Halaman yang dibuka dari halaman lain:** tombol kembali, lalu judul besar di bawahnya (Profil, Tentang, Equalizer, Recap).
+- **Halaman yang dibuka dari halaman lain:** tombol kembali, lalu judul besar di bawahnya (Profil, Tidak disarankan, Tentang, Equalizer, Recap).
 - **Profil:** tiga kotak angka, akun, lalu tiga kartu: suara, data, dan aplikasi. Kalau ada versi baru, satu baris muncul paling atas, dan tombol akun di setiap menu diberi titik putih 8 dp sampai Profil dibuka.
 - **Cari:** keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo:
   - kosong → riwayat;
@@ -85,7 +85,8 @@ Jarak dalam dp:
 - **Mini player:** sampul persegi membulat 44 dp, judul dan artis dua baris, garis kemajuan tipis di tepi bawah. Saat memuat atau menunggu jaringan, statusnya menggantikan artis.
 - **Lirik:** tumbuh dari tiga baris itu, dengan tab Lirik dan Antrean, dan seek bar berbentuk suara lagu (5–30 dp). Baris yang dinyanyikan 1,14 kali lebih besar. Ditarik ke bawah untuk kembali.
 - **Antrean:** baris ditahan lalu digeser. Baris yang diangkat mendapat latar `#242427` selebar baris ditambah 8 dp, yang lain memberi tempat, dan di dekat tepi daftarnya ikut bergulir. Getar pendek saat diangkat dan tiap pindah tempat. Satu baris petunjuk tampil sampai pertama kali dipakai. Saat Acak menyala tidak ada yang bisa digeser, dan satu baris menjelaskan kenapa. TalkBack mendapat "Pindah ke atas" dan "Pindah ke bawah".
-- **"Urungkan":** kapsul `#242427` 56 dp setelah menghapus lagu dari antrean (di bawah daftarnya) atau dari playlist (di atas dock). Hilang sendiri setelah 6 detik, 20 detik dengan TalkBack, atau selama yang diatur pengguna di Android.
+- **"Jangan sarankan lagi":** baris terakhir di menu ⋮ dan di opsi Pemutar. Membuka panel kecil dengan dua pilihan: lagunya, atau semua lagu artisnya. Sampul di Beranda (Baru Diputar, Dengarkan Lagi, dan kartu "Mirip …") tidak punya ⋮; ditahan untuk membuka menu yang sama. Daftarnya di Profil → Tidak disarankan, dan barisnya hanya ada kalau daftarnya berisi.
+- **"Urungkan":** kapsul `#242427` 56 dp setelah menghapus lagu dari antrean (di bawah daftarnya) atau dari playlist (di atas dock), dan setelah "Jangan sarankan lagi" (di atas dock, atau di bawah Pemutar). Hanya satu tawaran dalam satu waktu. Hilang sendiri setelah 6 detik, 20 detik dengan TalkBack, atau selama yang diatur pengguna di Android.
 - **Tentang:** ikon launcher, versi asli, satu kartu informasi, "Privasi", "Lisensi sumber terbuka", dan bagian "Catatan" yang sama dengan README. Mode Ringan hanya ada di Profil.
 - **Privasi:** satu kartu per layanan yang dihubungi (Dikirim, Kapan, Mematikan), lalu yang disimpan, cara menghapusnya, dan izin beserta alasannya. Kalimatnya sama dengan `PRIVACY.md`.
 - **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari tiga baris lirik di Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.

@@ -39,11 +39,15 @@ class AutoDjViewModel(app: Application) : AndroidViewModel(app) {
 
     private var checkedSeeds: Set<TrackId> = emptySet()
 
+    private val unwanted = graph.notSuggested.rules
+
     val state: StateFlow<AutoDjUiState> = combine(
-        // Non-music history (old Auto-DJ vlogs and the like) is never offered as a base.
-        graph.library.played(200).combine(graph.musicCheck.notMusic) { played, notMusic -> played.musicOnly(notMusic) },
-        graph.library.likedTracks,
-        chosenSeed,
+        // Non-music history (old Auto-DJ vlogs and the like) is never offered as a base, nor what is not to be suggested.
+        combine(graph.library.played(200), graph.musicCheck.notMusic, unwanted) { played, notMusic, unwanted ->
+            played.musicOnly(notMusic).filterNot { it.track in unwanted }
+        },
+        graph.library.likedTracks.combine(unwanted) { liked, unwanted -> unwanted.leaveOut(liked) },
+        chosenSeed.combine(unwanted) { seed, unwanted -> seed?.takeIf { it !in unwanted } },
         chosenMood,
         autoDj.state,
     ) { played, liked, seed, mood, station ->
