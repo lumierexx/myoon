@@ -193,17 +193,17 @@ internal fun PlayerTopButtons(ui: PlayerUi, modifier: Modifier = Modifier, heart
             IconButton48(icon, stringResource(label), onClick, iconSize = 24.dp, tint = MyoonColors.TextPrimary, background = SmokeOnCover)
         button(Symbols.KeyboardArrowDown, R.string.action_close_player, ui.actions::close)
         Spacer(Modifier.weight(1f))
-        if (heart) LikeButton(ui, iconSize = 24.dp, background = SmokeOnCover)
+        if (heart) LikeButton(ui, iconSize = 24.dp, smoke = true)
         button(Symbols.MoreVert, R.string.action_song_options, ui.onOptions)
     }
 }
 
 /** Opens the artist's page, for songs that have one. */
 @Composable
-internal fun PlayerUi.artistTap(): Modifier {
-    val song = state.current
-    if (song == null || song.artist.isBlank() || song.mediaId.startsWith("local:")) return Modifier
-    return Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClickLabel = stringResource(R.string.action_open_artist), onClick = actions::openArtist)
+internal fun Modifier.opensArtist(ui: PlayerUi): Modifier {
+    val song = ui.state.current
+    if (song == null || song.artist.isBlank() || song.mediaId.startsWith("local:")) return this
+    return pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClickLabel = stringResource(R.string.action_open_artist), onClick = ui.actions::openArtist)
 }
 
 /** Title and artist, one line each, with the heart beside them. */
@@ -218,7 +218,7 @@ internal fun SongTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
             Box(
                 Modifier
                     .defaultMinSize(48.dp, 48.dp)
-                    .then(ui.artistTap()),
+                    .opensArtist(ui),
             ) {
                 OneLine(listOfNotNull(name.artist.ifBlank { null }, song.album?.ifBlank { null }).joinToString(" · "), MyoonType.PlayerArtist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = 2.dp))
             }
@@ -228,7 +228,7 @@ internal fun SongTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun LikeButton(ui: PlayerUi, iconSize: Dp, background: Modifier = Modifier) {
+private fun LikeButton(ui: PlayerUi, iconSize: Dp, smoke: Boolean = false) {
     val name = ui.state.current?.shown ?: return
     IconButton48(
         if (ui.liked) Symbols.FavoriteFilled else Symbols.Favorite,
@@ -236,7 +236,7 @@ private fun LikeButton(ui: PlayerUi, iconSize: Dp, background: Modifier = Modifi
         ui.actions::toggleLiked,
         iconSize = iconSize,
         tint = MyoonColors.TextPrimary,
-        background = background,
+        background = if (smoke) SmokeOnCover else Modifier,
         animateIcon = true,
     )
 }
@@ -249,7 +249,7 @@ internal enum class ControlSize(val play: Dp, val playIcon: Dp, val side: Dp, va
 
 /** Previous, play/pause, next: the screen's one white button between two plain icons. */
 @Composable
-internal fun PlayerControls(ui: PlayerUi, size: ControlSize = ControlSize.Large, modifier: Modifier = Modifier) {
+internal fun PlayerControls(ui: PlayerUi, modifier: Modifier = Modifier, size: ControlSize = ControlSize.Large) {
     val state = ui.state
     Row(
         modifier.then(ui.controls),
@@ -372,12 +372,14 @@ internal fun PlayerSwitches(ui: PlayerUi, onLeave: () -> Unit, modifier: Modifie
         playerSwitches(ui).forEach { switch ->
             Column(
                 Modifier
-                    .widthIn(min = 60.dp)
+                    .widthIn(min = 56.dp)
                     .pressClickable(role = Role.Button) {
                         if (!switch.toggles) onLeave()
                         switch.onClick()
                     }
-                    .semantics { contentDescription = switch.description },
+                    .semantics { contentDescription = switch.description }
+                    // Names in very large letters keep apart, and go on in another row.
+                    .padding(horizontal = Space.xs),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

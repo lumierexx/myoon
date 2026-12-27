@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.lumierexx.myoon.data.LocalPrefs
+import com.lumierexx.myoon.data.PlayerLook
 import com.lumierexx.myoon.ui.about.AboutScreen
 import com.lumierexx.myoon.ui.account.RecapScreen
 import com.lumierexx.myoon.ui.equalizer.EqualizerScreen
@@ -172,6 +173,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val libraryState by library.state.collectAsStateWithLifecycle()
     val importing by library.importing.collectAsStateWithLifecycle()
     val lightMode by prefs.lightMode.collectAsStateWithLifecycle()
+    val look by prefs.playerLook.collectAsStateWithLifecycle()
     val crossfade by prefs.crossfade.collectAsStateWithLifecycle()
     val crossfadeCollections by prefs.crossfadeCollections.collectAsStateWithLifecycle()
     val normalize by prefs.normalize.collectAsStateWithLifecycle()
@@ -332,9 +334,11 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     }
     LaunchedEffect(lyricsOpen) {
         vm.setFastPosition(lyricsOpen)
-        lyricsVm.showWords(lyricsOpen)
         if (!lyricsOpen) lyricsVm.closeChoice()
     }
+    // Lirik lights up single words, and so does Panggung; Busur does not.
+    val wordsShown = lyricsOpen || (playerOpen && look == PlayerLook.Stage)
+    LaunchedEffect(wordsShown) { lyricsVm.showWords(wordsShown) }
     LaunchedEffect(lyricsState, lyricsWanted) {
         vm.lineStarts = (lyricsState as? LyricsUiState.Ready)?.takeIf { lyricsWanted }?.song?.starts.orEmpty()
     }
@@ -475,6 +479,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 queueShown = true
                 lyricsOpen = true
             }
+            override fun chooseLook(look: PlayerLook) = prefs.setPlayerLook(look)
             override fun openArtist() {
                 vm.state.value.current?.shown?.artist?.takeIf { it.isNotBlank() }?.let { openArtist(it) }
             }
@@ -819,6 +824,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 PlayerScreen(
                     // Pemutar grows out of the mini player, its cover out of the round one.
                     modifier = Modifier.notDrawnWhile { lyricsCovers }.expandFromCard({ motion.progress }, { motion.mini }, 32.dp, fadeSpeed = HAND_OVER),
+                    look = look,
                     motion = motion,
                     onRelease = ::releasePlayer,
                     deviceProblem = deviceProblem,

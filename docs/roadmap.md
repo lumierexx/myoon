@@ -28,4 +28,4 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 F2B | Perapian Pemutar, kode audio tanpa kunci dan alokasi, gelombang di garis neon | Disetujui pengguna; warna gelombang di sampul terang dan lirik di tepi kanan sudah diperiksa di HP (alpha14) |
 | 1.2 G | Hemat data, kabar versi baru, halaman privasi, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai di laptop (alpha17); belum diuji di HP |
 | 1.2 F2L | Lirik per kata | Selesai di laptop untuk layar Lirik; ketepatannya menunggu didengar pengguna |
-| 1.2 F2C | Tampilan Pemutar kedua, "Panggung" | Sketsanya selesai; menunggu keputusan pengguna |
+| 1.2 F2C | Tampilan Pemutar kedua, "Panggung", dan pemilihnya di ⋮ | Selesai di laptop (alpha18); belum diuji di HP |

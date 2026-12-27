@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.data.PlayerLook
 import com.lumierexx.myoon.ui.components.CoverGlow
 import com.lumierexx.myoon.ui.components.DeviceSongProblem
 import com.lumierexx.myoon.ui.components.PressScale
@@ -83,16 +84,15 @@ interface PlayerActions {
     fun notSuggest()
     /** The queue, next to the lyrics. */
     fun openQueue()
+    /** Changes how Pemutar is arranged, now and from now on. */
+    fun chooseLook(look: PlayerLook)
 }
 
 private enum class Sheet { None, Options, Timer }
 
-/** How Pemutar is arranged: "Busur" ([ArcPlayer]) or "Panggung" ([StagePlayer]). */
-enum class PlayerLook { Arc, Stage }
-
 /**
  * Pemutar: gathers the data and actions ([PlayerUi]), the background light and the sheets, and
- * leaves the arrangement to a [PlayerLook]. A look only places the shared parts of
+ * leaves the arrangement to a [PlayerLook] ([ArcPlayer] or [StagePlayer]). A look only places the shared parts of
  * PlayerParts.kt, so all of them can do the same things. No dock here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -174,8 +174,13 @@ fun PlayerScreen(
     if (sheet != Sheet.None) {
         MyoonSheet(onDismiss = { sheet = Sheet.None }) {
             when (sheet) {
-                Sheet.Options -> SheetFrame(stringResource(R.string.action_song_options), onClose = { sheet = Sheet.None }) {
+                Sheet.Options -> SheetFrame(stringResource(R.string.look_title), onClose = { sheet = Sheet.None }) {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
+                        // Leaves at once, so the other look is seen right away.
+                        LookPicker(look, current?.artworkUrl, Modifier.padding(bottom = Space.lg)) {
+                            sheet = Sheet.None
+                            if (it != look) actions.chooseLook(it)
+                        }
                         if (look == PlayerLook.Stage) PlayerSwitches(ui, onLeave = { sheet = Sheet.None }, modifier = Modifier.padding(bottom = Space.md))
                         fun closing(action: () -> Unit) = { sheet = Sheet.None; action() }
                         if (current != null) SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), closing(actions::addToPlaylist))

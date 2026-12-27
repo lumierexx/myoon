@@ -142,6 +142,7 @@ Acuan: [design.md](design.md).
   - `PlayerParts.kt` berisi bagian bersama: sampul, judul, kontrol, kapsul, seek bar neon, waktu, dan error, lengkap dengan label TalkBack-nya.
   - `ArcPlayer` (Busur) dan `StagePlayer` (Panggung) hanya mengatur letak bagian-bagian itu. `CoverEdge` adalah bentuk tepi sampul keduanya.
   - `ArcTrack` adalah geometri murni (sudut ke posisi lagu dan sebaliknya) untuk busur maupun lingkaran penuh. `ArcSeekBar` menerima `ArcTrack` apa pun dan mengurus sentuhan serta TalkBack; gambarnya `neonLine` atau `rays`.
+  - Pilihannya `PlayerLook`, disimpan sebagai satu baris di tabel pengaturan (`player_look`). Kata yang tidak dikenal berarti Busur.
   - `Beams` menghitung panjang dan terang tiap sinar (angka saja, dites di laptop), lalu digambar sebagai satu mesh per frame. Android 8–9 mendapat garis pendek biasa.
   - `StageLines` menggambar baris besar di satu tempat saat menggambar, dengan cahaya kata yang sama seperti layar Lirik (`WordLight`).
   - Posisi lagu hanya dibaca saat menggambar, jadi pemutaran tidak menyusun ulang layar.

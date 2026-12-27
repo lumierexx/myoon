@@ -830,3 +830,7 @@ Di laptop, satu commit per fitur:
    - Busur tidak berubah: 20 gambarnya sebelum dan sesudah berselisih paling banyak 3 dari 255, hanya di garis tepi.
    - Tes: geser di sinar, geser ganti lagu, tarik ke Lirik, TalkBack, semua fungsi Busur juga ada, ukuran sentuh, huruf 2,0, layar pendek, mendatar, tanpa lirik, pesan kesalahan, cahaya kata, gerak dan diam, dan jarak sinar dari angka waktu. Dirusak dengan sengaja di 14 tempat; semuanya ketahuan.
    - Belum diuji: kelancaran dan rasanya di HP.
+3. **Pilihan "Tampilan" di ⋮ Pemutar:** dua gambar kecil, "Busur" dan "Panggung". Satu ketukan mengganti dan menutup panelnya. Pilihannya tetap setelah aplikasi ditutup, dan Mode Ringan tidak mengubahnya.
+   - Tanpa perubahan database: satu baris di tabel pengaturan yang sudah ada.
+   - Di Panggung, waktu per kata ditanyakan begitu Pemutar dibuka, karena katanya tampil di sana. Di Busur tetap menunggu layar Lirik.
+   - Tes: tersimpan dan terbaca lagi, kata yang tidak dikenal, ganti dan kembali di aplikasi utuh, tanda pilihan untuk TalkBack, dan panel yang bisa digulir dengan huruf 2,0.

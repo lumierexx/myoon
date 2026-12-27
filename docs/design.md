@@ -79,7 +79,8 @@ Jarak dalam dp:
   - **Kontrol:** putar putih 72 dp, sebelumnya dan berikutnya ikon besar tanpa latar. Selama lagu memuat tombolnya tetap jeda; setelah 500 ms muncul busur tipis yang berputar di sekelilingnya (diam di Mode Ringan).
   - **Jarak:** sisa ruang dibagi rata di antara judul, lirik, kontrol, dan kapsul.
   - **Kapsul:** acak, ulangi, timer, perangkat, antrean. Yang aktif lebih terang dan diberi titik.
-  - **Tombol ⋮** di kanan atas sampul: tambah ke playlist, Equalizer, bagikan.
+  - **Tombol ⋮** di kanan atas sampul: tampilan, tambah ke playlist, Equalizer, bagikan, jangan sarankan lagi.
+  - **Tampilan:** dua gambar kecil dari lagu yang sedang diputar, "Busur" dan "Panggung", di paling atas ⋮. Yang dipakai bertanda centang. Satu ketukan mengganti dan menutup panelnya, jadi hasilnya langsung terlihat. Mode Ringan menghentikan gerakan tanpa mengubah pilihan.
   - Teks paling redup (68%) tetap minimal 4,5 : 1 di atas warna sampul apa pun, termasuk campuran dua warna dan saat bas paling keras (dites).
   - Layar pendek atau font besar: isinya digulir, tidak bertumpuk.
 - **Pemutar, tampilan "Panggung"** (2C, garis A disetujui pengguna 2026-12-27). Fungsi, label TalkBack, dan pesan kesalahannya sama dengan Busur; yang berbeda hanya susunannya. Yang utama di sini adalah lirik.

@@ -27,6 +27,7 @@ import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.LyricWord
 import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.lyrics.SongLyrics
+import com.lumierexx.myoon.data.PlayerLook
 import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
 import com.lumierexx.myoon.ui.lyrics.LyricsUiState
@@ -56,6 +57,7 @@ internal class StageScene(private val rule: ComposeContentTestRule) {
             else -> {
                 called += method.name
                 if (method.name == "seekToFraction") sought += args[0] as Float
+                if (method.name == "chooseLook") look = args[0] as PlayerLook
                 null
             }
         }

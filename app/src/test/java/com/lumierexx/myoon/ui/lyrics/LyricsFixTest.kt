@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.data.PlayerLook
 import com.lumierexx.myoon.core.lyrics.LyricsCandidate
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
@@ -209,6 +210,26 @@ class LyricsFixTest {
         myoon.real.screen.skipTo(0)
         myoon.waitFor("back") { sung() == "Baris 0" && starts().size == 3 }
         assertEquals("once per song", 2, searches)
+    }
+
+    /** Panggung shows single words itself, so it asks as soon as Pemutar is open; and it can be left for Busur in ⋮. */
+    @Test
+    fun panggungAsksForTheTimeOfEveryWord() {
+        records = listOf(
+            record(kelinci, "Baris"),
+            record(kelinci, "Baris", sec = 201.0).copy(words = "lines:\n" + (0 until 25).joinToString("\n") { "- text: Baris $it\n  start_ms: ${it * 2_000}\n  words:\n  - text: 'Baris '\n    start_ms: ${it * 2_000}\n  - text: $it\n    start_ms: ${it * 2_000 + 700}" }),
+        )
+        myoon.graph.prefs.setPlayerLook(PlayerLook.Stage)
+        paused(10_050)
+        myoon.waitFor("the words") { myoon.real.screen.lineStarts.filter { it in 10_000L until 12_000L } == listOf(10_000L, 10_700L) }
+        assertEquals(1, searches)
+        myoon.waitFor("the line, large") { sung() == "Baris 5" }
+        // The names of its switches are under ⋮ only there.
+        myoon.press("Opsi lainnya")
+        myoon.waitFor("the panel") { myoon.shows("Perangkat pemutaran") && myoon.shows("Panggung") }
+        myoon.press("Busur")
+        myoon.waitFor("Busur, and the panel gone") { !myoon.shows("Panggung") && myoon.shows("Antrean putar") }
+        assertEquals(PlayerLook.Arc, myoon.graph.prefs.playerLook.value)
     }
 
     /** A line appears when it begins, not at the next half second. */

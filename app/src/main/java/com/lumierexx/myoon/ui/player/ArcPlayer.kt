@@ -108,7 +108,7 @@ internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifi
             LyricsPeek(ui.lyrics, ui.position, peek, onOpen = ui.onLyrics, modifier = ui.lyricsCard)
         }
         Spacer(Modifier.weight(1f))
-        PlayerControls(ui, modifier = Modifier.fillMaxWidth().padding(top = if (roomy) Space.lg else Space.xs, bottom = if (roomy) Space.lg else Space.sm))
+        PlayerControls(ui, Modifier.fillMaxWidth().padding(top = if (roomy) Space.lg else Space.xs, bottom = if (roomy) Space.lg else Space.sm))
         Spacer(Modifier.weight(1f))
         PlayerCapsule(ui, height = if (roomy) 56.dp else 48.dp)
         Spacer(Modifier.navigationBarsPadding().height(Space.sm))

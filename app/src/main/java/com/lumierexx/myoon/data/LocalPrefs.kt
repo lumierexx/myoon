@@ -22,6 +22,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+/** How Pemutar is arranged: "Busur" or "Panggung". [key] is what is stored. */
+enum class PlayerLook(val key: String) {
+    Arc("arc"),
+    Stage("stage");
+
+    companion object {
+        /** Busur unless something else was chosen, also for a word this version does not know. */
+        fun of(key: String?): PlayerLook = entries.firstOrNull { it.key == key } ?: Arc
+    }
+}
+
 /**
  * "Mode ringan" and recent searches, stored in the Room database. Values
  * from before stage 4 (SharedPreferences "myoon_prefs") are moved over once
@@ -38,6 +49,11 @@ class LocalPrefs(
     val lightMode: StateFlow<Boolean> = dao.setting(KEY_LIGHT_MODE)
         .map { it == "1" }
         .stateIn(scope, SharingStarted.Eagerly, legacy?.getBoolean(LEGACY_LIGHT_MODE, false) ?: false)
+
+    /** Chosen in Pemutar under ⋮. */
+    val playerLook: StateFlow<PlayerLook> = dao.setting(KEY_PLAYER_LOOK)
+        .map { PlayerLook.of(it) }
+        .stateIn(scope, SharingStarted.Eagerly, PlayerLook.Arc)
 
     /** Crossfade between songs (Auto-DJ and queues); on unless turned off in Profil. */
     val crossfade: StateFlow<Boolean> = dao.setting(KEY_CROSSFADE)
@@ -107,6 +123,8 @@ class LocalPrefs(
     }
 
     fun setLightMode(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_LIGHT_MODE, if (on) "1" else "0")) }
+
+    fun setPlayerLook(look: PlayerLook) = write { dao.putSetting(SettingEntity(KEY_PLAYER_LOOK, look.key)) }
 
     fun setCrossfade(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_CROSSFADE, if (on) "1" else "0")) }
 
@@ -184,6 +202,7 @@ class LocalPrefs(
         private const val LEGACY_LIGHT_MODE = "light_mode"
         private const val LEGACY_HISTORY = "search_history"
         private const val KEY_LIGHT_MODE = "light_mode"
+        private const val KEY_PLAYER_LOOK = "player_look"
         private const val KEY_CROSSFADE = "crossfade"
         private const val KEY_CROSSFADE_COLLECTIONS = "crossfade_collections"
         private const val KEY_QUEUE_COLLECTION = "queue_collection"

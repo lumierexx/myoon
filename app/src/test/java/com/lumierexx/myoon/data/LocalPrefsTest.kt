@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.db.SettingEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +60,21 @@ class LocalPrefsTest {
             .putString("search_history", history.joinToString("\n"))
             .putBoolean("light_mode", lightMode)
             .commit()
+    }
+
+    @Test
+    fun theLookOfPemutarIsBusurUntilChosenAndIsKept() {
+        val p = prefs(withLegacy = false)
+        assertEquals(PlayerLook.Arc, p.playerLook.value)
+        p.setPlayerLook(PlayerLook.Stage)
+        p.playerLook.await(PlayerLook.Stage)
+        // Mode ringan stops its movement, the choice stays.
+        p.setLightMode(true)
+        p.lightMode.await(true)
+        prefs(withLegacy = false).playerLook.await(PlayerLook.Stage)
+        // From a version that knew more of them.
+        runBlocking { db.prefs().putSetting(SettingEntity("player_look", "orbit")) }
+        p.playerLook.await(PlayerLook.Arc)
     }
 
     @Test

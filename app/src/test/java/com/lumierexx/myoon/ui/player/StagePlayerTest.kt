@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -30,6 +33,7 @@ import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.lyrics.SongLyrics
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.core.playback.SoundWave
+import com.lumierexx.myoon.data.PlayerLook
 import com.lumierexx.myoon.core.playback.Bands
 import com.lumierexx.myoon.ui.components.ArcTrack
 import com.lumierexx.myoon.ui.components.Beams
@@ -43,8 +47,11 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+import java.io.File
 import kotlin.math.hypot
 import kotlin.math.sqrt
 
@@ -182,6 +189,66 @@ class StagePlayerTest {
         rule.waitForIdle()
         assertEquals("openQueue", scene.called.last())
         rule.onNodeWithText("Equalizer").assertDoesNotExist()
+    }
+
+    /** The panel is a window of its own, so it is drawn from there. */
+    private fun panelShot(name: String) {
+        val dir = System.getenv("MYOON_SHOTS")?.ifEmpty { null } ?: return
+        repeat(5) { Thread.sleep(60); rule.waitForIdle() }
+        rule.runOnIdle {
+            val view = ShadowDialog.getLatestDialog().window!!.decorView
+            val b = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(android.graphics.Canvas(b))
+            File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    private fun openPanel() {
+        rule.onNodeWithContentDescription("Opsi lainnya").performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun theLookIsChosenByItsPicture() {
+        scene.look = PlayerLook.Arc
+        scene.lyrics = lines
+        scene.show()
+        openPanel()
+        panelShot("look-arc")
+        rule.onNodeWithText("Busur").assertIsSelected()
+        rule.onNodeWithText("Panggung").assertIsNotSelected().performClick()
+        rule.waitForIdle()
+        assertEquals(PlayerLook.Stage, scene.look)
+        // The panel has made way for what was chosen.
+        rule.onNodeWithText("Panggung").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Antrean putar").assertDoesNotExist()
+        openPanel()
+        panelShot("look-stage")
+        rule.onNodeWithText("Panggung").assertIsSelected()
+        // The one it already is: nothing to change.
+        val before = scene.called.size
+        rule.onNodeWithText("Panggung").performClick()
+        rule.waitForIdle()
+        assertEquals(before, scene.called.size)
+        openPanel()
+        rule.onNodeWithText("Busur").performClick()
+        rule.waitForIdle()
+        assertEquals(PlayerLook.Arc, scene.look)
+        rule.onNodeWithContentDescription("Antrean putar").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun thePanelCanBeScrolledWithVeryLargeText() {
+        // The panel is its own window and takes the size from the system.
+        RuntimeEnvironment.setFontScale(2f)
+        scene.lyrics = lines
+        scene.show(fontScale = 2f)
+        openPanel()
+        panelShot("look-font2")
+        rule.onNodeWithText("Jangan sarankan lagi").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("notSuggest", scene.called.last())
     }
 
     private fun checkRoom(name: String) {
