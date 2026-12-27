@@ -32,14 +32,4 @@ class PlayerMotionTest {
         assertEquals(0, go(600f, prev = false))
         assertEquals(0, go(0f, v = -3_000f))
     }
-
-    @Test
-    fun aCoverWithoutANeighbourOnlyGivesALittle() {
-        val swipe = CoverSwipe()
-        swipe.start()
-        swipe.dragBy(-100f, hasPrevious = true, hasNext = false)
-        assertEquals(-20f, swipe.offset, 0.01f)
-        swipe.dragBy(200f, hasPrevious = true, hasNext = false)
-        assertEquals(100f, swipe.offset, 0.01f)
-    }
 }

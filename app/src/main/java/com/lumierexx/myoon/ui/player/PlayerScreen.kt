@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.data.PlayerLook
 import com.lumierexx.myoon.ui.components.CoverGlow
+import com.lumierexx.myoon.ui.components.prepareCover
 import com.lumierexx.myoon.ui.components.DeviceSongProblem
 import com.lumierexx.myoon.ui.components.PressScale
 import com.lumierexx.myoon.ui.components.Symbols
@@ -130,8 +132,10 @@ fun PlayerScreen(
     val context = LocalContext.current
     val release by rememberUpdatedState(onRelease)
     val pullDown = remember(motion) { motion?.let { m -> PullDown(m) { release(it) } } }
-    // A new song (or another place in the queue) starts with a centred cover.
-    val swipe = remember(state.currentIndex, current?.mediaId) { CoverSwipe() }
+    val (covers, places) = rememberCoverStrip(state)
+    // Whichever song comes next, its colours are there when its cover is.
+    val besides = listOf(state.nextIndex, state.previousIndex).mapNotNull { state.queue.getOrNull(it)?.artworkUrl }
+    LaunchedEffect(besides) { besides.forEach { prepareCover(context, it) } }
     val scrub = rememberScrub()
 
     var whole by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -144,7 +148,8 @@ fun PlayerScreen(
         liked = liked,
         actions = actions,
         deviceProblem = deviceProblem,
-        swipe = swipe,
+        covers = covers,
+        places = places,
         scrub = scrub,
         open = { motion?.progress ?: 1f },
         coverStart = { motion?.coverStart },

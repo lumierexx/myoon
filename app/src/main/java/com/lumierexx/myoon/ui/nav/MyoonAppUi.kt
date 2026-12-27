@@ -108,6 +108,7 @@ import com.lumierexx.myoon.ui.components.LocalPageVisible
 import com.lumierexx.myoon.ui.components.LocalPlaying
 import com.lumierexx.myoon.ui.components.LocalProfileNews
 import com.lumierexx.myoon.ui.components.openLink
+import com.lumierexx.myoon.ui.components.prepareCover
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
@@ -215,6 +216,9 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     var signInOpen by rememberSaveable { mutableStateOf(false) }
     // The playing song lights the menus and Profil. Handed on unread: only the light follows the frames.
     val appLight = animateAppLight(tab, profileOpen, state.current != null, state.current?.artworkUrl)
+    // The light behind Pemutar is ready before it opens.
+    val appContext = LocalContext.current
+    LaunchedEffect(state.current?.artworkUrl) { state.current?.artworkUrl?.let { prepareCover(appContext, it) } }
     val playing = remember { { state.isPlaying } }
     val accountVm: AccountViewModel = viewModel()
     // Artist, album and playlist pages, stacked over the menus and under the dock.

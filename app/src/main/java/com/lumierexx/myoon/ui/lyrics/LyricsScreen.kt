@@ -86,7 +86,8 @@ import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.SongLyrics
 import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.lyrics.LyricsOption
-import com.lumierexx.myoon.ui.components.Artwork
+import com.lumierexx.myoon.ui.components.ChangingArtwork
+import com.lumierexx.myoon.ui.components.rememberSwap
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.SkeletonBlock
@@ -188,10 +189,11 @@ fun LyricsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     IconButton48(Symbols.KeyboardArrowDown, stringResource(R.string.lyrics_back), actions::close, iconSize = 24.dp)
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        Artwork(current.artworkUrl, Modifier.size(36.dp), RoundedCornerShape(Radius.sm))
-                        Column {
-                            OneLine(current.shown.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
-                            OneLine(current.shown.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                        ChangingArtwork(current.artworkUrl, Modifier.size(36.dp), RoundedCornerShape(Radius.sm))
+                        val name = rememberSwap(current.shown)
+                        Column(name.modifier) {
+                            OneLine(name.shown.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+                            OneLine(name.shown.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
                         }
                     }
                 }

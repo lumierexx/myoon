@@ -66,7 +66,7 @@ internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifi
             .heightIn(min = screen.height),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.fillMaxWidth().height(cover).swipeCover(ui.state, ui.swipe, ui.actions::skipTo)) {
+        Box(Modifier.fillMaxWidth().height(cover).swipeCover(ui.state, ui.covers, ui.actions::skipTo)) {
             // Kept as one finished picture: cutting along the arc is worked out by the processor,
             // and would be again for every frame of the light around it.
             Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {

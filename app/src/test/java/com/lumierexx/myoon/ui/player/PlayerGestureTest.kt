@@ -42,10 +42,12 @@ import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.lyrics.expandFromCard
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import java.io.File
+import java.nio.ByteBuffer
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +60,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w393dp-h852dp-xhdpi")
 class PlayerGestureTest {
     @get:Rule val rule = createComposeRule()
+
+    /** The drawing library looks for it on whichever thread copies a picture first; it is found only on this one. */
+    @Before
+    fun meetABufferOnThisThread() = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(ByteBuffer.allocate(4))
 
     private lateinit var motion: PlayerMotion
     private var open by mutableStateOf(false)

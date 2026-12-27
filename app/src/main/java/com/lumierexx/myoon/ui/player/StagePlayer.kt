@@ -53,6 +53,7 @@ import com.lumierexx.myoon.ui.components.RAY_GAP
 import com.lumierexx.myoon.ui.components.SkeletonBlock
 import com.lumierexx.myoon.ui.components.androidxHeading
 import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.rememberSwap
 import com.lumierexx.myoon.ui.components.shown
 import com.lumierexx.myoon.ui.lyrics.LyricsUiState
 import com.lumierexx.myoon.ui.lyrics.StageLines
@@ -108,7 +109,7 @@ private fun CoverPart(ui: PlayerUi, edge: CoverEdge, width: Dp, low: Dp, height:
     val outside = RAY_GAP + RAY_BASE
     val around = CoverEdge(edge.middle, edge.radius + outside / width)
     val band = width * around.rise(ENDS / width) + NEON_TOUCH
-    Box(Modifier.size(width, height).swipeCover(ui.state, ui.swipe, ui.actions::skipTo)) {
+    Box(Modifier.size(width, height).swipeCover(ui.state, ui.covers, ui.actions::skipTo)) {
         // Kept as one finished picture, as in Busur.
         Box(Modifier.fillMaxWidth().height(low).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             PlayerCover(ui, edge, Modifier.fillMaxSize())
@@ -234,10 +235,12 @@ private fun Foot(ui: PlayerUi, showTitle: Boolean, stacked: Boolean) {
 /** Title over artist, one line each and one place to tap: the artist's page. */
 @Composable
 private fun SmallTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
-    val song = ui.state.current ?: return Spacer(modifier)
+    val swap = rememberSwap(ui.state.current) { it?.mediaId }
+    val song = swap.shown ?: return Spacer(modifier)
     Column(
         modifier
             .then(ui.controls)
+            .then(swap.modifier)
             .opensArtist(ui)
             .heightIn(min = 48.dp)
             .padding(horizontal = INSET, vertical = Space.xs),

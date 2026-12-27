@@ -166,27 +166,6 @@ internal fun Modifier.pullCard(
     onDragStopped = { v -> if (player.progress < 1f) onPlayerRelease(v) else onLyricsRelease(v) },
 )
 
-/** Sideways position of Pemutar's cover while it is swiped; one per song, so a new song starts centred. */
-@Stable
-internal class CoverSwipe {
-    var offset by mutableFloatStateOf(0f)
-        private set
-    private var raw = 0f
-
-    fun start() {
-        raw = offset
-    }
-
-    /** Follows the finger; without a song on that side it only gives a little. */
-    fun dragBy(dx: Float, hasPrevious: Boolean, hasNext: Boolean) {
-        raw += dx
-        offset = if (raw < 0 && !hasNext || raw > 0 && !hasPrevious) raw * 0.2f else raw
-    }
-
-    suspend fun animateTo(end: Float, velocity: Float = 0f) =
-        animate(offset, end, velocity, Motion.follow(0.5f)) { v, _ -> offset = v }
-}
-
 /**
  * The full-width cover growing out of the mini player's small one: at [progress] 0 its middle
  * square is shrunk to [from] with that cover's corners, at 1 it is untouched.

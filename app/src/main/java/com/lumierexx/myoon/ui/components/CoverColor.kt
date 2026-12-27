@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import com.lumierexx.myoon.core.discover.CoverAccent
 import com.lumierexx.myoon.core.discover.CoverFrame
 import com.lumierexx.myoon.core.discover.CoverLight
 import com.lumierexx.myoon.core.model.Covers
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -37,16 +37,16 @@ private val accents = LruCache<String, Int>(128)
  * The atmosphere colour of [artworkUrl]: the cover's muted dominant hue, or silver
  * when there is no cover or it is grey. Only the atmosphere (the light at the top of the
  * app, Pemutar, the mini player's sheen) uses it; buttons and navigation stay white.
- * Cross-fades in 400 ms like the design's artwork cross-fade.
+ * Changes together with the cover.
  */
 @Composable
 fun rememberCoverAccent(artworkUrl: String?): Color =
-    animateColorAsState(rememberCoverTarget(artworkUrl), tween(400), label = "coverAccent").value
+    animateColorAsState(rememberCoverTarget(artworkUrl), Motion.screen(), label = "coverAccent").value
 
 /** The cover's colour as light: the same hue, bright and clear; silver stays silver. */
 @Composable
 internal fun rememberNeon(artworkUrl: String?): State<Color> =
-    animateColorAsState(neonOf(rememberCoverTarget(artworkUrl)), tween(400), label = "neon")
+    animateColorAsState(neonOf(rememberCoverTarget(artworkUrl)), Motion.screen(), label = "neon")
 
 internal fun neonOf(accent: Color): Color {
     if (accent == MyoonColors.Silver) return accent
@@ -142,18 +142,29 @@ private suspend fun awaitCover(online: StateFlow<Int>, onMissing: () -> Unit, lo
     }
 }
 
+/** Works out every colour of a cover before it is shown, so that they change together with it. */
+internal suspend fun prepareCover(context: Context, artworkUrl: String) {
+    if (accents.get(artworkUrl) != null && lights.get(artworkUrl) != null && rims.get(artworkUrl) != null) return
+    val pixels = Covers.candidates(artworkUrl).firstNotNullOfOrNull { coverPixels(context, it, SAMPLE) } ?: return
+    withContext(Dispatchers.Default) {
+        accents.put(artworkUrl, CoverAccent.fromPixels(pixels.argb) ?: 0)
+        lights.put(artworkUrl, CoverLight.tones(pixels.argb, pixels.width).ifEmpty { NoCoverLight })
+        rims.put(artworkUrl, CoverLight.rim(pixels.argb, pixels.width))
+    }
+}
+
 /** Lights already computed, by artwork URL. */
 private val lights = LruCache<String, List<CoverLight.Tone>>(128)
 
-/** The colours [artworkUrl] throws on the page behind it; silver light without a cover. */
+/** The colours [artworkUrl] throws on the page behind it; silver light without a cover. The last ones stay until these are known. */
 @Composable
 internal fun rememberCoverLight(artworkUrl: String?): List<CoverLight.Tone> {
     val context = LocalContext.current
     val online = LocalOnline.current
     val light by produceState(artworkUrl?.let(lights::get) ?: NoCoverLight, artworkUrl) {
-        value = artworkUrl?.let(lights::get) ?: NoCoverLight
+        (if (artworkUrl == null) NoCoverLight else lights.get(artworkUrl))?.let { value = it }
         if (artworkUrl == null || lights.get(artworkUrl) != null) return@produceState
-        val pixels = awaitCover(online, onMissing = {}) { Covers.candidates(artworkUrl).firstNotNullOfOrNull { coverPixels(context, it, SAMPLE) } }
+        val pixels = awaitCover(online, onMissing = { value = NoCoverLight }) { Covers.candidates(artworkUrl).firstNotNullOfOrNull { coverPixels(context, it, SAMPLE) } }
         value = withContext(Dispatchers.Default) { CoverLight.tones(pixels.argb, pixels.width) }.ifEmpty { NoCoverLight }
             .also { lights.put(artworkUrl, it) }
     }
@@ -163,14 +174,18 @@ internal fun rememberCoverLight(artworkUrl: String?): List<CoverLight.Tone> {
 /** Brightness already measured, by artwork URL. */
 private val rims = LruCache<String, Float>(128)
 
-/** [CoverLight.rim] of [artworkUrl]; 0 until it is known. */
+/** [CoverLight.rim] of [artworkUrl]; until it is known the last one, or 0. */
 @Composable
 internal fun rememberCoverRim(artworkUrl: String?): Float {
     val context = LocalContext.current
     val rim by produceState(artworkUrl?.let(rims::get) ?: 0f, artworkUrl) {
-        value = artworkUrl?.let(rims::get) ?: 0f
+        (if (artworkUrl == null) 0f else rims.get(artworkUrl))?.let { value = it }
         if (artworkUrl == null || rims.get(artworkUrl) != null) return@produceState
-        val pixels = Covers.candidates(artworkUrl).firstNotNullOfOrNull { coverPixels(context, it, SAMPLE) } ?: return@produceState
+        val pixels = Covers.candidates(artworkUrl).firstNotNullOfOrNull { coverPixels(context, it, SAMPLE) }
+        if (pixels == null) {
+            value = 0f
+            return@produceState
+        }
         value = CoverLight.rim(pixels.argb, pixels.width).also { rims.put(artworkUrl, it) }
     }
     return rim

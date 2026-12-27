@@ -244,11 +244,13 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),
         ) {
-            Artwork(state.artworkUrl, Modifier.size(44.dp).then(coverModifier), RoundedCornerShape(Radius.cover))
-            Column(Modifier.weight(1f)) {
-                OneLine(state.title, MyoonType.SongTitle, MyoonColors.TextPrimary)
+            ChangingArtwork(state.artworkUrl, Modifier.size(44.dp).then(coverModifier), RoundedCornerShape(Radius.cover))
+            val name = rememberSwap(state.title to state.artist)
+            Column(Modifier.weight(1f).then(name.modifier)) {
+                val (title, artist) = name.shown
+                OneLine(title, MyoonType.SongTitle, MyoonColors.TextPrimary)
                 val waits = state.isBuffering || state.isWaiting
-                if (waits || state.artist.isNotBlank()) OneLine(if (waits) status else state.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
+                if (waits || artist.isNotBlank()) OneLine(if (waits) status else artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
             }
         }
         Row {

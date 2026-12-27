@@ -42,7 +42,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,13 +92,12 @@ import com.lumierexx.myoon.ui.components.formatDuration
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberNeon
 import com.lumierexx.myoon.ui.components.rememberReduceMotion
+import com.lumierexx.myoon.ui.components.rememberSwap
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Icon
 import androidx.compose.ui.semantics.contentDescription
@@ -120,7 +118,9 @@ internal class PlayerUi(
     val deviceProblem: DeviceSongProblem?,
     /** The light that moves with the sound; null where nothing may move. */
     val wave: NeonWave?,
-    val swipe: CoverSwipe,
+    val covers: CoverStrip,
+    /** The covers there are now, and where. */
+    val places: List<CoverPlace>,
     val scrub: Scrub,
     /** 0: still the mini player, 1: fully open. Read while drawing only. */
     val open: () -> Float,
@@ -176,7 +176,7 @@ internal fun rememberScrub(): Scrub {
 @Composable
 internal fun PlayerCover(ui: PlayerUi, shape: Shape, modifier: Modifier = Modifier) {
     Box(modifier.clip(shape)) {
-        Box(Modifier.fillMaxSize().growFromMini(ui.open, ui.coverStart)) { SwipeCovers(ui.state, ui.swipe) }
+        Box(Modifier.fillMaxSize().growFromMini(ui.open, ui.coverStart)) { CoverRow(ui.covers, ui.places) }
     }
 }
 
@@ -209,10 +209,11 @@ internal fun Modifier.opensArtist(ui: PlayerUi): Modifier {
 /** Title and artist, one line each, with the heart beside them. */
 @Composable
 internal fun SongTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
-    val song = ui.state.current ?: return
+    val swap = rememberSwap(ui.state.current) { it?.mediaId }
+    val song = swap.shown ?: return
     val name = song.shown
     Row(modifier.fillMaxWidth().then(ui.controls), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).then(swap.modifier)) {
             OneLine(name.title, MyoonType.PlayerTitle, MyoonColors.TextPrimary, Modifier.androidxHeading())
             // A full touch target; the space it needs is the space below the artist anyway.
             Box(
@@ -452,20 +453,17 @@ private fun SmallTime(ui: PlayerUi, modifier: Modifier, ms: () -> Long) = Text(
     modifier = modifier.then(ui.controls).clearAndSetSemantics { },
 )
 
-/** The current cover with its neighbours in play order waiting left and right of it. */
+/** The current cover, its neighbours waiting left and right of it, and those on their way out. */
 @Composable
-private fun SwipeCovers(state: PlayerUiState, swipe: CoverSwipe) {
-    // Two songs on repeat have the same neighbour on both sides.
-    val places = listOf(-1 to state.previousIndex, 0 to state.currentIndex, 1 to state.nextIndex).filter { (side, i) -> side == 0 || i >= 0 }
-    places.forEach { (side, index) ->
-        val entry = state.queue.getOrNull(index)
-        // Same key as neighbour and as current song: its picture is kept, not loaded again.
-        key(index, places.count { it.second == index && it.first < side }) {
+private fun CoverRow(strip: CoverStrip, places: List<CoverPlace>) {
+    places.forEachIndexed { i, (slot, song) ->
+        // The same key as neighbour and as current song: its picture is kept, not loaded again.
+        key(song?.mediaId, places.take(i).count { it.song?.mediaId == song?.mediaId }) {
             HeroArtwork(
-                entry?.artworkUrl,
+                song?.artworkUrl,
                 Modifier.fillMaxSize().graphicsLayer {
-                    translationX = swipe.offset + side * size.width
-                    alpha = if (side == 0 || swipe.offset != 0f) 1f else 0f
+                    translationX = (slot - strip.at) * size.width
+                    alpha = if (strip.shows(slot)) 1f else 0f
                 },
             )
         }
@@ -474,37 +472,22 @@ private fun SwipeCovers(state: PlayerUiState, swipe: CoverSwipe) {
 
 /** Swiping the cover: left for the next song, right for the previous one. */
 @Composable
-internal fun Modifier.swipeCover(state: PlayerUiState, swipe: CoverSwipe, onSkip: (Int) -> Unit): Modifier {
+internal fun Modifier.swipeCover(state: PlayerUiState, strip: CoverStrip, onSkip: (Int) -> Unit): Modifier {
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
     val fling = with(LocalDensity.current) { FLING.toPx() }
-    var width by remember { mutableIntStateOf(0) }
+    var width by remember { mutableIntStateOf(1) }
     val now by rememberUpdatedState(state)
-    val current by rememberUpdatedState(swipe)
-    var settling by remember { mutableStateOf<Job?>(null) }
-    val drag = rememberDraggableState { dx -> current.dragBy(dx, now.previousIndex >= 0, now.nextIndex >= 0) }
     return this
-        .onSizeChanged { width = it.width }
+        .onSizeChanged { width = it.width.coerceAtLeast(1) }
         .draggable(
-            drag,
+            rememberDraggableState { dx -> strip.dragBy(dx / width, now.previousIndex >= 0, now.nextIndex >= 0) },
             Orientation.Horizontal,
-            onDragStarted = {
-                settling?.cancel()
-                current.start()
-            },
+            onDragStarted = { strip.start() },
             onDragStopped = { velocity ->
-                val s = current
-                val step = MotionMath.swipe(s.offset, width.toFloat(), velocity, fling, now.previousIndex >= 0, now.nextIndex >= 0)
-                val target = if (step > 0) now.nextIndex else now.previousIndex
-                settling = scope.launch {
-                    if (step != 0) {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        s.animateTo(-step * width.toFloat(), velocity)
-                        onSkip(target)
-                        // The new song replaces [s] at once. Still here: the player did not follow.
-                        delay(1_000)
-                    }
-                    s.animateTo(0f, if (step == 0) velocity else 0f)
+                val step = strip.release(velocity / width, fling / width, now.previousIndex >= 0, now.nextIndex >= 0)
+                if (step != 0) {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onSkip(if (step > 0) now.nextIndex else now.previousIndex)
                 }
             },
         )

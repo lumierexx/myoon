@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.animation.core.animate
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +77,7 @@ fun CoverGlow(url: String?, playing: Boolean, modifier: Modifier = Modifier, bea
     // The two strongest colours stand on the side of the cover they come from.
     val mirrored = tones.size > 1 && main.x > tones[1].x
     @Composable
-    fun shown(argb: Int): State<Color> = animateColorAsState(Color(argb), tween(600), label = "light")
+    fun shown(argb: Int): State<Color> = animateColorAsState(Color(argb), Motion.screen(), label = "light")
     // A cover of one colour is lit unevenly: its other pools are darker.
     val rest = if (tones.size > 1) main.argb else lerp(Color(main.argb), MyoonColors.Surface, 0.5f).toArgb()
     val colors = listOf(shown(main.argb), shown(tones.getOrNull(1)?.argb ?: rest), shown(tones.getOrNull(2)?.argb ?: rest))
@@ -144,7 +143,7 @@ object MenuTint {
 
 /**
  * [color] as a gradient from the top edge. It is read only while drawing, so
- * the shell's one animated colour blends over 600 ms without recomposing any screen.
+ * the shell's one animated colour blends without recomposing any screen.
  */
 @Composable
 fun TopTint(color: () -> Color, modifier: Modifier = Modifier, height: Dp = 440.dp, strength: Float = 0.30f) {
@@ -167,12 +166,12 @@ fun TopTint(color: () -> Color, modifier: Modifier = Modifier, height: Dp = 440.
 
 /**
  * The light at the top of every menu and Profil: the cover colour of the song in the player,
- * or the menu's own colour while there is none. Blends over 600 ms; hand it on unread, so
+ * or the menu's own colour while there is none. Hand it on unread, so
  * only [TopTint] follows the frames.
  */
 @Composable
 fun animateAppLight(tab: DockTab, profileOpen: Boolean, hasSong: Boolean, artworkUrl: String?): State<Color> {
     val cover = rememberCoverTarget(artworkUrl)
     val menu = if (profileOpen) MenuTint.Profile else MenuTint.of(tab)
-    return animateColorAsState(if (hasSong) cover else menu, tween(600), label = "appLight")
+    return animateColorAsState(if (hasSong) cover else menu, Motion.screen(), label = "appLight")
 }

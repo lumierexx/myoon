@@ -21,6 +21,9 @@ object Motion {
     /** One screen, page, look or song taking the place of another. */
     const val SCREEN_MS = 320
 
+    /** The part of [SCREEN_MS] in which the old fades out, where old and new must not overlap. */
+    const val OUT_MS = 120
+
     /** Most of the way in the first third, the rest slowly. */
     val Ease: Easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
