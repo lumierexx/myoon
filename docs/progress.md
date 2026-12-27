@@ -834,3 +834,6 @@ Di laptop, satu commit per fitur:
    - Tanpa perubahan database: satu baris di tabel pengaturan yang sudah ada.
    - Di Panggung, waktu per kata ditanyakan begitu Pemutar dibuka, karena katanya tampil di sana. Di Busur tetap menunggu layar Lirik.
    - Tes: tersimpan dan terbaca lagi, kata yang tidak dikenal, ganti dan kembali di aplikasi utuh, tanda pilihan untuk TalkBack, dan panel yang bisa digulir dengan huruf 2,0.
+4. **APK:** 1.2.0-alpha18 (137), dibangun di laptop. Belum dipasang di HP. Kunci, izin, dan skema database (7) sama dengan alpha17; tidak ada library baru.
+   - Hasil akhir: 603 tes, 0 gagal, ditambah 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
+   - Gambar dan videonya dibuat di laptop dari kode asli, dengan suara buatan. Itu bukan bukti kelancaran di HP.
