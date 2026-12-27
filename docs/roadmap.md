@@ -20,12 +20,13 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 dasar | Lagu lebih cepat mulai, pemeriksaan kategori tidak berulang, lint bersih | Selesai; masuk ke 1.2 |
 | 1.2 A | Gerakan: tarik mini player jadi Pemutar dan kembali, geser sampul untuk ganti lagu, sampul membesar dari mini player, getaran halus | Selesai di laptop; belum diuji di HP |
 | 1.2 B | Halaman album dan playlist, artis dengan foto serta album dan single, Cari album/artis/playlist | Selesai di laptop; belum diuji di HP |
-| 1.2 C | Widget (digambar ulang di alpha16: 2x2, 4x1, 4x2), pintasan ikon, lanjut dari panel media (diperbaiki di alpha14), buka link YouTube Music | Selesai di laptop; belum diuji di HP |
+| 1.2 C | Widget (digambar ulang di alpha16: 2x2, 4x1, 4x2), pintasan ikon, lanjut dari panel media (diperbaiki di alpha14), buka link YouTube Music | Widget diuji pengguna di HP (alpha19); pintasan dan link belum diuji di HP |
 | 1.2 D | Pemutar baru: sampul tinggi, judul besar, seek bar tebal, satu panel opsi, kartu lirik dan antrean yang ditarik ke atas | Selesai di laptop; menunggu penilaian pengguna di HP |
 | 1.2 E | Seek bar berbentuk suara lagu, cahaya Pemutar mengikuti bas | Selesai di laptop; belum diuji di HP |
 | 1.2 F1 | Fondasi rombak UI: warna, teks, dan baris lagu baru, cahaya dari sampul di semua menu | Selesai dan dicek di HP uji; disetujui pengguna |
 | 1.2 F2A | Pemutar "Busur" dengan seek bar neon, tiga baris lirik, kapsul opsi, dan mini player baru | Sudah di HP uji (alpha10); TalkBack dan font besar menunggu pengguna |
 | 1.2 F2B | Perapian Pemutar, kode audio tanpa kunci dan alokasi, gelombang di garis neon | Disetujui pengguna; warna gelombang di sampul terang dan lirik di tepi kanan sudah diperiksa di HP (alpha14) |
-| 1.2 G | Hemat data, kabar versi baru, halaman privasi, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai dan diuji di HP (alpha17), kecuali Hemat data lewat seluler dan kabar versi baru; gulir otomatis antrean diperbaiki dan diuji di HP (alpha19) |
-| 1.2 F2L | Lirik per kata | Selesai; di HP kata menyala di Panggung (alpha19), ketepatannya menunggu didengar pengguna |
-| 1.2 F2C | Tampilan Pemutar kedua, "Panggung", dan pemilihnya di ⋮ | Selesai dan diuji di HP (alpha19); rasanya menunggu pengguna |
+| 1.2 G | Hemat data, kabar versi baru, halaman privasi, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai dan diuji di HP (alpha17 dan alpha19, Hemat data oleh pengguna), kecuali kabar versi baru |
+| 1.2 F2L | Lirik per kata | Selesai; diuji pengguna di HP (alpha19) |
+| 1.2 F2C | Tampilan Pemutar kedua, "Panggung", dan pemilihnya di ⋮ | Selesai; diuji pengguna di HP (alpha19) |
+| 1.2 H | Polesan: satu aturan gerak, perpindahan tanpa kedip, playlist sebagai halaman, Profil ringkas, satu set ukuran | Selesai di laptop (alpha20); belum diuji di HP |

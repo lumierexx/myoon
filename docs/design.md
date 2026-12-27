@@ -14,7 +14,7 @@ Implementasinya ada di `app/src/main/java/com/lumierexx/myoon/ui/`. Token di sin
 4. Tiap layar punya satu judul besar dan satu tombol utama putih. Tombol lain abu-abu.
 5. Baris daftar maksimal dua tingkat teks: judul terang, keterangan redup. Tanpa garis pemisah dan tanpa panah; jarak yang memisahkan.
 6. Jarak antarbagian 32 dp, di dalam bagian 12 dp, tepi halaman 20 dp.
-7. Gerakan 200–350 ms tanpa pantulan mencolok. Pergantian cahaya sampul 600 ms.
+7. Satu aturan gerak (`theme/Motion.kt`): sentuhan langsung dijawab, perubahan kecil 180 ms, perpindahan layar 320 ms, melambat di akhir, tanpa pantulan. Gerakan yang dibalik di tengah jalan lanjut dari posisinya saat itu. Yang berganti bersama bergerak bersama: sampul, judul, dan warna satu lagu.
 8. Kontras teks minimal 4,5:1 (dijaga `PagesLookTest`), target sentuh 48 dp, font sampai skala 2.0, dan Mode Ringan.
 
 ## Token
@@ -40,7 +40,10 @@ Tipografi memakai Figtree. Ukurannya dalam sp, ditulis ukuran/tinggi baris dan b
 | body-md | 14/20 | 400 |
 | artist-name | 13/18 | 400 |
 | label-md | 12/16 | 500 |
+| tab-label (dock) | 13/16 | 600 |
 | meta-sm | 11/14 | 500 |
+
+Ikon: 20 dp di samping teks atau di dalam baris, 24 dp untuk tombol. Kendali Pemutar lebih besar. `MeasuresTest` menjaga supaya tidak ada angka lepas di layar.
 
 Jarak dalam dp:
 
@@ -60,8 +63,9 @@ Jarak dalam dp:
 - **Dock:** dua kapsul terpisah, yaitu mini player di atas dan menu di bawah. Jaraknya 8 dp, 12 dp dari tepi layar, lebar maksimal 369 dp. Menu hanya memuat layar yang sudah berfungsi: Beranda, Cari, dan Koleksi (tahap 4). Auto-DJ masuk di tahap 6 di antara Cari dan Koleksi; setiap menu mendapat lebar yang sama, seperti `grid-cols-4` di desain.
 - **Cahaya di atas halaman:** warna sampul lagu yang sedang ada di pemutar, memudar dari tepi atas. Tanpa lagu, tiap menu memakai warnanya sendiri. Sampul abu-abu dan lagu tanpa sampul memakai perak.
 - **Lagu yang sedang diputar:** tiga bar kecil bergerak di atas sampulnya (atau di tempat nomornya pada album), rendah dan diam saat dijeda. Diam juga di Mode Ringan, saat animasi sistem mati, dan saat halamannya tertutup.
-- **Halaman yang dibuka dari halaman lain:** tombol kembali, lalu judul besar di bawahnya (Profil, Tidak disarankan, Tentang, Equalizer, Recap).
-- **Profil:** tiga kotak angka, akun, lalu tiga kartu: suara, data, dan aplikasi. Kalau ada versi baru, satu baris muncul paling atas, dan tombol akun di setiap menu diberi titik putih 8 dp sampai Profil dibuka.
+- **Halaman yang dibuka dari halaman lain:** tombol kembali, lalu judul besar di bawahnya (Profil, Lanjutan, Tidak disarankan, Tentang, Lisensi, Equalizer, Recap). Tombol kembalinya selalu di tempat yang sama. Halaman masuk dari kanan dan keluar ke kanan, sedangkan halaman di bawahnya sedikit bergeser. Playlist juga halaman, jadi daftar Koleksi di bawahnya tetap di posisi gulirnya.
+- **Memuat:** baris kerangka seukuran baris lagu yang sebenarnya, jadi tidak ada yang bergeser saat isinya datang. Sampul yang diambil dari internet muncul halus dalam 180 ms, yang sudah ada di memori langsung tampil. Gambar not hanya untuk lagu tanpa sampul.
+- **Profil:** tiga kotak angka, akun, lalu tiga kartu: suara (Transisi halus, Normalisasi volume, Equalizer), data dan tampilan (Hemat data, Mode ringan), lalu Lanjutan dan Tentang. Yang jarang dipakai ada di "Lanjutan": cadangan, riwayat, transisi di playlist, daftar Tidak disarankan, dan kabar versi baru. Keterangan menjelaskan fungsinya; nyala atau mati cukup dari sakelarnya. Kalau ada versi baru, satu baris muncul paling atas, dan tombol akun di setiap menu diberi titik putih 8 dp sampai Profil dibuka.
 - **Cari:** keadaan layar dipilih otomatis menurut kondisi, tanpa tab demo:
   - kosong → riwayat;
   - mengetik → saran;
@@ -73,7 +77,7 @@ Jarak dalam dp:
   - **Judul dan artis bersih** di semua layar: tanpa nama artis di depan dan tanpa "(Official Video)" dan sejenisnya. Remix, Live, Acoustic, Cover, Sped Up, Slowed, Instrumental, dan feat. tetap ada. Ragu berarti judul asli.
   - **Seek bar neon:** mengikuti tepi busur, berhenti 24 dp dari sisi layar. Bagian yang sudah diputar menyala dengan warna sampul, sisanya garis tipis redup, dan titik putih di antaranya. Area sentuhnya 48 dp di sepanjang garis, dan hanya gerakan yang searah garis yang menggeser lagu. Tepi sampul digelapkan supaya garisnya terlihat di sampul putih.
   - **Gelombang di garis neon:** cahaya yang naik dari garis dan memudar halus, bukan batang grafik. Bas mengangkat bagian tengah, nada tinggi bagian sisi; naik cepat, turun pelan. Lagu pelan bergerak lembut, dan saat sunyi garisnya diam. Merendah di sekitar titik posisi dan selama garis digeser. Dijeda: mereda dalam 600 ms lalu berhenti. Di sampul terang cahaya tidak terlihat, jadi warnanya jadi tinta: warna sampul yang pekat, atau biru `#2F6BFF` kalau sampulnya tidak berwarna. Tidak ada di Mode Ringan, saat animasi sistem mati, dan di Android 8–9.
-  - **Saat digeser:** waktu tujuan tampil 56 sp di bawah tengah sampul, yang lain meredup, lalu kembali dalam 250 ms.
+  - **Saat digeser:** waktu tujuan tampil 56 sp di bawah tengah sampul, yang lain meredup, lalu kembali dalam 180 ms.
   - **Judul:** 22 sp satu baris, rata kiri, artis bisa diketuk, tombol suka di kanannya.
   - **Lirik jadi yang utama:** baris yang dinyanyikan 30 sp (26 atau 22 sp di layar pendek dan huruf besar), boleh dua baris. Yang lebih panjang dikecilkan, tidak dipotong. Satu baris di atas dan di bawahnya dua pertiga ukurannya dan redup. Baris yang masuk dan keluar memudar, tidak terpotong. Diketuk atau ditarik ke atas membuka Lirik; ditarik ke bawah menutup Pemutar.
   - **Kontrol:** putar putih 72 dp, sebelumnya dan berikutnya ikon besar tanpa latar. Selama lagu memuat tombolnya tetap jeda; setelah 500 ms muncul busur tipis yang berputar di sekelilingnya (diam di Mode Ringan).
@@ -89,7 +93,7 @@ Jarak dalam dp:
   - **Gerakan:** panjang sinar 6–46 dp, mengikuti suara dengan aturan yang sama seperti gelombang Busur (bas di tengah). Merendah di sekitar posisi dan selama digeser. Di Mode Ringan, saat dijeda, dan saat animasi sistem mati: pendek dan diam.
   - **Lirik:** baris yang dinyanyikan 42 dp tebal 800 (34 dp di layar pendek), boleh dua baris. Kalau tidak muat, baris berikutnya diringkas dulu jadi satu baris, lalu barisnya dikecilkan; kata tidak pernah dipatah. Baris berikutnya 20 dp (17 dp), 68%. Ukurannya sudah besar, jadi hanya ikut huruf sistem sampai 1,15 dan 1,4 kali.
   - **Kata:** menyala seperti di Lirik. Kata yang ditahan lebih lama lebih besar, sampai 1,32 kali, dihitung dari waktu yang tercatat. Tanpa waktu per kata semua kata sama besar dan barisnya menyala utuh.
-  - **Ganti baris:** yang lama naik dan memudar, yang baru masuk, 260 ms. Langsung di Mode Ringan.
+  - **Ganti baris:** baris berikutnya membesar dari tempatnya sendiri menjadi baris aktif, sementara yang lama naik dan memudar, 320 ms. Langsung di Mode Ringan.
   - **Tanpa lirik:** judul besar menggantikan baris itu dan artisnya di bawahnya. Pesan kesalahan juga tampil di tempat itu.
   - **Bawah:** judul 15 sp dan artis 13 sp di kiri, tombol 48 / 64 / 48 dp di kanan. Mulai huruf 1,5 kali, judul naik ke barisnya sendiri.
   - **Tombol suka** ada di sampul, di samping ⋮. Acak, ulangi, timer, perangkat, dan antrean ada di ⋮ sebagai lima lingkaran bernama; yang menyala berlatar putih.

@@ -858,3 +858,21 @@ Fitur 1.2 dikunci: setelah ini hanya perbaikan bug dan kerapian.
    - **Busur dan Panggung:** pindah saat musik jalan tanpa putus, pilihan tetap setelah aplikasi ditutup paksa, geser posisi di garis Panggung, jeda, dan Mode Ringan (garis diam, kata menyala utuh).
    - **Lirik per kata** menyala di Panggung untuk satu lagu yang datanya memuat awal dan akhir kata.
    - **Kelancaran dan CPU**, 30 detik per putaran, dua putaran bergantian pada bagian lagu yang sama. Lirik per baris: Panggung 70,1% dan 70,8% dari satu inti, Busur 69,7% dan 67,7%. Lirik per kata: Panggung 77,1% dan 75,2%, Busur 72,1% dan 71,7%, karena Panggung menyalakan kata tiap frame. Frame tersendat paling banyak 2 dari sekitar 2.100 di keduanya. Panggung di Mode Ringan: 18,8%.
+
+## 2026-12-27: alpha20, satu putaran polesan
+
+Fitur tetap dikunci. Sepuluh perbaikan, satu commit masing-masing.
+
+1. **Satu aturan gerak** (`theme/Motion.kt`): 180 ms untuk perubahan kecil, 320 ms untuk perpindahan layar, melambat di akhir, tanpa pantulan. Dulu tiap layar punya angkanya sendiri.
+2. **Ganti lagu:** sampul, judul, dan warna bergerak bersama, juga lewat tombol. Diketuk lagi di tengah jalan, gerakannya lanjut dari posisi itu.
+3. **Pindah menu:** tidak lagi meredup ke hitam di tengah, dan tiap menu kembali ke posisi gulirnya.
+4. **Busur dan Panggung:** satu sampul yang sama berubah bentuk, tanpa gambar kosong.
+5. **Halaman di atas menu:** semuanya masuk dan keluar dengan cara yang sama, dan tidak tembus pandang.
+6. **Playlist** jadi halaman sendiri, jadi daftar Koleksi di bawahnya tetap di tempatnya. Lirik dan Antrean bergantian tanpa jeda kosong.
+7. **Ganti baris lirik:** mulai saat itu juga (di Busur dulu menunggu 220 ms). Baris berikutnya membesar dari tempatnya sendiri.
+8. **Sampul di daftar** muncul halus dalam 180 ms, dan yang sudah di memori langsung tampil. Gambar not hanya untuk lagu tanpa sampul.
+9. **Profil** muat satu layar. Yang jarang dipakai pindah ke "Lanjutan". Petunjuk di halaman Privasi dan `PRIVACY.md` ikut diperbarui, dan sebuah tes memastikan letak yang disebut memang ada.
+10. **Ukuran:** ikon di baris dan tombol dari enam ukuran jadi dua, jarak dan radius dari tema, tombol kembali selalu di tempat yang sama, dan kerangka saat memuat seukuran baris lagunya.
+
+**APK:** 1.2.0-alpha20 (139), dibangun di laptop. Tidak ada izin baru, library baru, atau perubahan database (skema 7).
+- Hasil akhir: 652 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
