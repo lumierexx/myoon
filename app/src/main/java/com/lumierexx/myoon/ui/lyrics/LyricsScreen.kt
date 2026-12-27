@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.lyrics
 
+import com.lumierexx.myoon.ui.components.PageSwap
 import com.lumierexx.myoon.ui.components.shown
 import com.lumierexx.myoon.core.playback.SoundPrint
 import androidx.compose.ui.text.TextLayoutResult
@@ -213,37 +214,38 @@ fun LyricsScreen(
                     }
                 }
             }
-            val part = rememberSwap(showQueue && queue != null)
-            Box(Modifier.weight(1f).fillMaxWidth().then(part.modifier), contentAlignment = Alignment.CenterStart) {
-                when {
-                    part.shown && queue != null -> queue(Modifier.fillMaxSize().padding(top = Space.sm))
-                    lyrics is LyricsUiState.Failed && lyrics.trackId == current.mediaId -> StatePanel(
-                        Symbols.Error,
-                        stringResource(R.string.lyrics_failed_title),
-                        stringResource(R.string.lyrics_failed_body),
-                        iconTint = MyoonColors.Error,
-                        action = stringResource(R.string.action_retry) to actions::retry,
-                    )
-                    song == null -> LoadingLines(Modifier.padding(vertical = Space.xl))
-                    else -> when (val l = song.lyrics) {
-                        // Keyed by song: a new song starts with a fresh list and scroll position.
-                        is Lyrics.Synced -> key(current.mediaId) {
-                            SyncedLines(
-                                l.lines,
-                                linePosition,
-                                wordTime(linePosition, running = l.hasWords && isPlaying && scrubMs == null && !wordsStill()) { now() - shiftMs },
-                                source(song),
-                                Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(),
-                                onSeek = { seekTo((it + shiftMs).coerceAtLeast(0)) },
+            PageSwap(showQueue && queue != null, Modifier.weight(1f).fillMaxWidth(), solid = false) { ofQueue ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    when {
+                        ofQueue && queue != null -> queue(Modifier.fillMaxSize().padding(top = Space.sm))
+                        lyrics is LyricsUiState.Failed && lyrics.trackId == current.mediaId -> StatePanel(
+                            Symbols.Error,
+                            stringResource(R.string.lyrics_failed_title),
+                            stringResource(R.string.lyrics_failed_body),
+                            iconTint = MyoonColors.Error,
+                            action = stringResource(R.string.action_retry) to actions::retry,
+                        )
+                        song == null -> LoadingLines(Modifier.padding(vertical = Space.xl))
+                        else -> when (val l = song.lyrics) {
+                            // Keyed by song: a new song starts with a fresh list and scroll position.
+                            is Lyrics.Synced -> key(current.mediaId) {
+                                SyncedLines(
+                                    l.lines,
+                                    linePosition,
+                                    wordTime(linePosition, running = l.hasWords && isPlaying && scrubMs == null && !wordsStill()) { now() - shiftMs },
+                                    source(song),
+                                    Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(),
+                                    onSeek = { seekTo((it + shiftMs).coerceAtLeast(0)) },
+                                )
+                            }
+                            is Lyrics.Plain -> PlainLyrics(l.text, source(song))
+                            Lyrics.None -> StatePanel(
+                                Symbols.Lyrics,
+                                stringResource(R.string.lyrics_empty_title),
+                                stringResource(R.string.lyrics_empty_body),
+                                action = stringResource(R.string.lyrics_search) to actions::openChoice,
                             )
                         }
-                        is Lyrics.Plain -> PlainLyrics(l.text, source(song))
-                        Lyrics.None -> StatePanel(
-                            Symbols.Lyrics,
-                            stringResource(R.string.lyrics_empty_title),
-                            stringResource(R.string.lyrics_empty_body),
-                            action = stringResource(R.string.lyrics_search) to actions::openChoice,
-                        )
                     }
                 }
             }

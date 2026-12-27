@@ -31,6 +31,12 @@ internal val Leaving = Modifier
         }
     }
 
+/**
+ * How bright the new one of two see-through things is at [t] (0 to 1) of the change, while the old
+ * one is at 1 - [t]. A little ahead, so that the two together are never clearly darker than one.
+ */
+internal fun arriving(t: Float): Float = t * (2f - t)
+
 /** A page on the pile and how much of it is there. [from]: the side it comes from, 1 for the right. */
 @Stable
 private class PageLayer<T>(val page: T, val from: Int, start: Float) {
@@ -44,12 +50,15 @@ private class PageLayer<T>(val page: T, val from: Int, start: Float) {
  *
  * Each page keeps what it remembers (its scroll position, its choices) while another one is shown.
  * [side]: the side the second page comes from when it follows the first, 1 for the right.
+ * [solid]: pages with a ground of their own. Without one it is a part of a screen: what lies behind
+ * goes on showing, the old part fades away while the new one appears, and each part starts afresh.
  */
 @Composable
 fun <T : Any> PageSwap(
     target: T,
     modifier: Modifier = Modifier,
     side: (from: T, to: T) -> Int = { _, _ -> 0 },
+    solid: Boolean = true,
     background: @Composable () -> Unit = {},
     content: @Composable (T) -> Unit,
 ) {
@@ -69,18 +78,21 @@ fun <T : Any> PageSwap(
         pile.retainAll { it === top }
     }
     Box(modifier) {
-        pile.forEach { layer ->
+        pile.forEachIndexed { place, layer ->
             key(layer.page) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = layer.shown.value }
-                        .drawBehind { drawRect(MyoonColors.Surface) }
+                        .graphicsLayer {
+                            alpha = if (solid) layer.shown.value else arriving(layer.shown.value)
+                            if (!solid) for (i in place + 1..pile.lastIndex) alpha *= 1f - pile[i].shown.value
+                        }
+                        .then(if (solid) Modifier.drawBehind { drawRect(MyoonColors.Surface) } else Modifier)
                         .then(if (layer.page == target) Modifier else Leaving),
                 ) {
                     background()
                     Box(Modifier.fillMaxSize().graphicsLayer { translationX = layer.from * (1f - layer.shown.value) * size.width / 12f }) {
-                        saved.SaveableStateProvider(layer.page) { content(layer.page) }
+                        if (solid) saved.SaveableStateProvider(layer.page) { content(layer.page) } else content(layer.page)
                     }
                 }
             }
