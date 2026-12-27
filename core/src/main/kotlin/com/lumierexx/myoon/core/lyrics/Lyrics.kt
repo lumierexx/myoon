@@ -3,15 +3,18 @@ package com.lumierexx.myoon.core.lyrics
 
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.core.model.Track
+import java.util.Locale
 import java.util.regex.Pattern
 import kotlin.math.abs
 
-/** One timed line of synced lyrics. */
-data class LyricLine(val timeMs: Long, val text: String)
+/** One timed line of synced lyrics, with the time of each of its [words] where someone wrote that down. */
+data class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord> = emptyList())
 
 /** Lyrics of one song as Myōon shows them. */
 sealed interface Lyrics {
-    data class Synced(val lines: List<LyricLine>) : Lyrics
+    data class Synced(val lines: List<LyricLine>) : Lyrics {
+        val hasWords: Boolean get() = lines.any { it.words.isNotEmpty() }
+    }
     data class Plain(val text: String) : Lyrics
 
     /** No lyrics, an instrumental, or a match too doubtful to show. */
@@ -20,9 +23,10 @@ sealed interface Lyrics {
 
 /** Lyrics as one song shows them: [shiftMs] later than written, set by ear. [fromFile]: the song's own .lrc file. */
 data class SongLyrics(val lyrics: Lyrics, val shiftMs: Long = 0, val fromFile: Boolean = false) {
-    /** When in the song each line begins. */
-    val lineStarts: List<Long>
-        get() = (lyrics as? Lyrics.Synced)?.lines.orEmpty().filter { it.text.isNotBlank() }.map { it.timeMs + shiftMs }
+    /** When in the song each line and each word begins, in order. */
+    val starts: List<Long>
+        get() = (lyrics as? Lyrics.Synced)?.lines.orEmpty().filter { it.text.isNotBlank() }
+            .flatMap { l -> listOf(l.timeMs) + l.words.map { it.timeMs } }.distinct().sorted().map { it + shiftMs }
 }
 
 /** Lyrics the listener can choose for a song. [record]: under which names they were added; null for what the phone already has. */
@@ -47,6 +51,8 @@ data class LyricsCandidate(
     val instrumental: Boolean,
     val plain: String?,
     val synced: String?,
+    /** With the time of every word, as [WordFile] reads it. */
+    val words: String? = null,
 )
 
 object LrcParser {
@@ -65,6 +71,9 @@ object LrcParser {
 
     /** One right after the other from the start of the line (\G), so that one matcher finds them all: on Android each new one copies the line. */
     private val STAMP = Pattern.compile("""\G\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
+
+    /** The time of a word inside a line ("enhanced" LRC). */
+    private val WORD = Pattern.compile("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
     private val OFFSET = Regex("""^\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
 
     /** The most a song may hold, every line counted with its stamp. Real ones stay under 20,000. */
@@ -92,19 +101,63 @@ object LrcParser {
             val times = ArrayList<Long>()
             var end = 0
             while (stamp.find()) {
-                val frac = stamp.group(3).orEmpty()
-                val fracMs = if (frac.isEmpty()) 0 else frac.padEnd(3, '0').toLong()
-                // A positive LRC offset shows lyrics earlier.
-                times += (stamp.group(1)!!.toLong() * 60_000 + stamp.group(2)!!.toLong() * 1_000 + fracMs - offset).coerceAtLeast(0)
+                times += ms(stamp.group(1)!!, stamp.group(2)!!, stamp.group(3).orEmpty(), offset)
                 end = stamp.end()
             }
-            val text = line.substring(end).trim()
-            total += times.size * (text.length + 10L)
+            val rest = line.substring(end).trim()
+            total += times.size * (rest.length + 10L)
             if (total > MAX_TOTAL) return emptyList()
-            times.mapTo(out) { LyricLine(it, text) }
+            // Words have one time each, so a line that comes back is sung as a whole.
+            if (times.size == 1 && '<' in rest) out += sung(times.single(), rest, offset) else times.mapTo(out) { LyricLine(it, WORD.matcher(rest).replaceAll("")) }
         }
         return out.sortedBy { it.timeMs }
     }
+
+    /** A positive LRC offset shows lyrics earlier. */
+    private fun ms(min: String, sec: String, frac: String, offset: Long): Long =
+        (min.toLong() * 60_000 + sec.toLong() * 1_000 + (if (frac.isEmpty()) 0 else frac.padEnd(3, '0').toLong()) - offset).coerceAtLeast(0)
+
+    /** "<00:01.00>One <00:01.50>word<00:02.10>": a time with no word behind it is where the word before it ends. */
+    private fun sung(timeMs: Long, tagged: String, offset: Long): LyricLine {
+        val stamp = WORD.matcher(tagged)
+        val text = StringBuilder()
+        val words = ArrayList<LyricWord>()
+        var at: Long? = null
+        var from = 0
+        fun part(until: Int) {
+            val word = text.appendWord(tagged.substring(from, until))
+            val time = at ?: return
+            if (word != null) {
+                words += LyricWord(time, word.first, word.last + 1)
+            } else if (words.isNotEmpty() && words.last().endMs == null) {
+                words[words.lastIndex] = words.last().copy(endMs = time)
+            }
+        }
+        while (stamp.find()) {
+            part(stamp.start())
+            at = ms(stamp.group(1)!!, stamp.group(2)!!, stamp.group(3).orEmpty(), offset)
+            from = stamp.end()
+        }
+        part(tagged.length)
+        val whole = text.trimEnd().toString()
+        if (!WordTimes.plausible(timeMs, whole, words)) return LyricLine(timeMs, whole)
+        return LyricLine(minOf(timeMs, words.first().timeMs), whole, words)
+    }
+
+    /** What [parse] reads back as the same [lines]. */
+    fun write(lines: List<LyricLine>): String = lines.joinToString("\n") { l ->
+        buildString {
+            append('[').append(stamp(l.timeMs)).append(']')
+            append(l.text, 0, l.words.firstOrNull()?.start ?: l.text.length)
+            l.words.forEachIndexed { i, w ->
+                append('<').append(stamp(w.timeMs)).append('>').append(l.text, w.start, w.end)
+                if (w.endMs != null) append('<').append(stamp(w.endMs)).append('>')
+                append(l.text, w.end, l.words.getOrNull(i + 1)?.start ?: l.text.length)
+            }
+        }
+    }
+
+    private fun stamp(ms: Long) = "%02d:%02d.%03d".format(Locale.ROOT, ms / 60_000, ms / 1_000 % 60, ms % 1_000)
 
     /** Index of the line being sung at [positionMs], or -1 before the first line. */
     fun activeIndex(lines: List<LyricLine>, positionMs: Long): Int {
@@ -222,10 +275,32 @@ object LyricsMatch {
         if (c.instrumental) return Lyrics.None
         c.synced?.takeIf { it.isNotBlank() }?.let { s ->
             val lines = LrcParser.parse(s)
-            if (lines.any { it.text.isNotBlank() }) return Lyrics.Synced(lines)
+            if (lines.any { it.text.isNotBlank() }) return Lyrics.Synced(sung(c, lines)?.first ?: lines)
         }
         c.plain?.takeIf { it.isNotBlank() }?.let { return Lyrics.Plain(it.trim()) }
         return Lyrics.None
+    }
+
+    /** The lines of [c] with the time of every word, and how well they go with its [timed] lines. Null: not to be trusted. */
+    private fun sung(c: LyricsCandidate, timed: List<LyricLine>): Pair<List<LyricLine>, Double>? {
+        val lines = WordFile.parse(c.words ?: return null)
+        return WordTimes.fit(lines, timed)?.let { lines to it }
+    }
+
+    /**
+     * Among the accepted ones, the lyrics with the time of every word: of nearly the same length first, then
+     * those that also know where words end, which are the exact ones, then the best fit.
+     */
+    fun withWords(track: Track, candidates: List<LyricsCandidate>): Lyrics.Synced? {
+        val sec = track.durationMs?.div(1000.0) ?: return null
+        class Found(c: LyricsCandidate, val lines: List<LyricLine>, val fit: Double) {
+            val off = c.durationSec?.let { abs(it - sec) } ?: Double.MAX_VALUE
+            val ends = lines.sumOf { l -> l.words.count { it.endMs != null } } * 2 > lines.sumOf { it.words.size }
+        }
+        return candidates.filter { !it.instrumental && accepts(track, it) }
+            .mapNotNull { c -> sung(c, LrcParser.parse(c.synced.orEmpty()))?.let { (lines, fit) -> Found(c, lines, fit) } }
+            .minWithOrNull(compareBy({ it.off > 1.0 }, { !it.ends }, { -it.fit }, { it.off }))
+            ?.let { Lyrics.Synced(it.lines) }
     }
 
     /** "Belle & Sebastian" and "Belle and Sebastian" alike. */

@@ -16,7 +16,7 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 7 | **Lirik** LRCLIB: sinkron, biasa, memuat, kosong, error, cache; tanpa Terjemahan | Selesai |
 | 8 | **Rilis 1.0.0**: rapikan beda dari desain, Tentang, lisensi, README, APK rilis bertanda tangan, suite instrumentasi | Selesai (2026-12-17) |
 | 1.1 | Login YouTube Music opsional (WebView, cookie AES-GCM + Keystore), crossfade, normalisasi volume, equalizer, halaman artis, Recap, musik di perangkat | Beta, dirilis 2026-12-21 sebagai `v1.1.0-beta` |
-| 1.1.1 | Rilis keamanan dari `v1.1.0-beta` (branch `security-1.1.1`): perbaikan audit 25 dan 26 Desember 2026, tanpa fitur baru | Siap dirilis; diuji di HP lewat aplikasi sementara, termasuk streaming lewat data seluler, kecuali login |
+| 1.1.1 | Rilis keamanan dari `v1.1.0-beta` (branch `security-1.1.1`): perbaikan audit 25 dan 26 Desember 2026, tanpa fitur baru | Terbit sebagai beta pada 27 Desember 2026; login di versi itu dan pembaruan langsung dari 1.1.0 belum diuji di HP |
 | 1.2 dasar | Lagu lebih cepat mulai, pemeriksaan kategori tidak berulang, lint bersih | Selesai; masuk ke 1.2 |
 | 1.2 A | Gerakan: tarik mini player jadi Pemutar dan kembali, geser sampul untuk ganti lagu, sampul membesar dari mini player, getaran halus | Selesai di laptop; belum diuji di HP |
 | 1.2 B | Halaman album dan playlist, artis dengan foto serta album dan single, Cari album/artis/playlist | Selesai di laptop; belum diuji di HP |
@@ -27,5 +27,5 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 F2A | Pemutar "Busur" dengan seek bar neon, tiga baris lirik, kapsul opsi, dan mini player baru | Sudah di HP uji (alpha10); TalkBack dan font besar menunggu pengguna |
 | 1.2 F2B | Perapian Pemutar, kode audio tanpa kunci dan alokasi, gelombang di garis neon | Disetujui pengguna; warna gelombang di sampul terang dan lirik di tepi kanan sudah diperiksa di HP (alpha14) |
 | 1.2 G | Hemat data, kabar versi baru, halaman privasi, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai di laptop (alpha17); belum diuji di HP |
-| 1.2 F2L | Lirik per kata | Risetnya selesai; menunggu keputusan pengguna |
+| 1.2 F2L | Lirik per kata | Selesai di laptop untuk layar Lirik; ketepatannya menunggu didengar pengguna |
 | 1.2 F2C | Tampilan Pemutar kedua, "Panggung" | Sketsanya selesai; menunggu keputusan pengguna |

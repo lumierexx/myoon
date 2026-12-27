@@ -163,6 +163,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     // Handed on as they are, like the position: only the seek bar and the light read them.
     val soundPrint = vm.soundPrint.collectAsStateWithLifecycle()
     val beat = remember(vm) { { vm.beat() } }
+    val now = remember(vm) { { vm.now() } }
     val wave = remember(vm) { { out: FloatArray -> vm.wave(out) } }
     val searchState by search.state.collectAsStateWithLifecycle()
     val home: HomeViewModel = viewModel()
@@ -332,10 +333,11 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     }
     LaunchedEffect(lyricsOpen) {
         vm.setFastPosition(lyricsOpen)
+        lyricsVm.showWords(lyricsOpen)
         if (!lyricsOpen) lyricsVm.closeChoice()
     }
     LaunchedEffect(lyricsState, lyricsWanted) {
-        vm.lineStarts = (lyricsState as? LyricsUiState.Ready)?.takeIf { lyricsWanted }?.song?.lineStarts.orEmpty()
+        vm.lineStarts = (lyricsState as? LyricsUiState.Ready)?.takeIf { lyricsWanted }?.song?.starts.orEmpty()
     }
 
     val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapShown || pages.isNotEmpty() || eqOpen
@@ -874,6 +876,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         actions = lyricsActions,
                         soundPrint = soundPrint,
                         beat = beat,
+                        now = now,
                         queue = { QueueList(state, actions, it, hint = !queueMoved, undo = undo) },
                         showQueue = queueShown,
                         onShowQueue = { queueShown = it },

@@ -179,8 +179,8 @@ class LyricsTest {
     @Test
     fun linesBeginWhereTheListenerPutThem() {
         val lines = Lyrics.Synced(listOf(LyricLine(1_000, "Satu"), LyricLine(2_000, ""), LyricLine(3_000, "Dua")))
-        assertEquals(listOf(1_000L, 3_000L), SongLyrics(lines).lineStarts)
-        assertEquals(listOf(700L, 2_700L), SongLyrics(lines, shiftMs = -300).lineStarts)
-        assertEquals(emptyList<Long>(), SongLyrics(Lyrics.Plain("Satu"), shiftMs = 5).lineStarts)
+        assertEquals(listOf(1_000L, 3_000L), SongLyrics(lines).starts)
+        assertEquals(listOf(700L, 2_700L), SongLyrics(lines, shiftMs = -300).starts)
+        assertEquals(emptyList<Long>(), SongLyrics(Lyrics.Plain("Satu"), shiftMs = 5).starts)
     }
 }

@@ -370,6 +370,7 @@
     <!-- Lirik -->
     <string name="lyrics_back">Kembali ke pemutar</string>
     <string name="lyrics_unsynced">Lirik tidak tersinkronisasi</string>
+    <string name="lyrics_source">Lirik dari LRCLIB</string>
     <string name="lyrics_empty_title">Lirik belum tersedia</string>
     <string name="lyrics_empty_body">Belum ada lirik yang cocok untuk lagu ini.</string>
     <string name="lyrics_search">Cari lirik lain</string>

@@ -45,6 +45,10 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
     val choice: StateFlow<LyricsChoice?> = _choice.asStateFlow()
     private var job: Job? = null
     private var choiceJob: Job? = null
+    private var wordsJob: Job? = null
+
+    /** Whether a screen that lights up every word is open. */
+    private var wordsShown = false
     private var track: Track? = null
 
     /**
@@ -60,6 +64,30 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun retry() = load()
+
+    /** The time of every word is asked for only while a screen shows it. */
+    fun showWords(shown: Boolean) {
+        wordsShown = shown
+        if (shown) findWords()
+    }
+
+    private fun findWords() {
+        val t = track ?: return
+        val now = _state.value as? LyricsUiState.Ready ?: return
+        if (now.song.fromFile || (now.song.lyrics as? Lyrics.Synced)?.hasWords != false || wordsJob?.isActive == true) return
+        wordsJob = viewModelScope.launch {
+            val found = try {
+                repo.words(t)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "word times failed: ${e.javaClass.simpleName}")
+                null
+            }
+            // Not over what the listener did in the meantime.
+            if (found != null) _state.compareAndSet(now, LyricsUiState.Ready(now.trackId, found))
+        }
+    }
 
     /** The lines come [ms] later in the song, or earlier when negative. Kept for this song. */
     fun shift(ms: Long) {
@@ -107,6 +135,7 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun load(wait: Boolean = false) {
         job?.cancel()
+        wordsJob?.cancel()
         val t = track ?: run {
             _state.value = LyricsUiState.Idle
             return
@@ -123,6 +152,7 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
                 Log.w(TAG, "lyrics failed: ${e.javaClass.simpleName}")
                 LyricsUiState.Failed(id)
             }
+            if (wordsShown) findWords()
         }
     }
 

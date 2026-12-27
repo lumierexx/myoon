@@ -55,6 +55,7 @@ class LrclibSource(
             instrumental = o.optBoolean("instrumental", false),
             plain = o.optStringOrNull("plainLyrics"),
             synced = o.optStringOrNull("syncedLyrics"),
+            words = if (o.optBoolean("hasWordSync", false)) o.optStringOrNull("lyricsfile") else null,
         )
 
         fun parseList(body: String): List<LyricsCandidate> {

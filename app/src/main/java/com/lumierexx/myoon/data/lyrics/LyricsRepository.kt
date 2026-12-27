@@ -12,7 +12,6 @@ import com.lumierexx.myoon.data.db.LyricsChoiceEntity
 import com.lumierexx.myoon.data.db.LyricsEntity
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import java.io.IOException
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,6 +56,25 @@ class LyricsRepository(
             return SongLyrics(lyrics, shift, fromFile = true)
         }
         return SongLyrics(found(track))
+    }
+
+    /**
+     * The lyrics of [track] with the time of every word, when those [lyrics] found have only their lines. This is
+     * one more question, once per song, so only for a screen that shows words. Null when there is nothing better;
+     * throws [IOException] when the service cannot be reached.
+     */
+    suspend fun words(track: Track): SongLyrics? {
+        val id = track.id.value
+        if (track.durationMs == null || dao.choice(id) != null || ownFile(track) != null) return null
+        val stored = dao.get(id) ?: return null
+        val lines = withContext(Dispatchers.Default) { stored.lyrics() } as? Lyrics.Synced ?: return null
+        if (lines.hasWords || stored.kind == KIND_WORDS && now() - stored.fetchedAt < WORDS_TTL_MS) return null
+        val (title, artist) = LyricsMatch.query(track)
+        if (title.isBlank() || artist.isBlank()) return null
+        val records = source.search(title, artist)
+        val found = withContext(Dispatchers.Default) { LyricsMatch.withWords(track, records) }
+        dao.put(LyricsEntity(id, KIND_WORDS, (found ?: lines).body(), now()))
+        return found?.let { SongLyrics(it) }
     }
 
     /** Keeps [song] for [track] as the listener wants it, in the order they said so. */
@@ -113,13 +131,13 @@ class LyricsRepository(
         val stored = dao.get(track.id.value)
         if (stored != null) {
             val fresh = when (stored.kind) {
-                KIND_SYNCED -> true
+                KIND_SYNCED, KIND_WORDS -> true
                 KIND_NONE -> stored.fetchedAt >= rulesSince && now() - stored.fetchedAt < NONE_TTL_MS
                 else -> stored.fetchedAt >= rulesSince
             }
             if (fresh) stored.lyrics()?.let { return it }
         }
-        val lyrics = try {
+        val (lyrics, kind) = try {
             fetch(track)
         } catch (e: IOException) {
             // Older plain text is still better than an error.
@@ -130,17 +148,19 @@ class LyricsRepository(
             // Which version this is, is unknown: its timing would be a guess. Not stored either.
             return if (lyrics is Lyrics.Synced) Lyrics.Plain(lyrics.lines.joinToString("\n") { it.text }.trim()) else lyrics
         }
-        dao.put(LyricsEntity(track.id.value, lyrics.kind(), lyrics.body(), now()))
+        dao.put(LyricsEntity(track.id.value, kind, lyrics.body(), now()))
         dao.trim(MAX_CACHED)
         return lyrics
     }
 
-    /** Null when there is nothing to ask for (a file without an artist). */
-    private suspend fun fetch(track: Track): Lyrics? {
+    /** The lyrics and how to store them. Null when there is nothing to ask for (a file without an artist). */
+    private suspend fun fetch(track: Track): Pair<Lyrics, String>? {
         val (title, artist) = LyricsMatch.query(track)
         if (title.isBlank() || artist.isBlank()) return null
         val exact = source.get(title, artist, track.durationMs?.div(1000))?.takeIf { LyricsMatch.accepts(track, it) }
-        if (exact != null && !exact.instrumental && !exact.synced.isNullOrBlank()) return LyricsMatch.toLyrics(exact)
+        if (exact != null && !exact.instrumental && !exact.synced.isNullOrBlank()) {
+            return withContext(Dispatchers.Default) { LyricsMatch.toLyrics(exact) }.let { it to it.kind() }
+        }
         // Only plain text or nothing: another record of the song may be timed.
         val found = try {
             source.search(title, artist)
@@ -148,7 +168,12 @@ class LyricsRepository(
             if (exact == null) throw e
             emptyList()
         }
-        return LyricsMatch.best(track, listOfNotNull(exact) + found)?.let(LyricsMatch::toLyrics) ?: Lyrics.None
+        return withContext(Dispatchers.Default) {
+            val all = listOfNotNull(exact) + found
+            val lyrics = LyricsMatch.withWords(track, all) ?: LyricsMatch.best(track, all)?.let(LyricsMatch::toLyrics) ?: Lyrics.None
+            // All there is was looked at.
+            lyrics to if (lyrics is Lyrics.Synced) KIND_WORDS else lyrics.kind()
+        }
     }
 
     private fun LyricsEntity.lyrics() = read(kind, body)
@@ -157,7 +182,7 @@ class LyricsRepository(
 
     /** Null when timed lyrics have no line left that can be read. */
     private fun read(kind: String, body: String): Lyrics? = when (kind) {
-        KIND_SYNCED -> LrcParser.parse(body).takeIf { it.isNotEmpty() }?.let { Lyrics.Synced(it) }
+        KIND_SYNCED, KIND_WORDS -> LrcParser.parse(body).takeIf { it.isNotEmpty() }?.let { Lyrics.Synced(it) }
         KIND_PLAIN -> Lyrics.Plain(body)
         else -> Lyrics.None
     }
@@ -169,15 +194,16 @@ class LyricsRepository(
     }
 
     private fun Lyrics.body() = when (this) {
-        is Lyrics.Synced -> lines.joinToString("\n") { "[${stamp(it.timeMs)}]${it.text}" }
+        is Lyrics.Synced -> LrcParser.write(lines)
         is Lyrics.Plain -> text
         Lyrics.None -> ""
     }
 
-    private fun stamp(ms: Long) = "%02d:%02d.%03d".format(Locale.ROOT, ms / 60_000, ms / 1_000 % 60, ms % 1_000)
-
     companion object {
         const val KIND_SYNCED = "synced"
+
+        /** Timed lines too, after looking for the time of every word: with those, where there were any. */
+        const val KIND_WORDS = "words"
         const val KIND_PLAIN = "plain"
         const val KIND_NONE = "none"
 
@@ -186,6 +212,9 @@ class LyricsRepository(
 
         /** "No lyrics" is asked again after a week; found lyrics are kept. */
         const val NONE_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
+        /** Songs keep getting word times there: where there were none, a month later there may be. */
+        const val WORDS_TTL_MS = 30L * 24 * 60 * 60 * 1000
 
         /** Lyrics kept on the device; older ones are fetched again when needed. */
         const val MAX_CACHED = 300

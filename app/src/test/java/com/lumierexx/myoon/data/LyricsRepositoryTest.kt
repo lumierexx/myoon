@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.lyrics.LyricsCandidate
@@ -61,7 +62,7 @@ class LyricsRepositoryTest {
         }
     }
 
-    private suspend fun LyricsRepository.words(track: Track) = lyrics(track).lyrics
+    private suspend fun LyricsRepository.found(track: Track) = lyrics(track).lyrics
 
     private fun timed(vararg lines: Pair<Long, String>) = Lyrics.Synced(lines.map { (at, text) -> LyricLine(at, text) })
 
@@ -81,12 +82,12 @@ class LyricsRepositoryTest {
         val source = FakeSource().apply { exact = cand() }
         val local = Track(TrackId("local:7"), "Terikat", "Nadin Amizah", durationMs = 316_000)
         val repo = LyricsRepository(db, source, sidecar = { if (it.id == local.id) "[00:02.00]Dari file" else null }) { clock.now }
-        val lyrics = repo.words(local) as Lyrics.Synced
+        val lyrics = repo.found(local) as Lyrics.Synced
         assertEquals("Dari file", lyrics.lines.single().text)
         assertEquals(0, source.calls)
         // No file next to it: the tags go to the lyrics service as for any song.
         val other = Track(TrackId("local:8"), "Terikat", "Nadin Amizah", durationMs = 316_000)
-        repo.words(other) as Lyrics.Synced
+        repo.found(other) as Lyrics.Synced
         assertEquals(1, source.calls)
     }
 
@@ -94,9 +95,9 @@ class LyricsRepositoryTest {
     fun syncedLyricsAreCachedWithTheirTimes() = runTest {
         val source = FakeSource().apply { exact = cand() }
         val repo = LyricsRepository(db, source) { clock.now }
-        val first = repo.words(song) as Lyrics.Synced
+        val first = repo.found(song) as Lyrics.Synced
         assertEquals(listOf(1_500L, 4_000L), first.lines.map { it.timeMs })
-        val again = repo.words(song) as Lyrics.Synced
+        val again = repo.found(song) as Lyrics.Synced
         assertEquals(first, again)
         assertEquals(1, source.calls)
     }
@@ -108,13 +109,13 @@ class LyricsRepositoryTest {
             results = listOf(cand(artist = "Orang Lain"), cand(sec = 290.0))
         }
         val repo = LyricsRepository(db, source) { clock.now }
-        assertEquals(Lyrics.None, repo.words(song))
+        assertEquals(Lyrics.None, repo.found(song))
         // "None" is cached for a week, then asked again.
-        repo.words(song)
+        repo.found(song)
         assertEquals(2, source.calls)
         clock.tick(LyricsRepository.NONE_TTL_MS + 1)
         source.results = listOf(cand(synced = null))
-        assertEquals(Lyrics.Plain("Satu\nDua"), repo.words(song))
+        assertEquals(Lyrics.Plain("Satu\nDua"), repo.found(song))
     }
 
     @Test
@@ -122,26 +123,27 @@ class LyricsRepositoryTest {
         val source = FakeSource().apply { fail = true }
         val repo = LyricsRepository(db, source) { clock.now }
         try {
-            repo.words(song)
+            repo.found(song)
             fail("expected IOException")
         } catch (_: IOException) {
         }
         source.fail = false
         source.exact = cand()
-        assertTrue(repo.words(song) is Lyrics.Synced)
+        assertTrue(repo.found(song) is Lyrics.Synced)
     }
 
     @Test
     fun parsesLrclibJson() {
         val list = LrclibSource.parseList(
             """[{"id":1,"trackName":"Terikat","artistName":"Nadin Amizah","albumName":"Selamat Ulang Tahun","duration":316.0,
-               "instrumental":false,"plainLyrics":"Satu","syncedLyrics":null},
-              {"id":2,"trackName":"Intro","artistName":"X","duration":60,"instrumental":true,"plainLyrics":null,"syncedLyrics":null}]""",
+               "instrumental":false,"plainLyrics":"Satu","syncedLyrics":null,"hasWordSync":true,"lyricsfile":"lines:"},
+              {"id":2,"trackName":"Intro","artistName":"X","duration":60,"instrumental":true,"plainLyrics":null,"syncedLyrics":null,"hasWordSync":false,"lyricsfile":"lines:"}]""",
         )
         assertEquals(2, list.size)
-        assertEquals(LyricsCandidate("Terikat", "Nadin Amizah", 316.0, false, "Satu", null), list[0])
+        assertEquals(LyricsCandidate("Terikat", "Nadin Amizah", 316.0, false, "Satu", null, "lines:"), list[0])
         assertTrue(list[1].instrumental)
         assertNull(list[1].plain)
+        assertNull(list[1].words)
     }
 
     @Test
@@ -150,27 +152,27 @@ class LyricsRepositoryTest {
             exact = cand(synced = null)
             results = listOf(cand(sec = 317.0))
         }
-        assertTrue(LyricsRepository(db, source) { clock.now }.words(song) is Lyrics.Synced)
+        assertTrue(LyricsRepository(db, source) { clock.now }.found(song) is Lyrics.Synced)
     }
 
     @Test
     fun fileWithoutArtistAsksNothingAndUnknownLengthGivesNoTiming() = runTest {
         val source = FakeSource().apply { exact = cand() }
         val repo = LyricsRepository(db, source) { clock.now }
-        assertEquals(Lyrics.None, repo.words(Track(TrackId("local:3"), "Rekaman 3", "", durationMs = 60_000)))
+        assertEquals(Lyrics.None, repo.found(Track(TrackId("local:3"), "Rekaman 3", "", durationMs = 60_000)))
         assertEquals(0, source.calls)
-        assertEquals(Lyrics.Plain("Satu\nDua"), repo.words(song.copy(durationMs = null)))
+        assertEquals(Lyrics.Plain("Satu\nDua"), repo.found(song.copy(durationMs = null)))
         // Not stored: with the length known the timed lyrics come.
-        assertTrue(repo.words(song) is Lyrics.Synced)
+        assertTrue(repo.found(song) is Lyrics.Synced)
     }
 
     @Test
     fun noneFromOlderRulesIsAskedAgain() = runTest {
         val source = FakeSource()
-        assertEquals(Lyrics.None, LyricsRepository(db, source) { clock.now }.words(song))
+        assertEquals(Lyrics.None, LyricsRepository(db, source) { clock.now }.found(song))
         source.exact = cand()
         val later = LyricsRepository(db, source, now = { clock.now }, rulesSince = clock.now + 1)
-        assertTrue(later.words(song) is Lyrics.Synced)
+        assertTrue(later.found(song) is Lyrics.Synced)
     }
 
     /** Moved or chosen by the listener: neither another record, a fuller cache nor a missing network changes that. */
@@ -181,7 +183,7 @@ class LyricsRepositoryTest {
         val found = repo.lyrics(song)
         assertEquals(SongLyrics(timed(1_500L to "Satu", 4_000L to "Dua")), found)
         repo.set(song, found.copy(shiftMs = 300))
-        assertEquals(listOf(1_800L, 4_300L), repo.lyrics(song).lineStarts)
+        assertEquals(listOf(1_800L, 4_300L), repo.lyrics(song).starts)
 
         source.exact = cand(synced = "[00:09.00]Lain")
         db.lyrics().trim(0)
@@ -287,6 +289,76 @@ class LyricsRepositoryTest {
         assertEquals(listOf(""), source.searched)
         source.fail = true
         assertTrue(runCatching { repo.options(song, SongLyrics(Lyrics.None)) }.exceptionOrNull() is IOException)
+    }
+
+    /** The time of every word of [synced], half a second apart, as LRCLIB sends them. */
+    private fun wordsOf(synced: String, shiftMs: Long = 0) = "lines:\n" + LrcParser.parse(synced).joinToString("\n") { l ->
+        val parts = l.text.split(' ')
+        "- text: ${l.text}\n  start_ms: ${l.timeMs + shiftMs}\n  words:\n" +
+            parts.withIndex().joinToString("\n") { (i, w) -> "  - text: '$w${if (i < parts.lastIndex) " " else ""}'\n    start_ms: ${l.timeMs + shiftMs + i * 500}" }
+    }
+
+    private val timedWords = "[00:01.50]Satu kata lagi\n[00:04.00]Dua kata lagi"
+
+    private suspend fun wordTimes(l: SongLyrics?) = (l?.lyrics as? Lyrics.Synced)?.lines?.map { line -> line.words.map { it.timeMs } }
+
+    @Test
+    fun wordTimesInTheFirstAnswerNeedNoOtherQuestion() = runTest {
+        val source = FakeSource().apply { exact = cand(synced = timedWords).copy(words = wordsOf(timedWords)) }
+        val repo = LyricsRepository(db, source) { clock.now }
+        val all = listOf(listOf(1_500L, 2_000L, 2_500L), listOf(4_000L, 4_500L, 5_000L))
+        assertEquals(all, wordTimes(repo.lyrics(song)))
+        assertEquals("from the phone", all, wordTimes(repo.lyrics(song)))
+        assertNull(repo.words(song))
+        assertEquals(1, source.calls)
+        // Moved by ear, they keep them.
+        repo.set(song, repo.lyrics(song).copy(shiftMs = 300))
+        assertEquals(all, wordTimes(repo.lyrics(song)))
+        assertEquals(listOf(1_800L, 2_300L, 2_800L, 4_300L, 4_800L, 5_300L), repo.lyrics(song).starts)
+    }
+
+    /** Lines are shown at once; for the words one search is made, and only when it is wanted. */
+    @Test
+    fun wordTimesAreLookedForOnce() = runTest {
+        val source = FakeSource().apply { exact = cand(synced = timedWords).copy(words = wordsOf(timedWords, shiftMs = 2_000)) }
+        val repo = LyricsRepository(db, source) { clock.now }
+        assertNull("nothing shown yet", repo.words(song))
+        assertEquals("its own do not fit", listOf(emptyList<Long>(), emptyList()), wordTimes(repo.lyrics(song)))
+        assertEquals(1, source.calls)
+
+        source.fail = true
+        assertTrue(runCatching { repo.words(song) }.exceptionOrNull() is IOException)
+        source.fail = false
+        assertNull("none there", repo.words(song))
+        assertEquals("the lines stay", listOf(1_500L, 4_000L), repo.lyrics(song).starts)
+        val asked = source.calls
+        assertNull(repo.words(song))
+        assertEquals("not asked again", asked, source.calls)
+
+        clock.now += LyricsRepository.WORDS_TTL_MS
+        source.results = listOf(cand(sec = 290.0, synced = timedWords).copy(words = wordsOf(timedWords)), cand(synced = "[00:01.60]Satu kata lagi\n[00:04.10]Dua kata lagi").copy(words = wordsOf(timedWords, shiftMs = 100)))
+        val found = repo.words(song)
+        assertEquals("a month later, of the right version", listOf(1_600L, 2_100L, 2_600L), wordTimes(found)?.first())
+        assertEquals(found, repo.lyrics(song))
+        assertEquals(asked + 1, source.calls)
+    }
+
+    @Test
+    fun whatTheListenerChoseGetsNoOtherWords() = runTest {
+        val source = FakeSource().apply {
+            exact = cand()
+            results = listOf(cand(synced = timedWords).copy(words = wordsOf(timedWords)))
+        }
+        val repo = LyricsRepository(db, source) { clock.now }
+        repo.lyrics(song)
+        repo.set(song, SongLyrics(timed(9_000L to "Pilihan")))
+        assertNull(repo.words(song))
+        val local = Track(TrackId("local:7"), "Terikat", "Nadin Amizah", durationMs = 316_000)
+        val own = LyricsRepository(db, source, sidecar = { "[00:02.00]<00:02.00>Dari <00:02.40>file" }) { clock.now }
+        assertEquals("its own file has them", listOf(listOf(2_000L, 2_400L)), wordTimes(own.lyrics(local)))
+        assertNull(own.words(local))
+        assertNull("which version is unknown", repo.words(song.copy(id = TrackId("u"), durationMs = null)))
+        assertEquals(1, source.calls)
     }
 
     @Test

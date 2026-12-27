@@ -157,6 +157,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
     val position: StateFlow<Long> = _position.asStateFlow()
 
+    /** Where the song is at this very moment, between two ticks of [position] too. */
+    fun now(): Long = controller?.currentPosition ?: _position.value
+
     /** Shape of the current song's sound for the seek bar; null until something of it was heard. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val soundPrint: StateFlow<SoundPrint?> = state.map { it.current?.mediaId }.distinctUntilChanged()

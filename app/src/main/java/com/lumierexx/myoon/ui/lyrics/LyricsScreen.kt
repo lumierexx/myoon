@@ -3,6 +3,7 @@ package com.lumierexx.myoon.ui.lyrics
 
 import com.lumierexx.myoon.ui.components.shown
 import com.lumierexx.myoon.core.playback.SoundPrint
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
@@ -82,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.lyrics.LyricLine
+import com.lumierexx.myoon.core.lyrics.SongLyrics
 import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.lyrics.LyricsOption
 import com.lumierexx.myoon.ui.components.Artwork
@@ -140,13 +142,16 @@ fun LyricsScreen(
     /** As in Pemutar: the shape of the seek bar and the bass for the light. */
     soundPrint: State<SoundPrint?>? = null,
     beat: (() -> Float)? = null,
+    /** Where the song is at this very moment, for the light in the words. */
+    now: () -> Long = { position.value },
 ) {
     // While the bar is dragged (or a seek is on its way), the lines follow that time.
     var scrubMs by remember { mutableStateOf<Long?>(null) }
     val barPosition = remember(position) { derivedStateOf { scrubMs ?: position.value } }
     // Lyrics still belonging to the previous song (right after a skip) count as loading.
     val song = (lyrics as? LyricsUiState.Ready)?.takeIf { it.trackId == current.mediaId }?.song
-    val linePosition = lyricsTime(barPosition, song?.shiftMs ?: 0)
+    val shiftMs = song?.shiftMs ?: 0
+    val linePosition = lyricsTime(barPosition, shiftMs)
     var fixing by remember(current.mediaId) { mutableStateOf(false) }
     // On a phone lying on its side there is room beside the tabs, and hardly any above the seek bar.
     val beside = LocalConfiguration.current.screenHeightDp < LOW_DP
@@ -220,9 +225,16 @@ fun LyricsScreen(
                     else -> when (val l = song.lyrics) {
                         // Keyed by song: a new song starts with a fresh list and scroll position.
                         is Lyrics.Synced -> key(current.mediaId) {
-                            SyncedLines(l.lines, linePosition, Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(), onSeek = { seekTo((it + song.shiftMs).coerceAtLeast(0)) })
+                            SyncedLines(
+                                l.lines,
+                                linePosition,
+                                wordTime(linePosition, running = l.hasWords && isPlaying && scrubMs == null && !wordsStill()) { now() - shiftMs },
+                                source(song),
+                                Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(),
+                                onSeek = { seekTo((it + shiftMs).coerceAtLeast(0)) },
+                            )
                         }
-                        is Lyrics.Plain -> PlainLyrics(l.text)
+                        is Lyrics.Plain -> PlainLyrics(l.text, source(song))
                         Lyrics.None -> StatePanel(
                             Symbols.Lyrics,
                             stringResource(R.string.lyrics_empty_title),
@@ -288,15 +300,20 @@ private fun LoadingLines(modifier: Modifier) {
     }
 }
 
+/** Where the lyrics come from, after their last line. */
+@Composable
+private fun source(song: SongLyrics) = stringResource(if (song.fromFile) R.string.lyrics_from_file else R.string.lyrics_source)
+
 /** "Lirik tidak tersinkronisasi" label and the text in section-heading size. */
 @Composable
-private fun PlainLyrics(text: String) {
+private fun PlainLyrics(text: String, source: String) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Space.xl),
         verticalArrangement = Arrangement.spacedBy(Space.lg),
     ) {
         Text(stringResource(R.string.lyrics_unsynced), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
         Text(text, style = MyoonType.SectionHeading.copy(lineHeight = MyoonType.SectionHeading.fontSize * 1.625f), color = MyoonColors.TextPrimary)
+        Text(source, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
     }
 }
 
@@ -310,11 +327,22 @@ private fun PlainLyrics(text: String) {
  * scrolling away), fades out, moves and fades back in instead of sliding a long way.
  * While the listener scrolls, the list stops following and picks up again [RESUME_MS] after it
  * comes to rest.
+ *
+ * A line with times for its words waits a little brighter than the others while the light goes
+ * through it, word by word at [wordPosition]. One without them lights up whole.
  */
 @Composable
-private fun SyncedLines(lines: List<LyricLine>, position: State<Long>, modifier: Modifier = Modifier, onSeek: (Long) -> Unit) {
+private fun SyncedLines(
+    lines: List<LyricLine>,
+    position: State<Long>,
+    wordPosition: State<Long>,
+    source: String,
+    modifier: Modifier = Modifier,
+    onSeek: (Long) -> Unit,
+) {
     val shown = remember(lines) { lines.filter { it.text.isNotBlank() } }
     val active by remember(shown) { derivedStateOf { LrcParser.activeIndex(shown, position.value) } }
+    val still = wordsStill()
     val listState = rememberLazyListState()
     var userHold by remember { mutableStateOf(false) }
     // Hidden until the first placement, so the list never shows at the top and then jumps.
@@ -363,10 +391,14 @@ private fun SyncedLines(lines: List<LyricLine>, position: State<Long>, modifier:
         itemsIndexed(shown, key = { i, l -> "$i:${l.timeMs}" }) { i, line ->
             val isActive by remember(i) { derivedStateOf { active == i } }
             val lit = animateFloatAsState(if (isActive) 1f else 0f, tween(LINE_MS), label = "lyricLit")
+            val byWord = line.words.isNotEmpty()
+            val light by remember(line, still) { derivedStateOf { WordLight.of(line, wordPosition.value, still) } }
+            var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
             BasicText(
                 line.text,
                 style = MyoonType.LyricActive,
-                color = { MyoonColors.TextPrimary.copy(alpha = QUIET + (1f - QUIET) * lit.value) },
+                color = { MyoonColors.TextPrimary.copy(alpha = QUIET + ((if (byWord) WAITING else 1f) - QUIET) * lit.value) },
+                onTextLayout = { if (byWord) layout = it },
                 modifier = Modifier
                     // Room for the sung line to grow into.
                     .fillMaxWidth(1f / ACTIVE_SCALE)
@@ -379,9 +411,15 @@ private fun SyncedLines(lines: List<LyricLine>, position: State<Long>, modifier:
                         scaleX = grow
                         scaleY = grow
                         transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        // Asks where the light is only in the line being sung and the one it leaves.
+                        if (byWord && lit.value > 0f) layout?.let { text -> light?.let { drawLit(text, line, it, MyoonColors.TextPrimary, lit.value) } }
                     },
             )
         }
+        item { Text(source, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary) }
     }
 }
 
@@ -424,3 +462,6 @@ private const val LOW_DP = 480
 
 /** Brightness of the lines that are not being sung. */
 private const val QUIET = 0.4f
+
+/** Brightness of the words in the sung line that are still to come. */
+private const val WAITING = 0.5f

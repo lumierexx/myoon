@@ -111,7 +111,9 @@ class AppGraph(private val app: Context) {
         })
     }
     val lyrics by lazy {
-        LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"), sidecar = { deviceMusic.lrcFor(it.id) }, rulesSince = LYRICS_RULES_SINCE)
+        // LRCLIB asks apps to say who they are, and where they can be found.
+        val name = "Myoon/$version (${app.getString(R.string.source_url)})"
+        LyricsRepository(database, LrclibSource(http, name), sidecar = { deviceMusic.lrcFor(it.id) }, rulesSince = LYRICS_RULES_SINCE)
     }
 
     /** Audio is not cached (1.0.1): removes what older versions stored, once, off the main thread. */

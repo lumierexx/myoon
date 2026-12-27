@@ -22,8 +22,8 @@
     <string name="privacy_covers_off">Tidak bisa.</string>
 
     <string name="privacy_lyrics">LRCLIB (lrclib.net)</string>
-    <string name="privacy_lyrics_what">Judul, artis, dan durasi lagu, termasuk lagu dari file di HP, serta nama dan versi aplikasi.</string>
-    <string name="privacy_lyrics_when">Saat Pemutar atau Lirik dibuka dan liriknya belum tersimpan, dan saat kamu mencari lirik lain.</string>
+    <string name="privacy_lyrics_what">Judul, artis, dan durasi lagu, termasuk lagu dari file di HP, serta nama, versi, dan alamat GitHub aplikasi ini.</string>
+    <string name="privacy_lyrics_when">Saat Pemutar atau Lirik dibuka dan liriknya belum tersimpan, sekali lagi untuk waktu tiap kata, dan saat kamu mencari lirik lain.</string>
     <string name="privacy_lyrics_off">Belum ada saklarnya. Selama Pemutar dan Lirik tidak dibuka, tidak ada yang dikirim.</string>
 
     <string name="privacy_github">GitHub</string>

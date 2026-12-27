@@ -68,7 +68,7 @@ class PrivacyPageTest {
         assertEquals(asked, Asked.entries.flatMap { it.permissions.toList() }.toSet())
     }
 
-    /** What the page says about LRCLIB: song, artist and length, and which app asks. */
+    /** What the page says about LRCLIB: song, artist and length, and which app asks. The app's name is checked where it is made. */
     @Test
     fun theLyricsServiceGetsNoMoreThanTold() = runBlocking {
         val sent = mutableListOf<Request>()

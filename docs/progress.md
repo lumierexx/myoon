@@ -807,3 +807,19 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
    - Belum diuji: daftar dan geserannya di HP, juga dengan TalkBack di sana.
 9. **Lirik per kata (riset saja, belum ada kode):** LRCLIB ternyata sudah memuat waktu per kata di jawaban yang sama. Dari 20 lagu terkenal (Indonesia, Korea, Barat), 18 punya. Untuk 13 lagu datanya langsung cocok dengan waktu per baris; 5 lainnya butuh satu pencarian lagi. Ringkasannya di `docs/streaming-research.md`. Menunggu keputusan pengguna.
 10. **Panggung (sketsa saja, belum ada kode):** sketsa empat keadaan, dua pilihan garis cahaya, layar pendek, huruf 2,0, menu pilihan tampilan, dan video gerakan pendek. Menunggu keputusan pengguna.
+
+## 2026-12-27: rilis 1.1.1 dan menuju alpha18
+
+**1.1.1 beta** (112, khusus keamanan) terbit di GitHub sebagai pre-release, dengan APK, arsip sumber, dan `SHA256SUMS`. Ketiganya diunduh ulang dan sama persis dengan yang dibuat di laptop. `SECURITY.md`, `PRIVACY.md`, dan pelaporan celah secara privat ikut dinyalakan. Belum diuji di HP: login di versi itu, dan memperbarui langsung dari 1.1.0.
+
+Di laptop, satu commit per fitur:
+
+1. **Lirik per kata di layar Lirik:** kata menyala dari kiri ke kanan saat dinyanyikan, dengan waktu yang memang tercatat di LRCLIB. Tanpa catatan itu, atau kalau catatannya meragukan, barisnya menyala utuh seperti sebelumnya. Geseran 0,1 detik berlaku untuk kata juga.
+   - Dipakai hanya kalau minimal 85% barisnya mulai dalam 0,5 detik dari waktu per baris di catatan yang sama, dan teksnya memang sama. Per baris juga diperiksa: kata yang waktunya mundur, berdesakan, atau jauh dari awal barisnya membuat baris itu menyala utuh.
+   - Kata yang akhirnya tercatat menyala selama dinyanyikan. Kalau hanya awalnya yang tercatat, kata menyala cepat (0,32 detik) dan tidak ditebak berapa lama ditahan.
+   - Kalau catatan pertama tidak cocok, ada satu pencarian lagi ke LRCLIB. Itu hanya terjadi sekali per lagu, dan baru saat layar Lirik dibuka. Barisnya sudah tampil lebih dulu.
+   - File `.lrc` milik sendiri yang memuat waktu per kata ikut didukung.
+   - "Lirik dari LRCLIB" tertulis setelah baris terakhir. Nama aplikasi yang dikirim ke LRCLIB sekarang memuat alamat GitHub proyek ini, seperti yang mereka minta; halaman Privasi sudah menyebutnya.
+   - Tanpa perubahan database: waktu kata disimpan di tabel lirik yang ada.
+   - Tes: bentuk file (juga yang rusak), aturan cocok, urutan pilihan, simpan dan baca ulang, jumlah pertanyaan, cahaya di layar per kata, dua baris, geseran, dan Mode Ringan. Tesnya gagal kalau aturannya dicabut.
+   - Belum diuji: ketepatannya dengan telinga, dan kelancarannya di HP.
