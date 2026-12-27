@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.drawWithContent
 import com.lumierexx.myoon.ui.components.screenOver
 import com.lumierexx.myoon.ui.components.CoverGlow
 import com.lumierexx.myoon.ui.components.FilterChip
+import com.lumierexx.myoon.ui.theme.IconSize
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -185,7 +186,7 @@ fun LyricsScreen(
         ) {
             Column(pull) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    IconButton48(Symbols.KeyboardArrowDown, stringResource(R.string.lyrics_back), actions::close, iconSize = 24.dp)
+                    IconButton48(Symbols.KeyboardArrowDown, stringResource(R.string.lyrics_back), actions::close, iconSize = IconSize.button)
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         ChangingArtwork(current.artworkUrl, Modifier.size(36.dp), RoundedCornerShape(Radius.sm))
                         val name = rememberSwap(current.shown)
@@ -205,7 +206,7 @@ fun LyricsScreen(
                                 Symbols.Tune,
                                 stringResource(if (fixing) R.string.a11y_lyrics_fix_close else R.string.a11y_lyrics_fix),
                                 { fixing = !fixing },
-                                iconSize = 22.dp,
+                                iconSize = IconSize.button,
                                 tint = if (fixing) MyoonColors.TextPrimary else MyoonColors.TextSecondary,
                             )
                         }

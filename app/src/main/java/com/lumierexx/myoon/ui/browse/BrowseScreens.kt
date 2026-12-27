@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -51,6 +52,7 @@ import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.AskAgainOnNewConnection
 import com.lumierexx.myoon.ui.components.IconButton48
+import com.lumierexx.myoon.ui.components.LoadingSongs
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PillButton
 import com.lumierexx.myoon.ui.components.PillStyle
@@ -66,6 +68,7 @@ import com.lumierexx.myoon.ui.components.isOfConnection
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberCoverAccent
 import com.lumierexx.myoon.ui.library.trackMenu
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -223,8 +226,8 @@ internal fun PageFrame(artworkUrl: String?, bottomPadding: Dp, modifier: Modifie
 
 @Composable
 internal fun PageTop(onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg, bottom = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-        IconButton48(Symbols.ArrowBack, stringResource(R.string.action_back), onBack, iconSize = 24.dp)
+    Column(Modifier.padding(horizontal = Space.page).padding(vertical = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        IconButton48(Symbols.ArrowBack, stringResource(R.string.action_back), onBack, Modifier.offset(x = -Space.md), iconSize = IconSize.button, tint = MyoonColors.TextPrimary)
         content()
     }
 }
@@ -286,12 +289,7 @@ private fun LazyListScope.songsState(page: BrowsePage, actions: BrowseActions, l
                 )
             }
             PageSongs.Empty -> StatePanel(Symbols.MusicNote, stringResource(emptyTitle), stringResource(emptyBody), Modifier.padding(horizontal = Space.page))
-            else -> Text(
-                stringResource(loading),
-                style = MyoonType.ArtistName,
-                color = MyoonColors.TextSecondary,
-                modifier = Modifier.padding(horizontal = Space.page).padding(top = Space.xl),
-            )
+            else -> LoadingSongs(stringResource(loading), Modifier.padding(top = Space.sm))
         }
     }
 }

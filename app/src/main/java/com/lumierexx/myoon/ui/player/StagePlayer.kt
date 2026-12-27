@@ -215,7 +215,7 @@ private fun BoxScope.Words(ui: PlayerUi, song: SongLyrics?, waiting: Boolean, si
     ) {
         Text(current.shown.title, style = sizes.line, color = MyoonColors.TextPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.androidxHeading())
         Box(Modifier.defaultMinSize(48.dp, 48.dp).opensArtist(ui)) {
-            OneLine(current.shown.artist, sizes.artist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = 6.dp))
+            OneLine(current.shown.artist, sizes.artist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = Space.sm))
         }
     }
 }
@@ -223,7 +223,7 @@ private fun BoxScope.Words(ui: PlayerUi, song: SongLyrics?, waiting: Boolean, si
 /** Title and artist beside the controls, or above them with very large text. */
 @Composable
 private fun Foot(ui: PlayerUi, showTitle: Boolean, stacked: Boolean) {
-    Column(Modifier.padding(start = ENDS - INSET, end = 18.dp)) {
+    Column(Modifier.padding(start = ENDS - INSET, end = Space.lg)) {
         if (stacked) {
             if (showTitle) SmallTitles(ui, Modifier.fillMaxWidth())
             PlayerControls(ui, Modifier.fillMaxWidth().padding(top = Space.md), ControlSize.Small)
@@ -249,7 +249,7 @@ private fun SmallTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
             .opensArtist(ui)
             .heightIn(min = 48.dp)
             .padding(horizontal = INSET, vertical = Space.xs),
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterVertically),
     ) {
         OneLine(song.shown.title, MyoonType.StageTitle, MyoonColors.TextPrimary, Modifier.androidxHeading())
         OneLine(song.shown.artist, MyoonType.ArtistName, MyoonColors.TextPrimary.copy(alpha = 0.72f))

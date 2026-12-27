@@ -43,6 +43,7 @@ import com.lumierexx.myoon.ui.components.PressScale
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.pressSelectable
 import com.lumierexx.myoon.ui.components.rememberNeon
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -64,8 +65,8 @@ internal fun LookPicker(look: PlayerLook, artworkUrl: String?, modifier: Modifie
                 Box(Modifier.size(108.dp, 150.dp).clip(RoundedCornerShape(Radius.cover))) {
                     LookPicture(option, artworkUrl)
                     if (chosen) {
-                        Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).background(MyoonColors.Primary, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Symbols.Check, null, tint = MyoonColors.OnPrimary, modifier = Modifier.size(16.dp))
+                        Box(Modifier.align(Alignment.TopEnd).padding(Space.sm).size(24.dp).background(MyoonColors.Primary, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Symbols.Check, null, tint = MyoonColors.OnPrimary, modifier = Modifier.size(IconSize.inline))
                         }
                     }
                 }

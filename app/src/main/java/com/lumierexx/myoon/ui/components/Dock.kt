@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.util.lerp
+import com.lumierexx.myoon.ui.theme.IconSize
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -258,7 +259,7 @@ fun MiniPlayer(
                 icon = if (state.isPlaying || state.isWaiting) Symbols.PauseFilled else Symbols.PlayArrowFilled,
                 contentDescription = stringResource(if (state.isPlaying || state.isWaiting) R.string.action_pause else R.string.action_play),
                 onClick = onTogglePlay,
-                iconSize = 24.dp,
+                iconSize = IconSize.button,
                 tint = MyoonColors.TextPrimary,
                 animateIcon = true,
             )
@@ -267,7 +268,7 @@ fun MiniPlayer(
                 contentDescription = stringResource(R.string.action_next),
                 onClick = onNext,
                 haptic = true,
-                iconSize = 24.dp,
+                iconSize = IconSize.button,
                 tint = MyoonColors.TextSecondary,
             )
         }

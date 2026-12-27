@@ -61,6 +61,7 @@ import com.lumierexx.myoon.ui.components.rememberPressSource
 import com.lumierexx.myoon.ui.library.MyoonSheet
 import com.lumierexx.myoon.ui.library.SheetFrame
 import com.lumierexx.myoon.ui.library.SheetRow
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -88,7 +89,7 @@ internal fun LyricsFix(song: SongLyrics, actions: LyricsActions, modifier: Modif
     ) {
         if (song.lyrics is Lyrics.Synced) {
             Row(
-                Modifier.background(MyoonColors.SurfaceElevated, RoundedCornerShape(28.dp)).padding(Space.xs),
+                Modifier.background(MyoonColors.SurfaceElevated, RoundedCornerShape(Radius.capsule)).padding(Space.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
@@ -215,7 +216,7 @@ private fun OptionRow(option: LyricsOption, chosen: Boolean, onClick: () -> Unit
             Text(option.opening, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             OneLine(about, MyoonType.ArtistName, MyoonColors.TextSecondary)
         }
-        if (chosen) Icon(Symbols.Check, null, tint = MyoonColors.TextPrimary, modifier = Modifier.size(20.dp))
+        if (chosen) Icon(Symbols.Check, null, tint = MyoonColors.TextPrimary, modifier = Modifier.size(IconSize.inline))
     }
 }
 

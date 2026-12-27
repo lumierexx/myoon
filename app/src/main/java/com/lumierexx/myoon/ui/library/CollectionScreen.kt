@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import com.lumierexx.myoon.ui.components.LoadingSongs
 import com.lumierexx.myoon.ui.components.PagePile
 import com.lumierexx.myoon.ui.components.PageStack
 import com.lumierexx.myoon.ui.components.shown
@@ -79,6 +80,7 @@ import com.lumierexx.myoon.ui.components.filterSwap
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberFilterSwap
 import com.lumierexx.myoon.ui.components.under
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -231,7 +233,7 @@ fun CollectionScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.xs),
                     ) {
-                        Icon(Symbols.SwapVert, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Symbols.SwapVert, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(IconSize.inline))
                         Text(sortLabel, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
                     }
                     Spacer(Modifier.weight(1f))
@@ -418,7 +420,7 @@ private fun CollectionSearchField(field: TextFieldState, modifier: Modifier = Mo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.padding(start = Space.sm).size(20.dp))
+        Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.padding(start = Space.sm).size(IconSize.inline))
         val focus = LocalFocusManager.current
         BasicTextField(
             state = field,
@@ -439,7 +441,7 @@ private fun CollectionSearchField(field: TextFieldState, modifier: Modifier = Mo
             },
         )
         if (field.text.isNotEmpty()) {
-            IconButton48(Symbols.Close, stringResource(R.string.collection_search_clear), { field.clearText() }, iconSize = 18.dp)
+            IconButton48(Symbols.Close, stringResource(R.string.collection_search_clear), { field.clearText() }, iconSize = IconSize.inline)
         }
     }
 }
@@ -529,7 +531,7 @@ private fun ListCard(card: Card, onClick: () -> Unit) {
         val art = Modifier.size(56.dp)
         when (card) {
             is Card.Liked -> Box(art.background(MyoonColors.SurfaceElevated, shape), contentAlignment = Alignment.Center) {
-                Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(22.dp))
+                Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(IconSize.button))
             }
             is Card.History -> Artwork(card.artworkUrl, art, shape)
             is Card.OfPlaylist -> PlaylistCover(card.playlist.artworks, art, shape)
@@ -611,7 +613,7 @@ internal fun AccountArt(p: AccountPlaylist, modifier: Modifier) {
     val shape = RoundedCornerShape(Radius.cover)
     if (p.id == AccountCatalog.LIKED || p.artworkUrl == null) {
         Box(modifier.background(MyoonColors.SurfaceElevated, shape), contentAlignment = Alignment.Center) {
-            Icon(if (p.id == AccountCatalog.LIKED) Symbols.FavoriteFilled else Symbols.QueueMusic, null, tint = MyoonColors.Primary, modifier = Modifier.size(22.dp))
+            Icon(if (p.id == AccountCatalog.LIKED) Symbols.FavoriteFilled else Symbols.QueueMusic, null, tint = MyoonColors.Primary, modifier = Modifier.size(IconSize.button))
         }
     } else {
         Artwork(p.artworkUrl, modifier, shape)
@@ -619,11 +621,7 @@ internal fun AccountArt(p: AccountPlaylist, modifier: Modifier) {
 }
 
 @Composable
-internal fun AccountLoading() {
-    Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.CircularProgressIndicator(color = MyoonColors.Primary)
-    }
-}
+internal fun AccountLoading() = LoadingSongs(stringResource(R.string.browse_loading))
 
 @Composable
 internal fun AccountFailed(problem: AccountProblem, onRetry: () -> Unit) {

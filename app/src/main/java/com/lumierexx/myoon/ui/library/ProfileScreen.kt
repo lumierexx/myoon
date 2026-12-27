@@ -51,6 +51,7 @@ import com.lumierexx.myoon.ui.components.pressScale
 import com.lumierexx.myoon.ui.components.pressToggleable
 import com.lumierexx.myoon.ui.components.rememberPressSource
 import com.lumierexx.myoon.ui.components.screenOver
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
@@ -182,7 +183,7 @@ private fun AccountCard(account: AccountUi, onSignIn: () -> Unit, onSignOut: () 
 @Composable
 private fun AccountPhoto(url: String?) {
     Box(Modifier.size(48.dp).background(MyoonColors.SurfaceElevated, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(Symbols.Person, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
+        Icon(Symbols.Person, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(IconSize.button))
         if (url != null) {
             coil3.compose.AsyncImage(
                 model = com.lumierexx.myoon.core.model.Covers.sized(url, 144),
@@ -234,7 +235,7 @@ internal fun ToggleRow(icon: ImageVector, title: String, subtitle: String, on: B
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Icon(icon, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(IconSize.button))
         Column(Modifier.weight(1f)) {
             Text(title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
             Text(subtitle, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
@@ -256,7 +257,7 @@ internal fun SettingRow(icon: ImageVector, title: String, subtitle: String?, onC
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Icon(icon, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(IconSize.button))
         Column(Modifier.weight(1f)) {
             Text(title, style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
             if (subtitle != null) Text(subtitle, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)

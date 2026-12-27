@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -73,10 +72,10 @@ import com.lumierexx.myoon.ui.components.AccountButton
 import com.lumierexx.myoon.ui.components.AskAgainOnNewConnection
 import com.lumierexx.myoon.ui.components.FilterChip
 import com.lumierexx.myoon.ui.components.IconButton48
+import com.lumierexx.myoon.ui.components.LoadingSongs
 import com.lumierexx.myoon.ui.components.PageHeader
 import com.lumierexx.myoon.ui.components.PressScale
 import com.lumierexx.myoon.ui.components.SectionHeading
-import com.lumierexx.myoon.ui.components.SkeletonBlock
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
@@ -84,10 +83,10 @@ import com.lumierexx.myoon.ui.components.failureText
 import com.lumierexx.myoon.ui.components.isOfConnection
 import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.library.trackMenu
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
-import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 
 /** Cari: graphite search field, then history, suggestions, results or a state panel. */
@@ -158,7 +157,7 @@ fun SearchScreen(
             when (val c = state.content) {
                 is SearchContent.History -> history(c.items, submit, onRemoveHistory, onClearHistory)
                 is SearchContent.Suggestions -> suggestions(c.items, submit)
-                SearchContent.Loading -> item(key = "loading") { LoadingSkeleton() }
+                SearchContent.Loading -> item(key = "loading") { LoadingSongs(stringResource(R.string.search_loading)) }
                 is SearchContent.Results -> results(c.tracks, currentTrackId, onPlay)
                 is SearchContent.Items -> catalogItems(c.items, onOpen)
                 SearchContent.Empty -> item(key = "empty") {
@@ -203,7 +202,7 @@ private fun SearchField(field: TextFieldState, onSubmit: () -> Unit, onVoice: (S
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.padding(start = Space.sm).size(20.dp))
+        Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.padding(start = Space.sm).size(IconSize.inline))
         // The design's <input> keeps its own 12 dp inline padding.
         Box(Modifier.weight(1f).padding(horizontal = Space.md, vertical = Space.md), contentAlignment = Alignment.CenterStart) {
             if (field.text.isEmpty()) {
@@ -279,10 +278,10 @@ private fun LazyListScope.history(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
-                    Icon(Symbols.History, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+                    Icon(Symbols.History, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(IconSize.inline))
                     Text(q, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton48(Symbols.Close, stringResource(R.string.search_history_remove, q), { onRemove(q) }, iconSize = 18.dp)
+                IconButton48(Symbols.Close, stringResource(R.string.search_history_remove, q), { onRemove(q) }, iconSize = IconSize.inline)
             }
         }
     }
@@ -304,7 +303,7 @@ private fun LazyListScope.suggestions(items: List<String>, onPick: (String) -> U
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.md),
             ) {
-                Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+                Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(IconSize.inline))
                 Text(q, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -324,31 +323,6 @@ private fun LazyListScope.results(
                 isCurrent = t.id.value == currentTrackId,
                 menu = trackMenu(t),
             )
-        }
-    }
-}
-
-/** Loading skeleton: a 48 dp bar and two placeholder rows, pulsing. */
-@Composable
-private fun LoadingSkeleton() {
-    val label = stringResource(R.string.search_loading)
-    Column(
-        Modifier.padding(horizontal = Space.page).semantics { contentDescription = label },
-        verticalArrangement = Arrangement.spacedBy(Space.md),
-    ) {
-        SkeletonBlock(Modifier.fillMaxWidth().height(48.dp), RoundedCornerShape(Radius.cover))
-        repeat(2) { i ->
-            Row(
-                Modifier.padding(vertical = Space.sm),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.md),
-            ) {
-                SkeletonBlock(Modifier.size(56.dp), RoundedCornerShape(Radius.cover))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.66f else 0.75f).height(16.dp), RoundedCornerShape(Radius.sm))
-                    SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.5f else 0.33f).height(12.dp), RoundedCornerShape(Radius.sm))
-                }
-            }
         }
     }
 }

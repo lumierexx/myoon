@@ -49,12 +49,20 @@ object Space {
     val x3l = 48.dp
 }
 
+/** Icons: beside text or inside a row, and buttons that stand by themselves. Pemutar's own controls are larger. */
+object IconSize {
+    val inline = 20.dp
+    val button = 24.dp
+}
+
 /** Corner radii: one for covers, one for cards. Buttons and chips are pills. */
 object Radius {
     /** Press highlight of rows and text lines, never a visible surface. */
     val sm = 8.dp
     val cover = 12.dp
     val card = 24.dp
+    /** A capsule of 56 dp that keeps its shape when large text makes it higher. */
+    val capsule = 28.dp
 }
 
 private val MyoonScheme = darkColorScheme(

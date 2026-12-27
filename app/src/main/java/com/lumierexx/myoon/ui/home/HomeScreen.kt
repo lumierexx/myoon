@@ -79,6 +79,7 @@ import com.lumierexx.myoon.ui.library.LibraryUiState
 import com.lumierexx.myoon.ui.library.LocalLibrary
 import com.lumierexx.myoon.ui.library.PlaylistCover
 import com.lumierexx.myoon.ui.library.trackMenu
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -322,11 +323,11 @@ private fun QuickTileView(tile: QuickTile, modifier: Modifier, onClick: () -> Un
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         val art = Modifier.size(52.dp)
-        val flat = RoundedCornerShape(0.dp)
+        val flat = RectangleShape
         val title = when (tile) {
             QuickTile.Liked -> {
                 Box(art.background(MyoonColors.SurfaceElevated), contentAlignment = Alignment.Center) {
-                    Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(22.dp))
+                    Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(IconSize.button))
                 }
                 stringResource(R.string.liked_songs)
             }
@@ -421,7 +422,7 @@ private fun FeaturedCard(artist: FavoriteArtist, track: Track, liked: Boolean, m
                         Symbols.PlayArrowFilled,
                         playLabel,
                         onPlay,
-                        iconSize = 24.dp,
+                        iconSize = IconSize.button,
                         tint = MyoonColors.OnPrimary,
                         background = Modifier.background(MyoonColors.Primary, CircleShape),
                     )
@@ -534,6 +535,6 @@ private fun RecapCard(playlist: AccountPlaylist, onOpen: () -> Unit, modifier: M
             OneLine(stringResource(R.string.home_recap_title), MyoonType.SongTitle, MyoonColors.TextPrimary)
             OneLine(playlist.name, MyoonType.ArtistName, MyoonColors.TextSecondary)
         }
-        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
+        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(IconSize.inline))
     }
 }

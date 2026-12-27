@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import androidx.compose.ui.graphics.RectangleShape
 import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.LocalIndication
 import com.lumierexx.myoon.ui.components.pressScale
@@ -77,6 +78,7 @@ import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.ui.components.Symbols
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -144,7 +146,7 @@ fun PlaylistCover(artworks: List<String>, modifier: Modifier, shape: Shape) {
         Column(Modifier.fillMaxSize().clip(shape)) {
             for (r in 0..1) {
                 Row(Modifier.weight(1f)) {
-                    for (c in 0..1) Artwork(artworks[r * 2 + c], Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp))
+                    for (c in 0..1) Artwork(artworks[r * 2 + c], Modifier.weight(1f).fillMaxSize(), RectangleShape)
                 }
             }
         }
@@ -179,7 +181,7 @@ fun SheetFrame(title: String, onClose: () -> Unit, content: @Composable () -> Un
         Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(MyoonColors.SurfaceElevated, CircleShape))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, modifier = Modifier.weight(1f))
-            IconButton48(Symbols.Close, stringResource(R.string.close_sheet), onClose, iconSize = 22.dp)
+            IconButton48(Symbols.Close, stringResource(R.string.close_sheet), onClose, iconSize = IconSize.button)
         }
         content()
     }
@@ -197,7 +199,7 @@ fun SheetRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Strin
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(IconSize.inline))
         Text(label, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary)
     }
 }

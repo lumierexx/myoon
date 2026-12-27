@@ -6,8 +6,11 @@ import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import coil3.compose.AsyncImagePainter
 import coil3.decode.DataSource
+import com.lumierexx.myoon.ui.theme.IconSize
 import kotlin.math.roundToInt
 import com.lumierexx.myoon.core.discover.CoverCrop
 import coil3.request.ImageRequest
@@ -155,7 +158,7 @@ fun HeaderButton(icon: ImageVector, contentDescription: String, onClick: () -> U
     contentDescription = contentDescription,
     onClick = onClick,
     modifier = modifier,
-    iconSize = 22.dp,
+    iconSize = IconSize.button,
     tint = MyoonColors.TextPrimary,
     background = Modifier.background(MyoonColors.Card, CircleShape),
 )
@@ -169,7 +172,7 @@ fun AccountButton(onClick: () -> Unit, modifier: Modifier = Modifier) = Box(modi
     val news = LocalProfileNews.current
     HeaderButton(Symbols.Person, stringResource(if (news) R.string.action_account_news else R.string.action_account), onClick)
     // On the edge of the round button.
-    if (news) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(8.dp).background(MyoonColors.TextPrimary, CircleShape))
+    if (news) Box(Modifier.align(Alignment.TopEnd).padding(Space.xs).size(8.dp).background(MyoonColors.TextPrimary, CircleShape))
 }
 
 /** Top of a page opened from another one: back, and the page's one large title under it. */
@@ -181,8 +184,8 @@ fun BackHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier)
             Symbols.ArrowBack,
             stringResource(R.string.action_back),
             onBack,
-            Modifier.padding(start = Space.page - 12.dp),
-            iconSize = 24.dp,
+            Modifier.padding(start = Space.page - Space.md),
+            iconSize = IconSize.button,
             tint = MyoonColors.TextPrimary,
         )
         Text(
@@ -376,7 +379,7 @@ private fun CoverTile(modifier: Modifier, shape: Shape, missing: Boolean, pictur
         .clearAndSetSemantics { },
     contentAlignment = Alignment.Center,
 ) {
-    if (missing) Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(20.dp))
+    if (missing) Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(IconSize.inline))
     picture()
 }
 
@@ -499,7 +502,7 @@ fun PillButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterHorizontally),
     ) {
-        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(IconSize.inline))
         Text(text, style = MyoonType.LabelMd, color = fg)
     }
 }
@@ -530,16 +533,36 @@ fun StatePanel(
     }
 }
 
-/** `animate-pulse` skeleton block. */
+/** Songs on their way: rows of the size and shape of [TrackRow], so nothing moves when they arrive. */
+@Composable
+fun LoadingSongs(label: String, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = Space.page).semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite }) {
+        listOf(0.66f to 0.40f, 0.52f to 0.33f, 0.74f to 0.45f, 0.45f to 0.36f, 0.60f to 0.30f).forEach { (title, artist) ->
+            Row(
+                Modifier.heightIn(min = 64.dp).padding(vertical = Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                SkeletonBlock(Modifier.size(56.dp), RoundedCornerShape(Radius.cover))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    SkeletonBlock(Modifier.fillMaxWidth(title).height(Space.lg), RoundedCornerShape(Radius.sm))
+                    SkeletonBlock(Modifier.fillMaxWidth(artist).height(Space.md), RoundedCornerShape(Radius.sm))
+                }
+            }
+        }
+    }
+}
+
+/** A place that is still being filled; breathes slowly. */
 @Composable
 fun SkeletonBlock(modifier: Modifier, shape: Shape) {
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+    val pulse = rememberInfiniteTransition(label = "pulse").animateFloat(
         initialValue = 1f,
         targetValue = 0.5f,
         animationSpec = infiniteRepeatable(tween(1_000), RepeatMode.Reverse),
         label = "alpha",
     )
-    Box(modifier.alpha(pulse).background(MyoonColors.Card, shape))
+    Box(modifier.graphicsLayer { alpha = pulse.value }.background(MyoonColors.Card, shape))
 }
 
 /** Text style helper for single-line labels. */

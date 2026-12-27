@@ -761,8 +761,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     .notDrawnWhile(underPlayer)
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp)
+                    .padding(horizontal = Space.md)
+                    .padding(bottom = Space.md)
                     .widthIn(max = 369.dp)
                     .fillMaxWidth()
                     .onSizeChanged { dockPx = it.height },

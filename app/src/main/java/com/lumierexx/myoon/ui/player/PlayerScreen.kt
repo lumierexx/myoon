@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.components.Leaving
 import androidx.compose.runtime.key
@@ -245,7 +246,7 @@ private fun TimerList(active: SleepTimer?, onPick: (SleepTimerOption) -> Unit) {
                     color = MyoonColors.TextPrimary,
                     modifier = Modifier.weight(1f),
                 )
-                if (active?.option == option) Icon(Symbols.Check, null, tint = MyoonColors.Primary, modifier = Modifier.size(20.dp))
+                if (active?.option == option) Icon(Symbols.Check, null, tint = MyoonColors.Primary, modifier = Modifier.size(IconSize.inline))
             }
         }
     }

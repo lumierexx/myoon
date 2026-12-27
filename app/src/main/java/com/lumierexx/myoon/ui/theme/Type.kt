@@ -61,6 +61,8 @@ object MyoonType {
     val BodyMd = style(14, 20, 400, 0.0)
     val ArtistName = style(13, 18, 400, 0.0)
     val LabelMd = style(12, 16, 500, 0.1)
+    /** Names under the dock's icons. */
+    val TabLabel = style(13, 16, 600, 0.1)
     val MetaSm = style(11, 14, 500, 0.2)
 
     /** Durations use tabular figures. */

@@ -96,7 +96,7 @@ fun NotSuggestedScreen(entries: List<Unwanted>, onAllow: (Unwanted) -> Unit, onB
 
 @Composable
 private fun Entry(name: String, about: String, onAllow: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Space.page, end = Space.page - 12.dp).padding(vertical = Space.sm),
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Space.page, end = Space.page - Space.md).padding(vertical = Space.sm),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(Space.md),
 ) {

@@ -8,13 +8,13 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
+import com.lumierexx.myoon.ui.theme.IconSize
 import kotlin.math.roundToInt
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -85,9 +85,6 @@ import kotlinx.coroutines.launch
  * phase, so dragging does not recompose the dock. TalkBack still selects the items
  * themselves; animations follow the system animation scale.
  */
-/** Tab labels: semi-bold, a size up from meta text, as in the reference photos. */
-private val TabLabel = MyoonType.LabelMd.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
-
 /** Unselected items: light grey, readable on the dark dock glass. */
 private val TabIdle = Color(0xFFB4B4BA)
 
@@ -235,15 +232,15 @@ fun NavPill(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterVertically),
                 ) {
-                    Icon(if (active) tab.activeIcon else tab.icon, null, tint = fg, modifier = Modifier.size(24.dp))
+                    Icon(if (active) tab.activeIcon else tab.icon, null, tint = fg, modifier = Modifier.size(IconSize.button))
                     // Shrinks only when the label would not fit (narrow phone with large font).
                     BasicText(
                         stringResource(tab.label),
-                        style = TabLabel,
+                        style = MyoonType.TabLabel,
                         color = { fg },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = TabLabel.fontSize, stepSize = 0.5.sp),
+                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MyoonType.TabLabel.fontSize, stepSize = 0.5.sp),
                     )
                 }
             }

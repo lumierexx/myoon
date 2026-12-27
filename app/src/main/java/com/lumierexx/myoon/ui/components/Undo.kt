@@ -24,11 +24,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 
 /** Something just taken out of a list: what is said about it, and how it comes back. */
@@ -50,7 +50,7 @@ fun UndoCapsule(offer: UndoOffer?, modifier: Modifier = Modifier) {
         val said = last ?: return@AnimatedVisibility
         Row(
             Modifier
-                .background(MyoonColors.SurfaceElevated, RoundedCornerShape(28.dp))
+                .background(MyoonColors.SurfaceElevated, RoundedCornerShape(Radius.capsule))
                 .padding(start = Space.page, end = Space.xs, top = Space.xs, bottom = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.md),

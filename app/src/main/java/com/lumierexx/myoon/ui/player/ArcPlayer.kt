@@ -81,7 +81,7 @@ internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifi
                 CoverShade(ui, Edge, dims = true)
             }
             PlayerTopButtons(ui)
-            ScrubTime(ui, Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp))
+            ScrubTime(ui, Modifier.align(Alignment.BottomCenter).padding(bottom = Space.x2l))
             // Below the ends of the arc, low enough that wide times clear it too.
             Row(
                 Modifier

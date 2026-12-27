@@ -60,6 +60,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -260,7 +261,7 @@ private fun MenuRow(item: MenuItem, onClick: () -> Unit) {
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        item.icon?.let { Icon(it, null, tint = item.tint ?: MyoonColors.TextPrimary, modifier = Modifier.size(22.dp)) }
+        item.icon?.let { Icon(it, null, tint = item.tint ?: MyoonColors.TextPrimary, modifier = Modifier.size(IconSize.button)) }
         Text(
             item.label,
             style = MyoonType.BodyMd,

@@ -59,6 +59,7 @@ import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberReduceMotion
 import com.lumierexx.myoon.ui.library.PlaylistNameDialog
 import com.lumierexx.myoon.ui.library.SheetRow
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -162,7 +163,7 @@ internal fun QueueList(
                             OneLine(name.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
                         }
                     }
-                    IconButton48(Symbols.Close, stringResource(R.string.queue_remove, name.title), { actions.removeQueueItem(i) }, iconSize = 18.dp)
+                    IconButton48(Symbols.Close, stringResource(R.string.queue_remove, name.title), { actions.removeQueueItem(i) }, iconSize = IconSize.inline)
                 }
             }
         }

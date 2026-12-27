@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -93,6 +92,7 @@ import com.lumierexx.myoon.ui.components.pressClickable
 import com.lumierexx.myoon.ui.components.rememberNeon
 import com.lumierexx.myoon.ui.components.rememberReduceMotion
 import com.lumierexx.myoon.ui.components.rememberSwap
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -195,10 +195,10 @@ internal fun PlayerTopButtons(ui: PlayerUi, modifier: Modifier = Modifier, heart
     Row(modifier.fillMaxWidth().then(ui.controls).statusBarsPadding().padding(horizontal = Space.page, vertical = Space.xs), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
         @Composable
         fun button(icon: ImageVector, label: Int, onClick: () -> Unit) =
-            IconButton48(icon, stringResource(label), onClick, iconSize = 24.dp, tint = MyoonColors.TextPrimary, background = SmokeOnCover)
+            IconButton48(icon, stringResource(label), onClick, iconSize = IconSize.button, tint = MyoonColors.TextPrimary, background = SmokeOnCover)
         button(Symbols.KeyboardArrowDown, R.string.action_close_player, ui.actions::close)
         Spacer(Modifier.weight(1f))
-        if (heart) LikeButton(ui, iconSize = 24.dp, smoke = true)
+        if (heart) LikeButton(ui, iconSize = IconSize.button, smoke = true)
         button(Symbols.MoreVert, R.string.action_song_options, ui.onOptions)
     }
 }
@@ -226,10 +226,10 @@ internal fun SongTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
                     .defaultMinSize(48.dp, 48.dp)
                     .opensArtist(ui),
             ) {
-                OneLine(listOfNotNull(name.artist.ifBlank { null }, song.album?.ifBlank { null }).joinToString(" · "), MyoonType.PlayerArtist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = 2.dp))
+                OneLine(listOfNotNull(name.artist.ifBlank { null }, song.album?.ifBlank { null }).joinToString(" · "), MyoonType.PlayerArtist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = Space.xs))
             }
         }
-        LikeButton(ui, iconSize = 26.dp)
+        LikeButton(ui, iconSize = IconSize.button)
     }
 }
 
@@ -360,8 +360,8 @@ internal fun PlayerCapsule(ui: PlayerUi, height: Dp, modifier: Modifier = Modifi
     ) {
         playerSwitches(ui).forEach { switch ->
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                IconButton48(switch.icon, switch.description, switch.onClick, iconSize = 22.dp, tint = if (switch.on) MyoonColors.TextPrimary else MyoonColors.TextSecondary, haptic = switch.toggles)
-                if (switch.on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(4.dp).background(MyoonColors.TextPrimary, CircleShape))
+                IconButton48(switch.icon, switch.description, switch.onClick, iconSize = IconSize.button, tint = if (switch.on) MyoonColors.TextPrimary else MyoonColors.TextSecondary, haptic = switch.toggles)
+                if (switch.on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = Space.xs).size(4.dp).background(MyoonColors.TextPrimary, CircleShape))
             }
         }
     }
@@ -387,10 +387,10 @@ internal fun PlayerSwitches(ui: PlayerUi, onLeave: () -> Unit, modifier: Modifie
                     // Names in very large letters keep apart, and go on in another row.
                     .padding(horizontal = Space.xs),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 Box(Modifier.size(48.dp).background(if (switch.on) MyoonColors.Primary else MyoonColors.SurfaceElevated, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(switch.icon, null, tint = if (switch.on) MyoonColors.OnPrimary else MyoonColors.TextPrimary, modifier = Modifier.size(22.dp))
+                    Icon(switch.icon, null, tint = if (switch.on) MyoonColors.OnPrimary else MyoonColors.TextPrimary, modifier = Modifier.size(IconSize.button))
                 }
                 Text(stringResource(switch.label), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary, modifier = Modifier.clearAndSetSemantics { })
             }

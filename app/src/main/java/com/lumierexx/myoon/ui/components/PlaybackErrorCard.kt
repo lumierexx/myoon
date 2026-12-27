@@ -18,9 +18,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -57,7 +57,7 @@ fun PlaybackErrorCard(
             .semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Assertive },
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Icon(text.icon, null, tint = MyoonColors.Error, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+        Icon(text.icon, null, tint = MyoonColors.Error, modifier = Modifier.padding(top = Space.xs).size(IconSize.inline))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(stringResource(text.title), style = MyoonType.SongTitle, color = MyoonColors.TextPrimary)
             Text(stringResource(if (autoResume && reason == Reason.NETWORK) R.string.fail_network_auto else text.body), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
@@ -68,6 +68,6 @@ fun PlaybackErrorCard(
                 horizontalPadding = Space.lg,
             )
         }
-        IconButton48(Symbols.Close, stringResource(R.string.action_dismiss), onDismiss, iconSize = 18.dp)
+        IconButton48(Symbols.Close, stringResource(R.string.action_dismiss), onDismiss, iconSize = IconSize.inline)
     }
 }
