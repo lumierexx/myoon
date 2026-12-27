@@ -876,3 +876,7 @@ Fitur tetap dikunci. Sepuluh perbaikan, satu commit masing-masing.
 
 **APK:** 1.2.0-alpha20 (139), dibangun di laptop. Tidak ada izin baru, library baru, atau perubahan database (skema 7).
 - Hasil akhir: 652 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
+- **Di HP uji (Android 16):** dipasang di atas alpha19 dengan data asli. Suka, playlist, riwayat, antrean, dan pengaturan sama sebelum dan sesudah. Tidak ada crash yang terlihat.
+  - Direkam dengan langkah yang sama di kedua versi. Ganti lagu: sampul, judul, dan warna selesai bersama dalam sekitar 0,43 detik; di alpha19 judul baru menyusul sekitar 0,7 detik setelah gerakan mulai. Pindah menu tidak lagi meredup, dan Panggung ke Busur berubah bertahap.
+  - Frame tersendat, alpha19 (dua putaran) lalu alpha20 (satu putaran): menu 2,6% dan 2,1%, lalu 3,0%; halaman 5,2% dan 4,7%, lalu 5,1%; gulir 2,6% dan 2,7%, lalu 2,6%.
+  - Belum selesai: CPU saat lagu diputar, TalkBack, font 2x, dan Mode Ringan di HP.

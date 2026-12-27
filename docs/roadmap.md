@@ -29,4 +29,4 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 G | Hemat data, kabar versi baru, halaman privasi, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai dan diuji di HP (alpha17 dan alpha19, Hemat data oleh pengguna), kecuali kabar versi baru |
 | 1.2 F2L | Lirik per kata | Selesai; diuji pengguna di HP (alpha19) |
 | 1.2 F2C | Tampilan Pemutar kedua, "Panggung", dan pemilihnya di ⋮ | Selesai; diuji pengguna di HP (alpha19) |
-| 1.2 H | Polesan: satu aturan gerak, perpindahan tanpa kedip, playlist sebagai halaman, Profil ringkas, satu set ukuran | Selesai di laptop (alpha20); belum diuji di HP |
+| 1.2 H | Polesan: satu aturan gerak, perpindahan tanpa kedip, playlist sebagai halaman, Profil ringkas, satu set ukuran | Terpasang di HP (alpha20), gerakan direkam dan dibandingkan; CPU dan TalkBack di HP belum |
