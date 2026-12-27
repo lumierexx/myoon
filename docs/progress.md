@@ -880,3 +880,32 @@ Fitur tetap dikunci. Sepuluh perbaikan, satu commit masing-masing.
   - Direkam dengan langkah yang sama di kedua versi. Ganti lagu: sampul, judul, dan warna selesai bersama dalam sekitar 0,43 detik; di alpha19 judul baru menyusul sekitar 0,7 detik setelah gerakan mulai. Pindah menu tidak lagi meredup, dan Panggung ke Busur berubah bertahap.
   - Frame tersendat, alpha19 (dua putaran) lalu alpha20 (satu putaran): menu 2,6% dan 2,1%, lalu 3,0%; halaman 5,2% dan 4,7%, lalu 5,1%; gulir 2,6% dan 2,7%, lalu 2,6%.
   - Belum selesai: CPU saat lagu diputar, TalkBack, font 2x, dan Mode Ringan di HP.
+  - Masih terlihat: satu frame nyaris kosong dari Antrean ke Lirik, dan panel ⋮ Pemutar hilang tiba-tiba saat tampilan dipilih. Keduanya diperbaiki di alpha21.
+
+## 2026-12-27: alpha21, putaran polesan terakhir
+
+1. **Antrean dan Lirik:** yang baru muncul selagi yang lama memudar. Frame kosong di antaranya hilang.
+2. **Panel dari bawah** (⋮ Pemutar, timer, tambah ke playlist, jangan sarankan lagi, pilih lirik) selalu turun keluar, juga saat ditutup dari dalam. Selama turun tidak menerima ketukan.
+3. **Chip di Koleksi dan Beranda:** isi baru muncul di atas foto isi lama yang memudar. Terang layar tidak lagi turun di antaranya.
+4. **Pindah menu:** alpha20 memang lebih buruk dari alpha19 (10–16 frame tersendat per delapan perpindahan, dulu 8–10). Sebabnya: halaman baru disusun satu frame setelah ketukan, jadi ada dua frame berat berturut-turut. Sekarang disusun di frame yang sama, dan hasilnya 9, 9, dan 9.
+5. **120 Hz selama ada yang mengikuti jari**, selain itu 60. Diukur dengan build yang sama, tiga putaran bergantian:
+
+| | 60 Hz | 120 Hz |
+| --- | --- | --- |
+| Menu: frame tersendat | 8, 11, 8 dari sekitar 342 (2,3–3,2%) | 11, 12, 12 dari sekitar 636 (1,7–1,9%) |
+| Menu: frame di atas 16,7 ms | 245, 291, 290 | 61, 46, 42 |
+| Halaman: frame tersendat | 9, 12, 11 dari sekitar 174 (5,2–6,9%) | 12, 14, 11 dari sekitar 300 (3,7–4,7%) |
+| Halaman: frame di atas 16,7 ms | 105, 157, 126 | 46, 56, 33 |
+| Gulir: frame tersendat | 5, 5, 6 dari sekitar 231 (2,2–2,6%) | 6, 8, 7 dari sekitar 415 (1,4–1,9%) |
+| Gulir: frame di atas 16,7 ms | 67, 84, 60 | 27, 22, 11 |
+| Gambar yang sampai ke layar, delapan gerakan | 232, 234, 232 | 445, 448, 452 |
+| Celah di layar di atas 16,7 ms | 1, 1, 0 | 2, 1, 0 |
+| CPU selama menu / halaman / gulir | 5,2 / 3,2 / 3,0 detik | 5,7 / 3,2 / 3,4 detik |
+
+   - Waktu per frame dihitung dari jadwalnya sampai selesai digambar, termasuk menunggu giliran.
+   - Percobaan pertama kembali ke 60 setelah 450 ms, dan itu melewatkan satu gambar karena penanda di dock masih bergerak. Dengan 700 ms hilang.
+   - Kalau lagu sedang jalan, berganti laju bisa melewatkan satu gambar gelombang (33 ms).
+7. **Mode Ringan di HP:** tetap 60 Hz saat menggulir, CPU 22,2% di Panggung dan 26,0% di Busur, dan enam layar utama utuh.
+
+**APK:** 1.2.0-alpha21 (142). Tidak ada izin baru, library baru, atau perubahan database (skema 7).
+- Belum dicoba di HP: layar yang diatur ke 60 Hz, Hemat Baterai Android, TalkBack, dan huruf 2x. Dua yang pertama hanya diuji di laptop.
