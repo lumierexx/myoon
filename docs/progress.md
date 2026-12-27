@@ -853,3 +853,8 @@ Fitur 1.2 dikunci: setelah ini hanya perbaikan bug dan kerapian.
    - Tes: ke atas dan ke bawah, antrean 3, 14, 30, 60, dan 100 lagu, huruf 1,0 dan 2,0. Kode lama gagal di 8 dari 12 tes ini. Lima aturan dirusak dengan sengaja; semuanya ketahuan.
 2. **APK:** 1.2.0-alpha19 (138), dibangun di laptop. Kunci, izin, dan skema database (7) sama dengan alpha17; tidak ada library baru.
    - Hasil akhir: 615 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
+3. **Alpha19 di HP uji (Android 16):** dipasang di atas alpha17 dengan data asli. Suka, playlist, riwayat, antrean, posisi, pengaturan, dan equalizer sama sebelum dan sesudah. Dua lagu diputar, tidak ada crash.
+   - **Antrean:** dengan 15 lagu, ke bawah dan ke atas. Ditahan satu baris dari tepi: diam. Di tepi: bergulir. Jari berbalik: berhenti. Dilepas: lagu ada di celah yang terlihat.
+   - **Busur dan Panggung:** pindah saat musik jalan tanpa putus, pilihan tetap setelah aplikasi ditutup paksa, geser posisi di garis Panggung, jeda, dan Mode Ringan (garis diam, kata menyala utuh).
+   - **Lirik per kata** menyala di Panggung untuk satu lagu yang datanya memuat awal dan akhir kata.
+   - **Kelancaran dan CPU**, 30 detik per putaran, dua putaran bergantian pada bagian lagu yang sama. Lirik per baris: Panggung 70,1% dan 70,8% dari satu inti, Busur 69,7% dan 67,7%. Lirik per kata: Panggung 77,1% dan 75,2%, Busur 72,1% dan 71,7%, karena Panggung menyalakan kata tiap frame. Frame tersendat paling banyak 2 dari sekitar 2.100 di keduanya. Panggung di Mode Ringan: 18,8%.
