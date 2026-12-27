@@ -5,8 +5,6 @@ import androidx.compose.foundation.LocalIndication
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,17 +20,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
@@ -72,8 +78,8 @@ fun FilterChip(text: String, active: Boolean, toggle: Boolean = false, onClick: 
 }
 
 /**
- * Switches the list below the chips: the old content fades out, the list goes back
- * to the top, the new content fades in while sliding 16 dp from the side of its chip.
+ * Switches the list below the chips: the new content appears, sliding 16 dp from the side of its
+ * chip, while a photo of the old one fades away in the same place. The list goes back to the top.
  * [shown] is what the list renders; the chips use the target straight away.
  * Durations follow the system animation scale (off = instant).
  */
@@ -81,48 +87,81 @@ fun FilterChip(text: String, active: Boolean, toggle: Boolean = false, onClick: 
 class FilterSwap<T>(initial: T) {
     var shown by mutableStateOf(initial)
         internal set
-    internal val fade = Animatable(1f)
-    internal var entering by mutableStateOf(false)
-    internal var direction by mutableStateOf(0f)
+    internal val come = Animatable(1f)
+    internal var direction = 0f
+
+    /** A photo of the old content. Not its layer: that one would go on showing what the list shows. */
+    internal var old by mutableStateOf<ImageBitmap?>(null)
+
+    /** Set until the next frame is drawn: where to put what is on the screen now. */
+    internal var taking by mutableStateOf<GraphicsLayer?>(null)
+    internal var taken = false
 }
 
 @Composable
 fun <T> rememberFilterSwap(target: T, order: (T) -> Int, listState: LazyListState): FilterSwap<T> {
     val swap = remember { FilterSwap(target) }
+    val graphics = LocalGraphicsContext.current
     LaunchedEffect(target) {
-        if (target == swap.shown) {
-            swap.fade.animateTo(1f, Motion.small())
-            return@LaunchedEffect
+        if (target != swap.shown) {
+            swap.old = swap.photo(graphics)
+            swap.direction = sign((order(target) - order(swap.shown)).toFloat())
+            swap.come.snapTo(0f)
+            swap.shown = target
+            listState.scrollToItem(0)
         }
-        swap.direction = sign((order(target) - order(swap.shown)).toFloat())
-        swap.entering = false
-        swap.fade.animateTo(0f, tween(Motion.SMALL_MS / 2, easing = LinearEasing))
-        swap.shown = target
-        listState.scrollToItem(0)
-        swap.entering = true
-        swap.fade.snapTo(0f)
-        swap.fade.animateTo(1f, Motion.small())
+        swap.come.animateTo(1f, Motion.small())
+        swap.old = null
     }
     return swap
 }
 
+/** The part below the chips as it is on the screen now, or null when it is not being drawn. */
+private suspend fun FilterSwap<*>.photo(graphics: GraphicsContext): ImageBitmap? {
+    val layer = graphics.createGraphicsLayer()
+    try {
+        taken = false
+        taking = layer
+        // Two frames at most: a list that lies hidden has nothing to wait for.
+        repeat(2) { if (!taken) withFrameNanos {} }
+        return if (taken && layer.size.width > 0 && layer.size.height > 0) layer.toImageBitmap() else null
+    } finally {
+        taking = null
+        graphics.releaseGraphicsLayer(layer)
+    }
+}
+
 /**
- * Draws everything under the item [boundaryKey] (the chips row or the sort bar) with the
- * [swap]'s fade and slide; the part above is drawn as is. Draw phase only.
+ * Draws everything under the item [boundaryKey] (the chips row or the sort bar) as the [swap] has
+ * it: the new content over the fading photo of the old. The part above is drawn as is. Draw phase only.
  */
 fun Modifier.filterSwap(swap: FilterSwap<*>, listState: LazyListState, boundaryKey: Any): Modifier = drawWithContent {
-    val t = swap.fade.value
-    if (t >= 1f) {
-        drawContent()
-        return@drawWithContent
-    }
     val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == boundaryKey }
-    val boundary = (info?.let { it.offset + it.size }?.toFloat() ?: 0f).coerceIn(0f, size.height)
-    clipRect(bottom = boundary) { this@drawWithContent.drawContent() }
-    val dx = if (swap.entering) (1f - t) * 16.dp.toPx() * swap.direction else 0f
-    drawIntoCanvas { canvas ->
-        canvas.saveLayer(Rect(0f, boundary, size.width, size.height), Paint().apply { alpha = t })
-        clipRect(top = boundary) { translate(left = dx) { this@drawWithContent.drawContent() } }
-        canvas.restore()
+    val top = (info?.let { it.offset + it.size }?.toFloat() ?: 0f).coerceIn(0f, size.height)
+    // Worked out here: while a layer is recorded, asking this scope for its density never ends.
+    val slide = 16.dp.toPx()
+    fun DrawScope.below() {
+        val t = swap.come.value
+        swap.old?.let { drawImage(it, Offset(0f, top), alpha = 1f - t) }
+        if (t >= 1f) {
+            clipRect(top = top) { this@drawWithContent.drawContent() }
+        } else {
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(Rect(0f, top, size.width, size.height), Paint().apply { alpha = arriving(t) })
+                clipRect(top = top) { translate(left = (1f - t) * slide * swap.direction) { this@drawWithContent.drawContent() } }
+                canvas.restore()
+            }
+        }
+    }
+    val layer = swap.taking
+    if (layer != null && !swap.taken) {
+        layer.record(IntSize(size.width.toInt(), (size.height - top).toInt())) { translate(top = -top) { this@drawWithContent.below() } }
+        swap.taken = true
+    }
+    if (swap.come.value >= 1f && swap.old == null) {
+        drawContent()
+    } else {
+        clipRect(bottom = top) { this@drawWithContent.drawContent() }
+        below()
     }
 }
