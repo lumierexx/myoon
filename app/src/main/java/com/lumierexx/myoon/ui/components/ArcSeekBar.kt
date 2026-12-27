@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -37,27 +39,25 @@ import androidx.compose.ui.unit.toSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 
 /**
- * Seek bar bent along [track], an arc or a full ring: a glowing line up to the position, a thin
- * dim one after it, and a dot between them; [wave] lets light rise from it with the music. Only the [NEON_TOUCH] band round the track takes
- * touches, and only a finger moving along it seeks; anything else belongs to what lies below.
+ * Seek bar bent along [track], an arc or a full ring, looking like [draw]: [neonLine] or [rays].
+ * Only the [NEON_TOUCH] band round the track takes touches, and only a finger moving along it
+ * seeks; anything else belongs to what lies below.
  *
- * [progress], [color] and [valueText] are read while drawing or by TalkBack only, so playing on
+ * [progress] and [valueText] are read while drawing or by TalkBack only, so playing on
  * recomposes nothing. For TalkBack it is the same adjustable bar as [SeekBar].
  */
 @Composable
-internal fun NeonSeekBar(
+internal fun ArcSeekBar(
     track: Density.(Size) -> ArcTrack,
     progress: () -> Float,
     onSeek: (Float) -> Unit,
     /** The fraction under the finger while dragging, null when the drag ends. */
     onScrub: (Float?) -> Unit,
-    color: () -> Color,
     description: String,
     valueText: () -> String,
     modifier: Modifier = Modifier,
-    wave: NeonWave? = null,
-    /** How bright the picture behind the track is, 0 to 1. */
-    rim: Float = 0f,
+    /** The place shown now and, 0 to 1, how much a finger is on the bar; read them while drawing. */
+    draw: CacheDrawScope.(arc: ArcTrack, shown: () -> Float, swell: () -> Float) -> DrawResult,
 ) {
     var dragged by remember { mutableStateOf<Float?>(null) }
     val shown = { (dragged ?: progress()).coerceIn(0f, 1f) }
@@ -114,17 +114,22 @@ internal fun NeonSeekBar(
                     true
                 }
             }
-            .drawWithCache {
-                val arc = track(size)
-                val pen = if (wave != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WavePen(arc) else null
-                val bright = inkShare(rim)
-                onDrawBehind {
-                    val glow = inkOf(color(), bright)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pen != null && wave != null && wave.frame > 0) pen.draw(this, wave.sound.heights, shown(), glow, swell.value, bright)
-                    neon(arc, shown(), glow, swell.value)
-                }
-            },
+            .drawWithCache { draw(track(size), shown) { swell.value } },
     )
+}
+
+/**
+ * A glowing line up to the position, a thin dim one after it, and a dot between them; [wave]
+ * lets light rise from it with the music. [rim]: how bright the picture behind it is, 0 to 1.
+ */
+internal fun CacheDrawScope.neonLine(arc: ArcTrack, shown: () -> Float, swell: () -> Float, color: () -> Color, wave: NeonWave?, rim: Float): DrawResult {
+    val pen = if (wave != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WavePen(arc) else null
+    val bright = inkShare(rim)
+    return onDrawBehind {
+        val glow = inkOf(color(), bright)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pen != null && wave != null && wave.frame > 0) pen.draw(this, wave.sound.heights, shown(), glow, swell(), bright)
+        neon(arc, shown(), glow, swell())
+    }
 }
 
 /** Height of the band round the track that takes touches. */

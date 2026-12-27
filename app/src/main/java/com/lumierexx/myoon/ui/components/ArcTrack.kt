@@ -4,6 +4,7 @@ package com.lumierexx.myoon.ui.components
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -73,6 +74,12 @@ internal data class ArcTrack(val center: Offset, val radius: Float, val startDeg
         fun bowl(middle: Float, bottom: Float, radius: Float, halfWidth: Float): ArcTrack {
             val tilt = asin((halfWidth / radius).coerceIn(0f, 1f)) * DEG
             return ArcTrack(Offset(middle, bottom - radius), radius, 90f + tilt, -2 * tilt)
+        }
+
+        /** The part of a circle below its [center] that lies between [left] and [right], left to right. */
+        fun under(center: Offset, radius: Float, left: Float, right: Float): ArcTrack {
+            fun angle(x: Float) = acos(((x - center.x) / radius).coerceIn(-1f, 1f)) * DEG
+            return ArcTrack(center, radius, angle(left), angle(right) - angle(left))
         }
 
         /** A whole circle, from the top and clockwise. */

@@ -6,7 +6,9 @@ import com.lumierexx.myoon.ui.components.shown
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,9 +49,10 @@ import com.lumierexx.myoon.ui.components.screenOver
 import com.lumierexx.myoon.ui.library.MyoonSheet
 import com.lumierexx.myoon.ui.library.SheetFrame
 import com.lumierexx.myoon.ui.library.SheetRow
-import com.lumierexx.myoon.ui.lyrics.PeekSize
+import com.lumierexx.myoon.ui.lyrics.LyricsUiState
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
+import com.lumierexx.myoon.ui.theme.Space
 
 /** Callbacks of the Pemutar screen. */
 interface PlayerActions {
@@ -84,9 +87,12 @@ interface PlayerActions {
 
 private enum class Sheet { None, Options, Timer }
 
+/** How Pemutar is arranged: "Busur" ([ArcPlayer]) or "Panggung" ([StagePlayer]). */
+enum class PlayerLook { Arc, Stage }
+
 /**
  * Pemutar: gathers the data and actions ([PlayerUi]), the background light and the sheets, and
- * leaves the arrangement to a look ([ArcPlayer]). A look only places the shared parts of
+ * leaves the arrangement to a [PlayerLook]. A look only places the shared parts of
  * PlayerParts.kt, so all of them can do the same things. No dock here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,13 +103,19 @@ fun PlayerScreen(
     liked: Boolean,
     actions: PlayerActions,
     modifier: Modifier = Modifier,
+    look: PlayerLook = PlayerLook.Arc,
     /** Set when the current song is a file on the phone that cannot be opened. */
     deviceProblem: DeviceSongProblem? = null,
     /** Opening out of the mini player and being pulled back down; null: always fully open. */
     motion: PlayerMotion? = null,
     onRelease: (velocityY: Float) -> Unit = {},
-    /** The sung lines; pulled up they open Lirik. */
-    lyrics: @Composable (PeekSize) -> Unit = {},
+    lyrics: LyricsUiState = LyricsUiState.Idle,
+    /** Opens Lirik. */
+    onLyrics: () -> Unit = {},
+    /** For the sung lines: pulled up they open Lirik. */
+    lyricsCard: Modifier = Modifier,
+    /** Place in the song at this very moment, asked for every frame while words light up. */
+    now: () -> Long = { position.value },
     /** Where those lines are, relative to Pemutar's full size. */
     onLyricsPlaced: (Rect) -> Unit = {},
     /** Another screen hides Pemutar completely: its background light rests. */
@@ -122,6 +134,8 @@ fun PlayerScreen(
     val swipe = remember(state.currentIndex, current?.mediaId) { CoverSwipe() }
     val scrub = rememberScrub()
 
+    var whole by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val placed by rememberUpdatedState(onLyricsPlaced)
     val neon = rememberNeonWave(state.isPlaying && !covered, wave)
     val ui = PlayerUi(
         wave = neon,
@@ -134,25 +148,26 @@ fun PlayerScreen(
         scrub = scrub,
         open = { motion?.progress ?: 1f },
         coverStart = { motion?.coverStart },
+        lyrics = lyrics,
+        now = now,
+        moving = state.isPlaying && !covered,
+        onLyrics = onLyrics,
+        lyricsCard = Modifier
+            .onGloballyPositioned { lines -> whole?.takeIf { it.isAttached }?.let { placed(it.localBoundingBoxOf(lines, clipBounds = false)) } }
+            .then(lyricsCard),
         onOptions = { sheet = Sheet.Options },
         onTimer = { sheet = Sheet.Timer },
     )
-    var whole by remember { mutableStateOf<LayoutCoordinates?>(null) }
     BoxWithConstraints(
         modifier.fillMaxSize().background(MyoonColors.Surface).screenOver(stringResource(R.string.player_screen)).onPlaced { whole = it },
     ) {
         // The cover's colours behind everything, dark enough for text by themselves.
         CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize(), beat = beat)
-        ArcPlayer(
-            ui,
-            screen = DpSize(maxWidth, maxHeight),
-            modifier = if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier,
-        ) { size ->
-            Box(
-                Modifier.onGloballyPositioned { lines ->
-                    whole?.takeIf { it.isAttached }?.let { onLyricsPlaced(it.localBoundingBoxOf(lines, clipBounds = false)) }
-                },
-            ) { lyrics(size) }
+        val screen = DpSize(maxWidth, maxHeight)
+        val pulled = if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier
+        when (look) {
+            PlayerLook.Arc -> ArcPlayer(ui, screen, pulled)
+            PlayerLook.Stage -> StagePlayer(ui, screen, pulled)
         }
     }
 
@@ -160,7 +175,8 @@ fun PlayerScreen(
         MyoonSheet(onDismiss = { sheet = Sheet.None }) {
             when (sheet) {
                 Sheet.Options -> SheetFrame(stringResource(R.string.action_song_options), onClose = { sheet = Sheet.None }) {
-                    Column {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        if (look == PlayerLook.Stage) PlayerSwitches(ui, onLeave = { sheet = Sheet.None }, modifier = Modifier.padding(bottom = Space.md))
                         fun closing(action: () -> Unit) = { sheet = Sheet.None; action() }
                         if (current != null) SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), closing(actions::addToPlaylist))
                         SheetRow(Symbols.Equalizer, stringResource(R.string.eq_title), closing(actions::openEqualizer))

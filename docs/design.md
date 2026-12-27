@@ -66,7 +66,7 @@ Jarak dalam dp:
   - kosong → riwayat;
   - mengetik → saran;
   - kirim → memuat → hasil, kosong, atau gagal.
-- **Pemutar, tampilan "Busur"** (2A, disetujui pengguna 2026-12-26). Tampilan Orbit dan Polos menyusul di tahap 2C.
+- **Pemutar, tampilan "Busur"** (2A, disetujui pengguna 2026-12-26). Tampilan keduanya "Panggung", di bawah.
   - **Latar:** 2–3 warna sampul, masing-masing di tempatnya sendiri dan tidak dicampur, supaya ungu dan oranye tetap ungu dan oranye. Dua warna yang kuat dan paling berbeda mendapat tempat terbesar. Terangnya dihitung per warna: hampir tidak digelapkan di sampul gelap, ditahan di sampul terang. Oranye dan kuning digeser ke merah-oranye menyala, karena versi gelapnya terbaca cokelat.
   - **Sampul:** 50% tinggi layar kalau teks di bawahnya masih muat, selain itu 46% (240–480 dp), tepi bawahnya busur simetris dengan jari-jari 0,85 kali lebar layar. Digeser ke kiri atau kanan untuk ganti lagu. Pita hitam bawaan gambar dibuang dengan memperbesar isinya; sampul yang memang berlatar hitam dibiarkan utuh.
   - **Tulisan di sampul** tidak dipotong di sisi: gambar lebar digeser atau dikecilkan (paling kecil 88%) kalau itu membuat tulisannya utuh, dan sisa di atasnya diisi salinan lembut gambar yang sama. Ragu berarti tetap di tengah. Bayangan di tepi busur 40 dp dan paling gelap 42%.
@@ -82,6 +82,18 @@ Jarak dalam dp:
   - **Tombol ⋮** di kanan atas sampul: tambah ke playlist, Equalizer, bagikan.
   - Teks paling redup (68%) tetap minimal 4,5 : 1 di atas warna sampul apa pun, termasuk campuran dua warna dan saat bas paling keras (dites).
   - Layar pendek atau font besar: isinya digulir, tidak bertumpuk.
+- **Pemutar, tampilan "Panggung"** (2C, garis A disetujui pengguna 2026-12-27). Fungsi, label TalkBack, dan pesan kesalahannya sama dengan Busur; yang berbeda hanya susunannya. Yang utama di sini adalah lirik.
+  - **Sampul** menggantung miring seperti tirai: tepi bawahnya potongan lingkaran berjari-jari 1,2 kali lebar layar dengan titik terendah di 92% lebar. Titik itu di 49% tinggi layar (42% kalau tingginya di bawah 700 dp).
+  - **Garis sinar** keluar dari bawah sampul, satu tiap 6,4 dp, mulai 5 dp dari tepinya. Tiap sinar terang di pangkal, melebar sedikit, lalu memudar habis di ujungnya, jadi terbaca sebagai cahaya dan bukan batang grafik. Bagian yang sudah diputar menyala dengan warna sampul, dan cahayanya juga membias di sepanjang tepi. Sisanya putih 28% dan separuh panjangnya. Posisi lagu: satu sinar putih 24 × 4,5 dp.
+  - **Gerakan:** panjang sinar 6–46 dp, mengikuti suara dengan aturan yang sama seperti gelombang Busur (bas di tengah). Merendah di sekitar posisi dan selama digeser. Di Mode Ringan, saat dijeda, dan saat animasi sistem mati: pendek dan diam.
+  - **Lirik:** baris yang dinyanyikan 42 dp tebal 800 (34 dp di layar pendek), boleh dua baris. Kalau tidak muat, baris berikutnya diringkas dulu jadi satu baris, lalu barisnya dikecilkan; kata tidak pernah dipatah. Baris berikutnya 20 dp (17 dp), 68%. Ukurannya sudah besar, jadi hanya ikut huruf sistem sampai 1,15 dan 1,4 kali.
+  - **Kata:** menyala seperti di Lirik. Kata yang ditahan lebih lama lebih besar, sampai 1,32 kali, dihitung dari waktu yang tercatat. Tanpa waktu per kata semua kata sama besar dan barisnya menyala utuh.
+  - **Ganti baris:** yang lama naik dan memudar, yang baru masuk, 260 ms. Langsung di Mode Ringan.
+  - **Tanpa lirik:** judul besar menggantikan baris itu dan artisnya di bawahnya. Pesan kesalahan juga tampil di tempat itu.
+  - **Bawah:** judul 15 sp dan artis 13 sp di kiri, tombol 48 / 64 / 48 dp di kanan. Mulai huruf 1,5 kali, judul naik ke barisnya sendiri.
+  - **Tombol suka** ada di sampul, di samping ⋮. Acak, ulangi, timer, perangkat, dan antrean ada di ⋮ sebagai lima lingkaran bernama; yang menyala berlatar putih.
+  - **Saat digeser:** waktu tujuan menggantikan lirik.
+  - **Layar mendatar:** sampul di kiri, lirik dan tombol di kanan.
 - **Mini player:** sampul persegi membulat 44 dp, judul dan artis dua baris, garis kemajuan tipis di tepi bawah. Saat memuat atau menunggu jaringan, statusnya menggantikan artis.
 - **Lirik:** tumbuh dari tiga baris itu, dengan tab Lirik dan Antrean, dan seek bar berbentuk suara lagu (5–30 dp). Baris yang dinyanyikan 1,14 kali lebih besar. Ditarik ke bawah untuk kembali.
   - **Per kata:** kalau waktu tiap kata tercatat, cahaya berjalan dari kiri ke kanan di baris yang dinyanyikan, dengan tepi lembut. Kata yang belum dinyanyikan 50% putih, baris lain 40%. Tanpa waktu itu seluruh baris menyala bersamaan; waktunya tidak pernah dikira-kira. Di Mode Ringan tiap kata langsung menyala penuh.

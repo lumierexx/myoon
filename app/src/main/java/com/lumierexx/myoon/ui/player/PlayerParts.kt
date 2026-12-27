@@ -82,7 +82,6 @@ import com.lumierexx.myoon.ui.components.ArcTrack
 import com.lumierexx.myoon.ui.components.DeviceSongProblem
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.LocalGlass
-import com.lumierexx.myoon.ui.components.NeonSeekBar
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
 import com.lumierexx.myoon.ui.components.PressScale
@@ -99,6 +98,13 @@ import com.lumierexx.myoon.ui.theme.Space
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.contentDescription
+import com.lumierexx.myoon.ui.components.ArcSeekBar
+import com.lumierexx.myoon.ui.components.neonLine
+import com.lumierexx.myoon.ui.components.rays
+import com.lumierexx.myoon.ui.lyrics.LyricsUiState
 
 /**
  * Everything a look of Pemutar needs: the song and the player as they are, what can be done
@@ -118,6 +124,15 @@ internal class PlayerUi(
     val open: () -> Float,
     /** The mini player's cover, which Pemutar's cover grows out of. */
     val coverStart: () -> Rect?,
+    val lyrics: LyricsUiState,
+    /** Place in the song at this very moment, in ms, for the light in the words. */
+    val now: () -> Long,
+    /** False while the song is paused or another screen hides this one: nothing needs to move. */
+    val moving: Boolean,
+    /** Opens Lirik. */
+    val onLyrics: () -> Unit,
+    /** Belongs on the sung lines: pulled up they open Lirik, pulled down they close Pemutar. */
+    val lyricsCard: Modifier,
     val onOptions: () -> Unit,
     val onTimer: () -> Unit,
 ) {
@@ -169,16 +184,26 @@ internal fun PlayerCover(ui: PlayerUi, shape: Shape, modifier: Modifier = Modifi
 private val SmokeOnCover = Modifier.background(MyoonColors.Surface.copy(alpha = 0.42f), CircleShape)
 private val SmokeOnLight = Modifier.background(MyoonColors.Surface.copy(alpha = 0.30f), CircleShape)
 
-/** Close on the left and the options on the right, over the cover. */
+/** Close on the left and the options on the right, over the cover; [heart]: the heart beside them. */
 @Composable
-internal fun PlayerTopButtons(ui: PlayerUi, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().then(ui.controls).statusBarsPadding().padding(horizontal = Space.page, vertical = Space.xs), horizontalArrangement = Arrangement.SpaceBetween) {
+internal fun PlayerTopButtons(ui: PlayerUi, modifier: Modifier = Modifier, heart: Boolean = false) {
+    Row(modifier.fillMaxWidth().then(ui.controls).statusBarsPadding().padding(horizontal = Space.page, vertical = Space.xs), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
         @Composable
         fun button(icon: ImageVector, label: Int, onClick: () -> Unit) =
             IconButton48(icon, stringResource(label), onClick, iconSize = 24.dp, tint = MyoonColors.TextPrimary, background = SmokeOnCover)
         button(Symbols.KeyboardArrowDown, R.string.action_close_player, ui.actions::close)
+        Spacer(Modifier.weight(1f))
+        if (heart) LikeButton(ui, iconSize = 24.dp, background = SmokeOnCover)
         button(Symbols.MoreVert, R.string.action_song_options, ui.onOptions)
     }
+}
+
+/** Opens the artist's page, for songs that have one. */
+@Composable
+internal fun PlayerUi.artistTap(): Modifier {
+    val song = state.current
+    if (song == null || song.artist.isBlank() || song.mediaId.startsWith("local:")) return Modifier
+    return Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClickLabel = stringResource(R.string.action_open_artist), onClick = actions::openArtist)
 }
 
 /** Title and artist, one line each, with the heart beside them. */
@@ -189,52 +214,64 @@ internal fun SongTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().then(ui.controls), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
         Column(Modifier.weight(1f)) {
             OneLine(name.title, MyoonType.PlayerTitle, MyoonColors.TextPrimary, Modifier.androidxHeading())
-            val artistTap = song.artist.isNotBlank() && !song.mediaId.startsWith("local:")
             // A full touch target; the space it needs is the space below the artist anyway.
             Box(
                 Modifier
                     .defaultMinSize(48.dp, 48.dp)
-                    .then(if (artistTap) Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = ui.actions::openArtist) else Modifier),
+                    .then(ui.artistTap()),
             ) {
                 OneLine(listOfNotNull(name.artist.ifBlank { null }, song.album?.ifBlank { null }).joinToString(" · "), MyoonType.PlayerArtist, MyoonColors.TextPrimary.copy(alpha = 0.72f), Modifier.padding(top = 2.dp))
             }
         }
-        IconButton48(
-            if (ui.liked) Symbols.FavoriteFilled else Symbols.Favorite,
-            stringResource(if (ui.liked) R.string.action_unlike_a11y else R.string.action_like_a11y, name.title),
-            ui.actions::toggleLiked,
-            iconSize = 26.dp,
-            tint = MyoonColors.TextPrimary,
-            animateIcon = true,
-        )
+        LikeButton(ui, iconSize = 26.dp)
     }
+}
+
+@Composable
+private fun LikeButton(ui: PlayerUi, iconSize: Dp, background: Modifier = Modifier) {
+    val name = ui.state.current?.shown ?: return
+    IconButton48(
+        if (ui.liked) Symbols.FavoriteFilled else Symbols.Favorite,
+        stringResource(if (ui.liked) R.string.action_unlike_a11y else R.string.action_like_a11y, name.title),
+        ui.actions::toggleLiked,
+        iconSize = iconSize,
+        tint = MyoonColors.TextPrimary,
+        background = background,
+        animateIcon = true,
+    )
+}
+
+/** Sizes of [PlayerControls]: alone in the middle of the page, or beside the title. */
+internal enum class ControlSize(val play: Dp, val playIcon: Dp, val side: Dp, val sideIcon: Dp, val gap: Dp) {
+    Large(72.dp, 40.dp, 64.dp, 40.dp, 32.dp),
+    Small(64.dp, 36.dp, 48.dp, 32.dp, Space.sm),
 }
 
 /** Previous, play/pause, next: the screen's one white button between two plain icons. */
 @Composable
-internal fun PlayerControls(ui: PlayerUi, modifier: Modifier = Modifier) {
+internal fun PlayerControls(ui: PlayerUi, size: ControlSize = ControlSize.Large, modifier: Modifier = Modifier) {
     val state = ui.state
     Row(
-        modifier.fillMaxWidth().then(ui.controls),
+        modifier.then(ui.controls),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(size.gap, Alignment.CenterHorizontally),
     ) {
-        IconButton48(Symbols.PreviousRound, stringResource(R.string.action_previous), ui.actions::previous, haptic = true, iconSize = 40.dp, tint = MyoonColors.TextPrimary, size = 64.dp)
+        IconButton48(Symbols.PreviousRound, stringResource(R.string.action_previous), ui.actions::previous, haptic = true, iconSize = size.sideIcon, tint = MyoonColors.TextPrimary, size = size.side)
         val loading = stringResource(R.string.loading_track)
         Box(Modifier.semantics { if (state.isLoading) stateDescription = loading }, contentAlignment = Alignment.Center) {
             IconButton48(
                 if (state.showsPause) Symbols.PauseRound else Symbols.PlayRound,
                 stringResource(if (state.showsPause) R.string.action_pause else R.string.action_play),
                 ui.actions::togglePlay,
-                iconSize = 40.dp,
+                iconSize = size.playIcon,
                 tint = MyoonColors.OnPrimary,
-                size = 72.dp,
+                size = size.play,
                 background = Modifier.background(MyoonColors.Primary, CircleShape),
                 animateIcon = true,
             )
             LoadingRing(state.isLoading, Modifier.matchParentSize())
         }
-        IconButton48(Symbols.NextRound, stringResource(R.string.action_next), ui.actions::next, haptic = true, iconSize = 40.dp, tint = MyoonColors.TextPrimary, size = 64.dp)
+        IconButton48(Symbols.NextRound, stringResource(R.string.action_next), ui.actions::next, haptic = true, iconSize = size.sideIcon, tint = MyoonColors.TextPrimary, size = size.side)
     }
 }
 
@@ -270,24 +307,20 @@ private fun LoadingRing(loading: Boolean, modifier: Modifier) {
 
 private const val LOADING_AFTER_MS = 500L
 
-/** Capsule: shuffle, repeat, timer, output and queue. What is on is bright and has a dot. */
+/** Shuffle, repeat, timer, output or queue. [label] is the short name, [description] also says how it is set. */
+private class PlayerSwitch(val icon: ImageVector, val label: Int, val description: String, val on: Boolean, val toggles: Boolean = false, val onClick: () -> Unit)
+
+/** What every look offers besides the controls. Output is left out where Android has no switcher for it. */
 @Composable
-internal fun PlayerCapsule(ui: PlayerUi, height: Dp, modifier: Modifier = Modifier) {
+private fun playerSwitches(ui: PlayerUi): List<PlayerSwitch> {
     val context = LocalContext.current
     val state = ui.state
-    Row(
-        modifier.widthIn(max = 300.dp).fillMaxWidth().height(height).then(ui.controls).then(SmokeOnLight).padding(horizontal = Space.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        @Composable
-        fun option(icon: ImageVector, description: String, on: Boolean, toggles: Boolean = false, onClick: () -> Unit) =
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                IconButton48(icon, description, onClick, iconSize = 22.dp, tint = if (on) MyoonColors.TextPrimary else MyoonColors.TextSecondary, haptic = toggles)
-                if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(4.dp).background(MyoonColors.TextPrimary, CircleShape))
-            }
-        option(Symbols.Shuffle, stringResource(if (state.shuffle) R.string.shuffle_on else R.string.shuffle_off), state.shuffle, toggles = true, ui.actions::toggleShuffle)
-        option(
+    val left = state.sleepTimer?.label()
+    return listOfNotNull(
+        PlayerSwitch(Symbols.Shuffle, R.string.switch_shuffle, stringResource(if (state.shuffle) R.string.shuffle_on else R.string.shuffle_off), state.shuffle, toggles = true, ui.actions::toggleShuffle),
+        PlayerSwitch(
             if (state.repeatMode == Player.REPEAT_MODE_ONE) Symbols.RepeatOne else Symbols.Repeat,
+            R.string.switch_repeat,
             stringResource(
                 when (state.repeatMode) {
                     Player.REPEAT_MODE_ALL -> R.string.repeat_all
@@ -298,16 +331,62 @@ internal fun PlayerCapsule(ui: PlayerUi, height: Dp, modifier: Modifier = Modifi
             state.repeatMode != Player.REPEAT_MODE_OFF,
             toggles = true,
             ui.actions::cycleRepeat,
-        )
-        val left = state.sleepTimer?.label()
-        option(Symbols.Timer, if (left != null) stringResource(R.string.timer_active, left) else stringResource(R.string.timer_open), left != null, onClick = ui.onTimer)
-        // System output switcher (API 34+). Hidden where Android has none.
+        ),
+        PlayerSwitch(Symbols.Timer, R.string.switch_timer, if (left != null) stringResource(R.string.timer_active, left) else stringResource(R.string.timer_open), left != null, onClick = ui.onTimer),
+        // System output switcher (API 34+).
         if (Build.VERSION.SDK_INT >= 34) {
-            option(Symbols.Devices, stringResource(R.string.output_devices), false) {
+            PlayerSwitch(Symbols.Devices, R.string.switch_output, stringResource(R.string.output_devices), false) {
                 android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()
             }
+        } else {
+            null
+        },
+        PlayerSwitch(Symbols.QueueMusic, R.string.switch_queue, stringResource(R.string.queue_open), false, onClick = ui.actions::openQueue),
+    )
+}
+
+/** Capsule: shuffle, repeat, timer, output and queue. What is on is bright and has a dot. */
+@Composable
+internal fun PlayerCapsule(ui: PlayerUi, height: Dp, modifier: Modifier = Modifier) {
+    Row(
+        modifier.widthIn(max = 300.dp).fillMaxWidth().height(height).then(ui.controls).then(SmokeOnLight).padding(horizontal = Space.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        playerSwitches(ui).forEach { switch ->
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                IconButton48(switch.icon, switch.description, switch.onClick, iconSize = 22.dp, tint = if (switch.on) MyoonColors.TextPrimary else MyoonColors.TextSecondary, haptic = switch.toggles)
+                if (switch.on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(4.dp).background(MyoonColors.TextPrimary, CircleShape))
+            }
         }
-        option(Symbols.QueueMusic, stringResource(R.string.queue_open), false, onClick = ui.actions::openQueue)
+    }
+}
+
+/**
+ * The same five as [PlayerCapsule], each with its name, for a look that keeps them under ⋮. What
+ * is on has a white circle. Shuffle and repeat stay to be looked at; the others lead away, and
+ * [onLeave] closes the panel first.
+ */
+@Composable
+internal fun PlayerSwitches(ui: PlayerUi, onLeave: () -> Unit, modifier: Modifier = Modifier) {
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        playerSwitches(ui).forEach { switch ->
+            Column(
+                Modifier
+                    .widthIn(min = 60.dp)
+                    .pressClickable(role = Role.Button) {
+                        if (!switch.toggles) onLeave()
+                        switch.onClick()
+                    }
+                    .semantics { contentDescription = switch.description },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(48.dp).background(if (switch.on) MyoonColors.Primary else MyoonColors.SurfaceElevated, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(switch.icon, null, tint = if (switch.on) MyoonColors.OnPrimary else MyoonColors.TextPrimary, modifier = Modifier.size(22.dp))
+                }
+                Text(stringResource(switch.label), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary, modifier = Modifier.clearAndSetSemantics { })
+            }
+        }
     }
 }
 
@@ -318,24 +397,24 @@ internal fun PlayerError(ui: PlayerUi, modifier: Modifier = Modifier) {
     PlaybackErrorCard(failure.reason, ui.actions::retry, ui.actions::dismissError, modifier.then(ui.controls), autoResume = failure.autoResume, device = ui.deviceProblem)
 }
 
-/** The seek bar in light, along [track]; for every look that has one. */
+/** The seek bar in light, along [track]: a glowing line, or [rays] that come out from under the cover. */
 @Composable
-internal fun PlayerNeon(ui: PlayerUi, track: Density.(Size) -> ArcTrack, modifier: Modifier = Modifier) {
+internal fun PlayerNeon(ui: PlayerUi, track: Density.(Size) -> ArcTrack, modifier: Modifier = Modifier, rays: Boolean = false) {
     val color = rememberNeon(ui.state.current?.artworkUrl)
+    val rim = rememberCoverRim(ui.state.current?.artworkUrl)
     val texts = LocalResources.current
     val durationMs = ui.state.durationMs
-    NeonSeekBar(
+    ArcSeekBar(
         track = track,
         progress = ui::progress,
         onSeek = ui.actions::seekToFraction,
         onScrub = ui.scrub::to,
-        color = { color.value },
-        wave = ui.wave,
-        rim = rememberCoverRim(ui.state.current?.artworkUrl),
         description = stringResource(R.string.a11y_seek),
         valueText = { texts.getString(R.string.a11y_time_of, formatDuration((ui.progress() * durationMs).toLong()), formatDuration(durationMs)) },
         modifier = modifier.then(ui.reveal),
-    )
+    ) { arc, shown, swell ->
+        if (rays) rays(arc, shown, swell, { color.value }, ui.wave) else neonLine(arc, shown, swell, { color.value }, ui.wave, rim)
+    }
 }
 
 /** The time under the finger, large; there only while the seek bar is dragged. */

@@ -63,7 +63,6 @@ import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.ui.lyrics.LyricsActions
 import com.lumierexx.myoon.ui.components.GlassEnvironment
 import com.lumierexx.myoon.ui.components.LocalGlass
-import com.lumierexx.myoon.ui.lyrics.LyricsPeek
 import com.lumierexx.myoon.ui.lyrics.LyricsScreen
 import com.lumierexx.myoon.ui.lyrics.LyricsUiState
 import com.lumierexx.myoon.ui.lyrics.expandFromCard
@@ -156,12 +155,9 @@ class PlayerCardTest {
                             beat = beat,
                             wave = wave,
                             onLyricsPlaced = { m.mini = it },
-                            lyrics = { size ->
-                                LyricsPeek(
-                                    words, position, size, onOpen = { queueShown = false; open = true },
-                                    modifier = Modifier.pullCard(p, m, { if (!open) queueShown = false }, ::releasePlayer, ::release).handOver(m),
-                                )
-                            },
+                            lyrics = words,
+                            onLyrics = { queueShown = false; open = true },
+                            lyricsCard = Modifier.pullCard(p, m, { if (!open) queueShown = false }, ::releasePlayer, ::release).handOver(m),
                         )
                         if (open || m.visible) {
                             LyricsScreen(

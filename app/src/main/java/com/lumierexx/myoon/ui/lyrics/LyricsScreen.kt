@@ -464,4 +464,4 @@ private const val LOW_DP = 480
 private const val QUIET = 0.4f
 
 /** Brightness of the words in the sung line that are still to come. */
-private const val WAITING = 0.5f
+internal const val WAITING = 0.5f

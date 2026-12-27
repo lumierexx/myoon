@@ -28,7 +28,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
-/** The moving light of a [NeonSeekBar]: [SoundWave] kept in step with the screen's frames. */
+/** The moving light of an [ArcSeekBar]: [SoundWave] kept in step with the screen's frames. */
 internal class NeonWave {
     val sound = SoundWave()
     private val levels = FloatArray(Bands.BANDS)
@@ -151,18 +151,6 @@ internal class WavePen(private val arc: ArcTrack) {
     /** Over a thousand per frame: whole numbers, without a [Color] for each. */
     private fun argb(rgb: Int, alpha: Float): Int = rgb or ((alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 24)
 
-    /** Smoothly between the points of [heights]. */
-    private fun between(heights: FloatArray, x: Float): Float {
-        val at = x * (heights.size - 1)
-        val i = at.toInt().coerceAtMost(heights.size - 2)
-        val t = at - i
-        val a = heights[(i - 1).coerceAtLeast(0)]
-        val b = heights[i]
-        val c = heights[i + 1]
-        val d = heights[(i + 2).coerceAtMost(heights.size - 1)]
-        return (b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))).coerceAtLeast(0f)
-    }
-
     private companion object {
         const val COLUMNS = 73
         const val RGB = 0xFFFFFF
@@ -183,4 +171,16 @@ internal class WavePen(private val arc: ArcTrack) {
         const val PLAYED = 1f
         const val AHEAD = 0.78f
     }
+}
+
+/** Smoothly between the points of [heights], at [x] from 0 to 1. */
+internal fun between(heights: FloatArray, x: Float): Float {
+    val at = x * (heights.size - 1)
+    val i = at.toInt().coerceAtMost(heights.size - 2)
+    val t = at - i
+    val a = heights[(i - 1).coerceAtLeast(0)]
+    val b = heights[i]
+    val c = heights[i + 1]
+    val d = heights[(i + 2).coerceAtMost(heights.size - 1)]
+    return (b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))).coerceAtLeast(0f)
 }

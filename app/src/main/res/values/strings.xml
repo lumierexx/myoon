@@ -287,6 +287,12 @@
     <string name="share">Bagikan lagu</string>
     <string name="share_chooser">Bagikan lagu</string>
     <string name="queue_open">Antrean putar</string>
+    <!-- Short names under the round buttons in ⋮ of Panggung. -->
+    <string name="switch_shuffle">Acak</string>
+    <string name="switch_repeat">Ulangi</string>
+    <string name="switch_timer">Timer</string>
+    <string name="switch_output">Perangkat</string>
+    <string name="switch_queue">Antrean</string>
     <string name="queue_empty">Antrean kosong.</string>
     <string name="queue_remove">Hapus %1$s dari antrean</string>
     <string name="queue_hint">Tahan lalu geser lagu untuk mengubah urutan.</string>

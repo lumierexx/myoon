@@ -90,7 +90,7 @@ Acuan: [design.md](design.md).
   - `silverGlass`: Haze 2.3 dengan blur 28 dp, kilau, inner shadow, dan border. Solid di bawah API 31 atau saat Mode Ringan aktif.
   - `NowPlaying`: bar kecil di atas sampul lagu yang sedang diputar, digambar ulang hanya saat musik berjalan dan halamannya terlihat.
   - `FloatingDock`: `MiniPlayer` dan `NavPill` sebagai dua kapsul.
-  - Seek bar (`SeekBar` di Lirik, `NeonSeekBar` di Pemutar): target 48 dp, aksi `SetProgress`, dibaca "menit dari menit".
+  - Seek bar (`SeekBar` di Lirik, `ArcSeekBar` di Pemutar): target 48 dp, aksi `SetProgress`, dibaca "menit dari menit".
   - Lainnya: `TrackRow` dengan sampul Coil, `StatePanel`, `SkeletonBlock`, `PlaybackErrorCard`, dan `Symbols` (54 Material Symbols sebagai `ImageVector`).
 - **`ui/nav/MyoonAppUi`:**
   - Menu berisi Beranda, Cari, Auto-DJ, dan Koleksi.
@@ -140,8 +140,10 @@ Acuan: [design.md](design.md).
 - **Pemutar (1.2):** data dan aksinya terpisah dari susunannya, supaya tampilan lain bisa ditambah tanpa menyalin logika.
   - `PlayerScreen` mengumpulkan `PlayerUi` (keadaan, aksi, geseran, progres), cahaya latar, dan sheet.
   - `PlayerParts.kt` berisi bagian bersama: sampul, judul, kontrol, kapsul, seek bar neon, waktu, dan error, lengkap dengan label TalkBack-nya.
-  - `ArcPlayer` (Busur) hanya mengatur letak bagian-bagian itu.
-  - `ArcTrack` adalah geometri murni (sudut ke posisi lagu dan sebaliknya) untuk busur maupun lingkaran penuh. `NeonSeekBar` menerima `ArcTrack` apa pun.
+  - `ArcPlayer` (Busur) dan `StagePlayer` (Panggung) hanya mengatur letak bagian-bagian itu. `CoverEdge` adalah bentuk tepi sampul keduanya.
+  - `ArcTrack` adalah geometri murni (sudut ke posisi lagu dan sebaliknya) untuk busur maupun lingkaran penuh. `ArcSeekBar` menerima `ArcTrack` apa pun dan mengurus sentuhan serta TalkBack; gambarnya `neonLine` atau `rays`.
+  - `Beams` menghitung panjang dan terang tiap sinar (angka saja, dites di laptop), lalu digambar sebagai satu mesh per frame. Android 8–9 mendapat garis pendek biasa.
+  - `StageLines` menggambar baris besar di satu tempat saat menggambar, dengan cahaya kata yang sama seperti layar Lirik (`WordLight`).
   - Posisi lagu hanya dibaca saat menggambar, jadi pemutaran tidak menyusun ulang layar.
 - **Lirik dari Pemutar (1.2):** Lirik dan antrean satu layar, digerakkan `PlayerMotion` kedua (0 = tiga baris di Pemutar, 1 = penuh) yang hanya dibaca saat menggambar. `pullCard` membagi satu gerakan: ke atas membuka Lirik, ke bawah menarik Pemutar. Pemutar dan Lirik memakai `screenOver`: sentuhan tidak tembus ke layar di bawahnya, dan TalkBack hanya membaca layar teratas.
 - **Audio uji:** hanya di build debug. `DevFeatures` di `src/debug` dan `src/release`; asetnya di `src/debug/assets`.

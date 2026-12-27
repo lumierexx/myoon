@@ -823,3 +823,10 @@ Di laptop, satu commit per fitur:
    - Tanpa perubahan database: waktu kata disimpan di tabel lirik yang ada.
    - Tes: bentuk file (juga yang rusak), aturan cocok, urutan pilihan, simpan dan baca ulang, jumlah pertanyaan, cahaya di layar per kata, dua baris, geseran, dan Mode Ringan. Tesnya gagal kalau aturannya dicabut.
    - Belum diuji: ketepatannya dengan telinga, dan kelancarannya di HP.
+2. **Panggung, tampilan Pemutar kedua:** sampul miring, garis sinar (pilihan A), dan satu baris lirik besar. Data, tombol, dan geserannya dipakai bersama dengan Busur.
+   - Sinar yang sudah diputar menyala dengan warna sampul dan memudar di ujungnya. Panjangnya mengikuti suara yang sedang terdengar, dengan hitungan yang sama seperti gelombang Busur. Diam di Mode Ringan.
+   - Lirik per kata dipakai di sini juga. Kata yang ditahan lebih lama lebih besar. Tanpa waktu per kata, barisnya menyala utuh; sapuan cahaya di sketsa untuk keadaan itu tidak dibuat, karena waktunya akan dikarang.
+   - Ditemukan saat menggambar dari kode aslinya, lalu diperbaiki: baris berikutnya menabrak judul di layar 360 × 640 dengan huruf 2,0; kata terpotong di tablet; sinar terpanjang menyentuh angka waktu; dan judul kecil hanya 44 dp untuk disentuh.
+   - Busur tidak berubah: 20 gambarnya sebelum dan sesudah berselisih paling banyak 3 dari 255, hanya di garis tepi.
+   - Tes: geser di sinar, geser ganti lagu, tarik ke Lirik, TalkBack, semua fungsi Busur juga ada, ukuran sentuh, huruf 2,0, layar pendek, mendatar, tanpa lirik, pesan kesalahan, cahaya kata, gerak dan diam, dan jarak sinar dari angka waktu. Dirusak dengan sengaja di 14 tempat; semuanya ketahuan.
+   - Belum diuji: kelancaran dan rasanya di HP.

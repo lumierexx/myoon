@@ -132,7 +132,6 @@ import com.lumierexx.myoon.ui.library.ProfileScreen
 import com.lumierexx.myoon.ui.library.TrackActions
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.ui.lyrics.LyricsActions
-import com.lumierexx.myoon.ui.lyrics.LyricsPeek
 import com.lumierexx.myoon.ui.lyrics.LyricsScreen
 import com.lumierexx.myoon.ui.lyrics.LyricsUiState
 import com.lumierexx.myoon.ui.lyrics.LyricsViewModel
@@ -831,32 +830,26 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     covered = lyricsCovers,
                     beat = beat,
                     wave = wave,
-                    lyrics = { size ->
-                        // Lyrics still of the previous song count as loading.
-                        val shown = when (val l = lyricsState) {
-                            is LyricsUiState.Ready -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
-                            is LyricsUiState.Failed -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
-                            else -> l
-                        }
-                        LyricsPeek(
-                            shown,
-                            position,
-                            size,
-                            onOpen = {
-                                queueShown = false
-                                lyricsOpen = true
-                            },
-                            modifier = Modifier
-                                .pullCard(
-                                    motion,
-                                    lyricsMotion,
-                                    onStart = { if (!lyricsOpen) queueShown = false },
-                                    onPlayerRelease = ::releasePlayer,
-                                    onLyricsRelease = ::releaseLyrics,
-                                )
-                                .handOver(lyricsMotion),
-                        )
+                    now = now,
+                    // Lyrics still of the previous song count as loading.
+                    lyrics = when (val l = lyricsState) {
+                        is LyricsUiState.Ready -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
+                        is LyricsUiState.Failed -> if (l.trackId == current?.mediaId) l else LyricsUiState.Loading(current?.mediaId.orEmpty())
+                        else -> l
                     },
+                    onLyrics = {
+                        queueShown = false
+                        lyricsOpen = true
+                    },
+                    lyricsCard = Modifier
+                        .pullCard(
+                            motion,
+                            lyricsMotion,
+                            onStart = { if (!lyricsOpen) queueShown = false },
+                            onPlayerRelease = ::releasePlayer,
+                            onLyricsRelease = ::releaseLyrics,
+                        )
+                        .handOver(lyricsMotion),
                 )
             }
 

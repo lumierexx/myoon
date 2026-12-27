@@ -81,6 +81,9 @@ class SoundWave {
     private var sway = 0.0
     private var gain = 0f
 
+    /** Angle of the slow swaying, 0 to 2 pi; it only goes on while [advance] is called. */
+    val phase: Float get() = sway.toFloat()
+
     /** Nothing left to see: the drawing can stop. */
     val still: Boolean get() = gain == 0f
 
