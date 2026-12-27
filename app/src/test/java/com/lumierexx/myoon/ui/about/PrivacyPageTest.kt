@@ -103,6 +103,26 @@ class PrivacyPageTest {
         }
     }
 
+    /** "Profil → Lanjutan → …": every step is the name of something in the app, in the order it is opened. */
+    @Test
+    fun theWaysItNamesExist() {
+        val names = R.string::class.java.fields.filterNot { it.name.startsWith("privacy_") }.map { app.getString(it.getInt(null)) }.toSet()
+        val ways = R.string::class.java.fields.filter { it.name.startsWith("privacy_") }.map { app.getString(it.getInt(null)) }
+            .flatMap { Regex("Profil →[^.]+").findAll(it).map { way -> way.value.split("→").map(String::trim) } }
+        assertTrue("$ways", ways.size >= 5)
+        for (way in ways) for (step in way) assertTrue("$step in $way", step in names)
+
+        val myoon = RealApp(rule)
+        myoon.open()
+        try {
+            myoon.press("Profil Myōon")
+            myoon.press("Lanjutan")
+            for (way in ways.filter { it[1] == "Lanjutan" && it[2] != "Tidak disarankan" }) myoon.waitFor("$way") { myoon.shows(way[2]) }
+        } finally {
+            myoon.close()
+        }
+    }
+
     @Test
     fun itOpensFromTentang() {
         val myoon = RealApp(rule)

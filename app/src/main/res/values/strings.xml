@@ -90,7 +90,7 @@
     <string name="playlist_new">Buat playlist baru</string>
     <string name="action_open_artist">Lihat artis</string>
     <string name="not_suggest">Jangan sarankan lagi</string>
-    <string name="not_suggest_body">Tidak muncul lagi di Beranda dan Auto-DJ, tapi tetap bisa dicari dan diputar. Bisa dibatalkan dari Profil.</string>
+    <string name="not_suggest_body">Tidak muncul lagi di Beranda dan Auto-DJ, tapi tetap bisa dicari dan diputar. Bisa dibatalkan di Profil → Lanjutan.</string>
     <string name="not_suggest_song">Lagu “%1$s”</string>
     <string name="not_suggest_artist">Semua lagu %1$s</string>
     <string name="artist_albums">Album dan single</string>
@@ -220,7 +220,9 @@
     <string name="not_suggested_empty_title">Daftarnya kosong</string>
     <string name="not_suggested_empty_body">Semua lagu dan artis boleh disarankan.</string>
     <string name="a11y_suggest_again">Sarankan lagi %1$s</string>
-    <string name="profile_about_sub">Versi %1$s · Lisensi &amp; kredit</string>
+    <string name="profile_about_sub">Versi %1$s</string>
+    <string name="profile_advanced">Lanjutan</string>
+    <string name="profile_advanced_sub">Cadangan, riwayat, dan lainnya</string>
     <string name="history_clear_title">Hapus riwayat putar?</string>
     <string name="history_clear_body">Daftar lagu yang pernah diputar di perangkat ini akan dihapus, termasuk bentuk suaranya di bar pemutar. Lagu Disukai dan playlist tidak berubah.</string>
 
@@ -326,9 +328,7 @@
     <string name="about_catalog_value">YouTube Music</string>
     <!-- Profil writes it in sentence case (design). -->
     <string name="profile_light_mode">Mode ringan</string>
-    <string name="about_light_mode_off">Mati · Kaca buram aktif</string>
-    <string name="about_light_mode_on">Aktif · Permukaan solid</string>
-    <string name="about_light_mode_a11y">Mode ringan tanpa kaca buram</string>
+    <string name="profile_light_mode_sub">Tanpa kaca, lebih sedikit gerakan</string>
     <string name="about_license">Lisensi</string>
     <string name="about_source">Kode sumber</string>
     <string name="about_source_open">Buka kode sumber</string>
@@ -403,7 +403,7 @@
     <string name="lyrics_failed_body">Periksa koneksi internet Anda lalu coba lagi.</string>
     <!-- Akun YouTube Music (opsional, 1.1) -->
     <string name="account_sign_in">Masuk ke YouTube Music</string>
-    <string name="account_sign_in_sub">Opsional · playlist, lagu disukai, dan rekomendasi akun</string>
+    <string name="account_sign_in_sub">Opsional · playlist dan lagu disukai akun</string>
     <string name="account_sign_in_close">Tutup</string>
     <string name="account_warning_title">Sebelum masuk</string>
     <string name="account_warning_body">Myōon bukan aplikasi resmi dan memakai cara tidak resmi untuk membaca akunmu. Sesi bisa keluar sendiri kapan saja, dan Google bisa membatasi akun yang dipakai lewat aplikasi seperti ini. Sebaiknya pakai akun cadangan, bukan akun utamamu.\n\nKamu masuk di halaman Google sendiri. Myōon tidak membaca atau menyimpan kata sandimu. Pencarian dan pemutaran tetap tanpa akun.</string>
@@ -431,22 +431,17 @@
     <string name="account_playlist_empty">Playlist ini kosong.</string>
     <!-- Transisi antar lagu dan Dengarkan lagi (1.1) -->
     <string name="profile_normalize">Normalisasi volume</string>
-    <string name="profile_normalize_on">Aktif · keras lagu disamakan</string>
-    <string name="profile_normalize_off">Mati · tiap lagu dengan volume aslinya</string>
+    <string name="profile_normalize_sub">Semua lagu sama kerasnya</string>
     <string name="profile_data_saver">Hemat data</string>
-    <string name="profile_data_saver_on">Aktif · suara lebih ringan di data seluler</string>
-    <string name="profile_data_saver_off">Mati · suara terbaik di semua jaringan</string>
+    <string name="profile_data_saver_sub">Suara lebih ringan di data seluler</string>
     <string name="profile_version_news">Kabar versi baru</string>
-    <string name="profile_version_news_on">Aktif · cek ke GitHub paling sering sekali sehari</string>
-    <string name="profile_version_news_off">Mati · tidak pernah cek ke GitHub</string>
+    <string name="profile_version_news_sub">Cek GitHub maksimal sekali sehari</string>
     <string name="version_new">Myōon %1$s sudah ada</string>
     <string name="version_new_sub">Buka halaman rilis di GitHub</string>
-    <string name="profile_crossfade">Transisi halus antarlagu</string>
-    <string name="profile_crossfade_on">Aktif · lagu berbaur 4 detik di Auto-DJ dan antrean</string>
-    <string name="profile_crossfade_off">Mati · lagu berganti langsung</string>
-    <string name="profile_crossfade_collections">Juga di playlist</string>
-    <string name="profile_crossfade_collections_on">Aktif · playlist dan Lagu Disukai ikut berbaur</string>
-    <string name="profile_crossfade_collections_off">Mati · playlist diputar utuh tanpa berbaur</string>
+    <string name="profile_crossfade">Transisi halus</string>
+    <string name="profile_crossfade_sub">Lagu berbaur 4 detik</string>
+    <string name="profile_crossfade_collections">Transisi di playlist</string>
+    <string name="profile_crossfade_collections_sub">Playlist dan Lagu Disukai ikut berbaur</string>
     <string name="home_listen_again">Dengarkan Lagi</string>
     <!-- Widget, icon shortcuts, links -->
     <string name="widget_description">Lagu yang sedang diputar. Bisa ditarik jadi kotak kecil atau satu baris.</string>

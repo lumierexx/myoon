@@ -95,6 +95,7 @@ class NotSuggestedPagesTest {
         assertTrue(myoon.shows("Usai"))
 
         myoon.press("Profil Myōon")
+        myoon.press("Lanjutan")
         myoon.waitFor("the row counts them") { myoon.shows("1 lagu · 1 artis") }
         myoon.press("Tidak disarankan")
         myoon.waitFor("the page") { myoon.shows("Sarankan lagi Tulus") && myoon.shows("Artis · semua lagunya") && myoon.shows("Lagu · Hindia") }
@@ -106,17 +107,21 @@ class NotSuggestedPagesTest {
         myoon.press("Sarankan lagi Tulus")
         myoon.press("Sarankan lagi Pelajaran")
         myoon.waitFor("empty") { myoon.shows("Daftarnya kosong") && entries().isEmpty() }
-        // The page lies over Profil, which has a way back of its own.
+        // The page lies over Lanjutan and Profil, which have ways back of their own.
         rule.onAllNodes(hasContentDescription("Kembali")).onLast().performSemanticsAction(SemanticsActions.OnClick)
-        myoon.waitFor("the row is gone, Profil is not") { !myoon.shows("Tidak disarankan") && myoon.shows("Cadangkan data") }
+        myoon.waitFor("the row is gone, Lanjutan is not") { !myoon.shows("Tidak disarankan") && myoon.shows("Cadangkan data") }
+        rule.onAllNodes(hasContentDescription("Kembali")).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        myoon.waitFor("Profil is left") { !myoon.shows("Cadangkan data") && myoon.shows("Hemat data") }
         myoon.press("Kembali")
         myoon.waitFor("both are suggested again") { myoon.shows("Opsi lagu Kelinci") && myoon.shows("Opsi lagu Pelajaran") }
     }
 
     private fun <T> profil(look: () -> T): T {
         myoon.press("Profil Myōon")
-        myoon.waitFor("Profil") { myoon.shows("Cadangkan data") }
+        myoon.press("Lanjutan")
+        myoon.waitFor("Lanjutan") { myoon.shows("Cadangkan data") }
         return look().also {
+            // Closing Profil takes its second page along.
             myoon.press("Kembali")
             myoon.waitFor("closed") { !myoon.shows("Cadangkan data") }
         }

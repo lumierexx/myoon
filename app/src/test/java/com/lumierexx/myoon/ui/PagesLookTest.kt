@@ -39,6 +39,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.core.discover.CoverAccent
 import com.lumierexx.myoon.core.discover.FavoriteArtist
 import com.lumierexx.myoon.core.discover.Mood
+import com.lumierexx.myoon.core.discover.Unwanted
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.provider.AccountState
@@ -63,6 +64,7 @@ import com.lumierexx.myoon.ui.components.animateAppLight
 import com.lumierexx.myoon.ui.home.ContinueItem
 import com.lumierexx.myoon.ui.home.HomeFeed
 import com.lumierexx.myoon.ui.home.HomeScreen
+import com.lumierexx.myoon.ui.library.AdvancedScreen
 import com.lumierexx.myoon.ui.library.CollectionActions
 import com.lumierexx.myoon.ui.library.CollectionFilter
 import com.lumierexx.myoon.ui.library.CollectionScreen
@@ -176,7 +178,11 @@ class PagesLookTest {
         { CollectionScreen(library, filter, {}, open, {}, "s1", collection, 150.dp) }
 
     private val profile: @Composable () -> Unit = {
-        ProfileScreen(library, false, {}, {}, {}, {}, {}, 150.dp, account = AccountUi(AccountState.SignedIn("Nama Akun")), newVersion = "1.2.0-beta")
+        ProfileScreen(library, false, {}, {}, {}, {}, 150.dp, account = AccountUi(AccountState.SignedIn("Nama Akun")), newVersion = "1.2.0-beta")
+    }
+
+    private val advanced: @Composable () -> Unit = {
+        AdvancedScreen(library, true, false, {}, true, {}, listOf(Unwanted.Artist("Tulus")), {}, {}, {}, {}, {}, 150.dp, { MyoonColors.Silver })
     }
 
     private val about: @Composable () -> Unit = { AboutScreen({}) }
@@ -196,7 +202,7 @@ class PagesLookTest {
         setPage()
         val pages = listOf<Pair<String, @Composable () -> Unit>>(
             "home" to home, "search" to search, "autodj" to autoDj, "koleksi" to koleksi(CollectionFilter.All),
-            "disukai" to koleksi(CollectionFilter.Liked), "playlist" to koleksi(CollectionFilter.All, 1), "profil" to profile, "tentang" to about, "privasi" to privacy,
+            "disukai" to koleksi(CollectionFilter.Liked), "playlist" to koleksi(CollectionFilter.All, 1), "profil" to profile, "lanjutan" to advanced, "tentang" to about, "privasi" to privacy,
         )
         for ((name, content) in pages) {
             rule.runOnIdle { page = content }
@@ -209,7 +215,7 @@ class PagesLookTest {
     @Test
     fun titlesStayWholeWithTheLargestText() {
         setPage(fontScale = 2f)
-        for ((title, content) in listOf<Pair<String, @Composable () -> Unit>>("Myōon" to home, "Cari" to search, "Auto-DJ" to autoDj, "Koleksi" to koleksi(CollectionFilter.All), "Profil" to profile, "Tentang Myōon" to about, "Privasi" to privacy)) {
+        for ((title, content) in listOf<Pair<String, @Composable () -> Unit>>("Myōon" to home, "Cari" to search, "Auto-DJ" to autoDj, "Koleksi" to koleksi(CollectionFilter.All), "Profil" to profile, "Lanjutan" to advanced, "Tentang Myōon" to about, "Privasi" to privacy)) {
             rule.runOnIdle { page = content }
             rule.waitForIdle()
             shot("besar-$title")

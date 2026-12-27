@@ -29,7 +29,7 @@
     <string name="privacy_github">GitHub</string>
     <string name="privacy_github_what">Permintaan daftar versi Myōon. Versi yang terpasang tidak dikirim.</string>
     <string name="privacy_github_when">Paling sering sekali sehari, saat aplikasi dibuka.</string>
-    <string name="privacy_github_off">Profil → Kabar versi baru.</string>
+    <string name="privacy_github_off">Profil → Lanjutan → Kabar versi baru.</string>
 
     <string name="privacy_login">Akun Google, hanya kalau kamu login</string>
     <string name="privacy_login_what">Yang kamu isi di halaman login Google. Setelah itu cookie sesinya, untuk membaca playlist, lagu disukai, dan beranda akun. Menyukai lagu juga mengubah akunmu.</string>
@@ -46,11 +46,11 @@
 
     <string name="privacy_delete">Cara menghapusnya</string>
     <string name="privacy_delete_history">Riwayat putar</string>
-    <string name="privacy_delete_history_how">Profil → Hapus riwayat putar.</string>
+    <string name="privacy_delete_history_how">Profil → Lanjutan → Hapus riwayat putar.</string>
     <string name="privacy_delete_searches">Pencarian terakhir</string>
     <string name="privacy_delete_searches_how">Cari → Hapus semua.</string>
     <string name="privacy_delete_not_suggested">Daftar tidak disarankan</string>
-    <string name="privacy_delete_not_suggested_how">Profil → Tidak disarankan.</string>
+    <string name="privacy_delete_not_suggested_how">Profil → Lanjutan → Tidak disarankan.</string>
     <string name="privacy_delete_account">Sesi akun</string>
     <string name="privacy_delete_account_how">Profil → Keluar dari akun. Data halaman login ikut dihapus.</string>
     <string name="privacy_delete_all">Semuanya</string>

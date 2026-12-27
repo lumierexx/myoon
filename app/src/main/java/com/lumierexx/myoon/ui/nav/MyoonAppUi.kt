@@ -8,6 +8,7 @@ import com.lumierexx.myoon.ui.components.notDrawnWhile
 import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.runtime.derivedStateOf
 import com.lumierexx.myoon.ui.components.under
+import com.lumierexx.myoon.ui.library.AdvancedScreen
 import com.lumierexx.myoon.ui.player.pullCard
 import com.lumierexx.myoon.ui.player.PullDown
 import com.lumierexx.myoon.ui.player.QueueList
@@ -269,7 +270,13 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val notSuggested by suggestions.entries.collectAsStateWithLifecycle()
     val rules = remember(notSuggested) { NotSuggested(notSuggested) }
     var notSuggestedOpen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(profileOpen) { if (!profileOpen) notSuggestedOpen = false }
+    var advancedOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(profileOpen) {
+        if (!profileOpen) {
+            advancedOpen = false
+            notSuggestedOpen = false
+        }
+    }
     // Song whose ⋮ menu said "Jangan sarankan lagi".
     var notSuggestTarget by remember { mutableStateOf<Track?>(null) }
     // "Urungkan", for the last thing removed from the queue, a playlist or the suggestions.
@@ -353,6 +360,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
     BackHandler(enabled = eqOpen) { eqOpen = false }
     BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
+    BackHandler(enabled = advancedOpen && !aboutOpen && !playerOpen) { advancedOpen = false }
     BackHandler(enabled = notSuggestedOpen && !aboutOpen && !playerOpen) { notSuggestedOpen = false }
     // Above Profil: Recap, then the pages opened from it or from anywhere else.
     BackHandler(enabled = recapShown && !playerOpen) { recapOpen = false }
@@ -681,14 +689,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             topTint = { appLight.value },
                             crossfade = crossfade,
                             onCrossfadeChange = prefs::setCrossfade,
-                            crossfadeCollections = crossfadeCollections,
-                            onCrossfadeCollectionsChange = prefs::setCrossfadeCollections,
                             normalize = normalize,
                             onNormalizeChange = prefs::setNormalize,
                             dataSaver = dataSaver,
                             onDataSaverChange = prefs::setDataSaver,
-                            versionNews = versionNewsOn,
-                            onVersionNewsChange = prefs::setVersionNews,
                             newVersion = newVersion?.toString(),
                             onNewVersion = { openLink(context, releasesPage) },
                             eqOn = eq.enabled,
@@ -697,16 +701,30 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onLightModeChange = prefs::setLightMode,
                             onBack = { profileOpen = false },
                             onOpenCollection = { openCollection(it) },
-                            onClearHistory = library::clearHistory,
                             onAbout = { aboutOpen = true },
-                            onBackup = library::backupTo,
-                            onRestore = library::restoreFrom,
+                            onAdvanced = { advancedOpen = true },
                             account = account,
                             onSignIn = { signInOpen = true },
                             onSignOut = accountVm::signOut,
+                            bottomPadding = bottomPadding,
+                        )
+                    }
+                    PageOver(advancedOpen && profileOpen, pile, Level.ADVANCED) {
+                        AdvancedScreen(
+                            state = libraryState,
+                            crossfade = crossfade,
+                            crossfadeCollections = crossfadeCollections,
+                            onCrossfadeCollectionsChange = prefs::setCrossfadeCollections,
+                            versionNews = versionNewsOn,
+                            onVersionNewsChange = prefs::setVersionNews,
                             notSuggested = notSuggested,
                             onNotSuggested = { notSuggestedOpen = true },
+                            onClearHistory = library::clearHistory,
+                            onBackup = library::backupTo,
+                            onRestore = library::restoreFrom,
+                            onBack = { advancedOpen = false },
                             bottomPadding = bottomPadding,
+                            topTint = { appLight.value },
                         )
                     }
                     PageOver(notSuggestedOpen && profileOpen, pile, Level.NOT_SUGGESTED) {
@@ -930,11 +948,12 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
 private object Level {
     const val MENUS = 0
     const val PROFILE = 1
-    const val NOT_SUGGESTED = 2
-    const val RECAP = 3
-    const val BROWSE = 4
-    const val ABOUT = 5
-    const val EQUALIZER = 6
+    const val ADVANCED = 2
+    const val NOT_SUGGESTED = 3
+    const val RECAP = 4
+    const val BROWSE = 5
+    const val ABOUT = 6
+    const val EQUALIZER = 7
 }
 
 /** How long "Urungkan" is offered. */

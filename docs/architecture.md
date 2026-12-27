@@ -122,7 +122,7 @@ Acuan: [design.md](design.md).
   - Lagu dikenali dari ID, atau dari judul bersih (`Mixer.songKey`) dengan artis yang sama. Artis dikenali dari nama kanal yang disamakan, jadi kanal VEVO dan Topic termasuk.
   - Setelah disimpan, `PlayerViewModel.leaveOut` membuang lagunya dari antrean, tapi hanya lagu yang dimasukkan stasiun Auto-DJ sendiri dan bukan yang sedang diputar. "Urungkan" mengembalikan semuanya ke tempatnya.
 - **Halaman privasi (1.2):** kalimatnya di `res/values/privacy.xml` dan `PRIVACY.md`. `PrivacyPageTest` mencocokkan keduanya, dan juga dengan kode: setiap alamat `https://` di kode dan setiap izin di manifest akhir harus tertulis di sana, dan permintaan ke LRCLIB tidak boleh berisi lebih dari yang ditulis. Jadi layanan atau izin baru membuat tes gagal sampai halamannya diperbarui.
-- **Kabar versi baru (1.2):** `VersionNews` bertanya ke daftar rilis publik GitHub (`GitHubReleases`) paling sering sekali per 24 jam, saat aplikasi dibuka, ada internet, dan saklarnya di Profil menyala.
+- **Kabar versi baru (1.2):** `VersionNews` bertanya ke daftar rilis publik GitHub (`GitHubReleases`) paling sering sekali per 24 jam, saat aplikasi dibuka, ada internet, dan saklarnya di Profil → Lanjutan menyala.
   - Waktunya dicatat sebelum bertanya, jadi kegagalan juga dihitung. Pertanyaan pertama baru sehari setelah aplikasi pertama dibuka, supaya ada waktu untuk mematikannya.
   - Yang dibaca hanya nomor versi (`AppVersion`, `:core`). Tulisan di layar disusun dari angka itu, bukan dari jawaban server. Versi jadi hanya dikabari versi jadi; versi uji dikabari keduanya.
   - Baris di Profil membuka halaman rilis yang alamatnya tetap di aplikasi. Tidak ada yang diunduh atau dipasang.
@@ -177,7 +177,7 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 7). Skem
 
 ## Keamanan
 
-- `android:allowBackup="false"`: tidak ada data yang ikut backup Android. Cadangan dibuat pengguna sendiri dari Profil: suka, playlist, riwayat, dan daftar "Tidak disarankan" tanpa lagu dari file HP. Sesi login tidak ikut.
+- `android:allowBackup="false"`: tidak ada data yang ikut backup Android. Cadangan dibuat pengguna sendiri dari Profil → Lanjutan: suka, playlist, riwayat, dan daftar "Tidak disarankan" tanpa lagu dari file HP. Sesi login tidak ikut.
 - Signing key, keystore, dan cookie tidak pernah masuk Git (lihat `.gitignore`).
 - **Kelancaran:** posisi lagu (`PlayerViewModel.position`) terpisah dari `state` dan hanya dibaca seek bar. Cahaya sampul (`animateAppLight`) dibaca hanya saat menggambar, dan bar lagu berhenti saat tab tertutup (`LocalPageVisible`). Penanda dock (`NavPill`) digambar di `drawBehind` dari `Animatable`, bisa digeser setelah tekan lama, dan item tetap `selectable` untuk TalkBack.
 - **Auto-DJ (tahap 6):** stasiun dari satu lagu dasar.
