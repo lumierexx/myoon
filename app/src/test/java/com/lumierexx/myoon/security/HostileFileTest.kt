@@ -95,6 +95,19 @@ class HostileFileTest {
         assertTrue("read $read", read < 8_000_000)
     }
 
+    /** What a newer Myōon may have added is skipped, but not without an end: neither one long text nor many short ones. */
+    @Test
+    fun aFileThatIsTooLargeIsNotReadToItsEnd() {
+        val rest = """"format":"myoon-backup","version":1,"tracks":[],"liked":[],"playlists":[],"history":[]}"""
+        val text = refused("{\"x\":\"" to 1, "a".repeat(1_000) to 30_000, "\",$rest" to 1)
+        assertTrue("one text: read $text", text < 5_000_000)
+        val many = refused("{" to 1, "\"x\":1,".repeat(100) to 50_000, rest to 1)
+        assertTrue("many: read $many", many < 22_000_000)
+        // It is the size that is refused.
+        val (message, _) = restore("{" to 1, "\"x\":1,".repeat(100) to 500, rest to 1)
+        assertTrue(message, message != app.getString(R.string.restore_bad_file) && message.isNotEmpty())
+    }
+
     @Test
     fun aFileDamagedAtItsEndChangesNothing() {
         val rest = """{"trackId":"a","likedAt":1}],"playlists":[{"name":"Malam","createdAt":1,"tracks":["a"]}],"history":[{"trackId":"a","playedAt":1,"playCount":"""

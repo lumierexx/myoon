@@ -4,11 +4,15 @@ package com.lumierexx.myoon.ui.account
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import android.webkit.ConsoleMessage
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -28,12 +32,13 @@ import org.robolectric.Shadows.shadowOf
 @RunWith(AndroidJUnit4::class)
 class SignInPageTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private var open by mutableStateOf(true)
     private var left = 0
     private val sessions = ArrayList<String>()
 
     @Before
     fun open() = compose.setContent {
-        SignInScreen(prepare = {}, onLeft = { left++ }, onCookies = { cookies, _ -> sessions += cookies }, onClose = {}, onSignedIn = {})
+        if (open) SignInScreen(prepare = {}, onLeft = { left++ }, onCookies = { cookies, _ -> sessions += cookies }, onClose = {}, onSignedIn = {})
     }
 
     private val web: WebView? get() = compose.runOnIdle { find(compose.activity.window.decorView) }
@@ -84,6 +89,15 @@ class SignInPageTest {
     fun aPageThatLeavesByItselfEndsTheSignIn() {
         assertTrue(compose.runOnIdle { client.shouldOverrideUrlLoading(web!!, request("https://collect.example/", tapped = false)) })
         compose.onNodeWithText("collect.example", substring = true).assertIsDisplayed()
+    }
+
+    /** No screenshots, recordings or preview in the list of recent apps, for as long as the page is open. */
+    @Test
+    fun thePageCannotBePhotographed() {
+        fun secure() = compose.runOnIdle { compose.activity.window.attributes.flags and FLAG_SECURE != 0 }
+        assertTrue(secure())
+        compose.runOnIdle { open = false }
+        assertFalse("the rest of Myōon can be", secure())
     }
 
     /** Android writes to its log what a page says, unless the app takes it. */
