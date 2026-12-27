@@ -163,6 +163,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val crossfade by prefs.crossfade.collectAsStateWithLifecycle()
     val crossfadeCollections by prefs.crossfadeCollections.collectAsStateWithLifecycle()
     val normalize by prefs.normalize.collectAsStateWithLifecycle()
+    val dataSaver by prefs.dataSaver.collectAsStateWithLifecycle()
     val eq by prefs.eq.collectAsStateWithLifecycle()
     var eqOpen by rememberSaveable { mutableStateOf(false) }
     val deviceMusic = LocalContext.current.appGraph.deviceMusic
@@ -593,6 +594,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             onCrossfadeCollectionsChange = prefs::setCrossfadeCollections,
                             normalize = normalize,
                             onNormalizeChange = prefs::setNormalize,
+                            dataSaver = dataSaver,
+                            onDataSaverChange = prefs::setDataSaver,
                             eqOn = eq.enabled,
                             onEqualizer = { eqOpen = true },
                             lightMode = lightMode,

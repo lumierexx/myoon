@@ -760,3 +760,17 @@ Satu commit per perbaikan, masing-masing dengan tes yang gagal kalau perbaikanny
 - Aplikasi sementara dari kode dan aturan rilis yang sama dengan 1.1.1 dipasang di HP uji (Android 16). Pengguna mencobanya sendiri lewat data seluler: cari, streaming, geser posisi, dan putar saat layar mati berjalan lancar.
 - Library 1.1.1 dicocokkan lagi dengan basis data celah OSV. Yang tercatat hanya alat build di laptop, dan Guava 33.3.1 yang dibawa Media3. Bagian Guava yang bermasalah tidak ada di APK rilis, karena sudah dibuang saat aplikasi diperkecil.
 - **Belum dicoba di HP untuk 1.1.1:** login, Bluetooth, Android Auto, Android versi lama, dan pembaruan langsung dari 1.1.0 (di laptop sudah diuji dengan koleksi contoh).
+
+## 2026-12-27: paket 1.2 (menuju alpha17)
+
+Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum ada yang dipasang di HP.
+
+1. **Widget baru:** sudah selesai di alpha16, tidak ada sisa pekerjaan. Semua tesnya dijalankan ulang dan lulus.
+2. **Efek diam saat Hemat Baterai:** dilewati atas permintaan pengguna. Tidak ada perubahan di aplikasi.
+3. **Hemat data:** satu saklar di Profil, bawaannya mati. Kalau menyala, lagu di data seluler memakai versi suara yang lebih ringan. Di Wi-Fi tidak ada yang berubah.
+   - Alamatnya diambil dari jawaban yang sama, jadi pertanyaan ke YouTube tidak bertambah.
+   - Lagu yang sudah mulai dimuat tetap memakai berkasnya sampai habis. Pergantian jaringan atau saklar berlaku mulai lagu berikutnya.
+   - Yang dihemat hanya suara. Sampul dan lirik kecil, jadi dibiarkan.
+   - Tes: pilihan mutu, saklar dari layar sampai tersimpan, jaringan (juga VPN), lagu yang terputus di tengah saat jaringan berganti, dan alamat yang kedaluwarsa di tengah lagu. Tesnya gagal kalau aturannya dicabut.
+   - Belum diuji: berkas ringan yang asli dari YouTube dan penghematannya di data seluler sungguhan.
+   - Tes sekarang bisa menjalankan seluruh layar aplikasi (`RealApp`) dengan pemutar dan database asli, dan lagu dari laptop.

@@ -108,11 +108,14 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         val graph = appGraph
+        val prefs = graph.prefs
 
         // No audio cache: every play streams (seeks use range requests on the resolved URL).
         val retries = NoRetryOnRefusalPolicy { graph.online.connection.value }
-        val sources = DefaultMediaSourceFactory(TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache))
-            .setLoadErrorHandlingPolicy(retries)
+        val tracks = TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache) {
+            prefs.dataSaver.value && graph.online.mobileData
+        }
+        val sources = DefaultMediaSourceFactory(tracks).setLoadErrorHandlingPolicy(retries)
         val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true))
             .setMediaSourceFactory(sources)
             .setAudioAttributes(
@@ -126,7 +129,6 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo = player
-        val prefs = graph.prefs
         val fx = SoundFx(normalize = { prefs.normalize.value }, eq = { prefs.eq.value })
         sound = fx
         fx.attach(player)

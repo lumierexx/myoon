@@ -380,6 +380,9 @@
     <string name="profile_normalize">Normalisasi volume</string>
     <string name="profile_normalize_on">Aktif · keras lagu disamakan</string>
     <string name="profile_normalize_off">Mati · tiap lagu dengan volume aslinya</string>
+    <string name="profile_data_saver">Hemat data</string>
+    <string name="profile_data_saver_on">Aktif · suara lebih ringan di data seluler</string>
+    <string name="profile_data_saver_off">Mati · suara terbaik di semua jaringan</string>
     <string name="profile_crossfade">Transisi halus antarlagu</string>
     <string name="profile_crossfade_on">Aktif · lagu berbaur 4 detik di Auto-DJ dan antrean</string>
     <string name="profile_crossfade_off">Mati · lagu berganti langsung</string>

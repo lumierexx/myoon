@@ -305,15 +305,19 @@ class YouTubeMusicProvider(
         }
         val best = pickAudio(audio)
             ?: throw StreamResolveException(StreamResolveException.Reason.UNAVAILABLE, "No direct audio stream for $id")
-        ResolvedStream(
-            trackId = id,
-            url = best.content,
-            expiresAtMs = expiryOf(best.content),
-            mimeType = best.format?.mimeType,
-            headers = streamHeaders(best.content),
-            loudnessDb = loudness,
-        )
+        val light = pickLightAudio(audio)?.takeIf { it !== best }?.let { streamOf(id, it) }
+        val stream = streamOf(id, best)
+        // The two are kept together, so the address that ends first counts.
+        stream.copy(loudnessDb = loudness, light = light, expiresAtMs = listOfNotNull(stream.expiresAtMs, light?.expiresAtMs).minOrNull())
     }
+
+    private fun streamOf(id: TrackId, audio: AudioStream) = ResolvedStream(
+        trackId = id,
+        url = audio.content,
+        expiresAtMs = expiryOf(audio.content),
+        mimeType = audio.format?.mimeType,
+        headers = streamHeaders(audio.content),
+    )
 
     /**
      * `playerConfig.audioConfig.loudnessDb` of the player response the extractor already
@@ -367,6 +371,8 @@ class YouTubeMusicProvider(
         private const val TOPIC_SUFFIX = " - Topic"
         private const val MAX_SUGGESTIONS = 6
         private const val FALLBACK_TTL_MS = 60 * 60 * 1000L
+        /** Below the usual 128 and 160; YouTube's lighter ones are around 70 and 50. */
+        private const val LIGHT_KBPS = 96
         /** "Album – Title" on the page of an album. */
         private val ALBUM_PREFIX = Regex("^Album [–-] ")
         private val LIST_ID = Regex("[?&]list=([A-Za-z0-9_-]+)")
@@ -417,16 +423,20 @@ class YouTubeMusicProvider(
 
         internal fun watchUrl(id: TrackId) = "https://www.youtube.com/watch?v=${id.value}"
 
-        /** Highest-bitrate direct (progressive HTTP) audio; manifests are skipped. */
-        internal fun pickAudio(streams: List<AudioStream>): AudioStream? =
-            streams
-                .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-                // Original-language track first when a video has dubbed audio.
-                .sortedWith(
-                    compareByDescending<AudioStream> { it.audioTrackType.let { t -> t == null || t == AudioTrackType.ORIGINAL } }
-                        .thenByDescending { it.averageBitrate },
-                )
-                .firstOrNull()
+        /** Direct (progressive HTTP) audio, manifests are skipped. Dubbed audio only when there is nothing else. */
+        private fun directAudio(streams: List<AudioStream>): List<AudioStream> {
+            val direct = streams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+            return direct.filter { it.audioTrackType.let { t -> t == null || t == AudioTrackType.ORIGINAL } }.ifEmpty { direct }
+        }
+
+        /** The highest bitrate. */
+        internal fun pickAudio(streams: List<AudioStream>): AudioStream? = directAudio(streams).maxByOrNull { it.averageBitrate }
+
+        /** For "Hemat data": the best up to [LIGHT_KBPS] or, when all are above it, the lowest. Unknown bitrates do not count. */
+        internal fun pickLightAudio(streams: List<AudioStream>): AudioStream? {
+            val known = directAudio(streams).filter { it.averageBitrate > 0 }
+            return known.filter { it.averageBitrate <= LIGHT_KBPS }.maxByOrNull { it.averageBitrate } ?: known.minByOrNull { it.averageBitrate }
+        }
 
         /**
          * Loudness against the reference in dB (positive = louder). Older responses carry

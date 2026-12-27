@@ -62,6 +62,23 @@ class OnlineSignalTest {
     }
 
     @Test
+    fun itKnowsWhenTheInternetComesOverMobileData() {
+        val told = mutableListOf(signal.mobileData)
+        fun then(change: () -> Unit) {
+            change()
+            told += signal.mobileData
+        }
+        then { phone.mobileData() }
+        then { phone.wifi() }
+        then { phone.on(7, TRANSPORT_VPN, TRANSPORT_CELLULAR) }
+        then { phone.on(7, TRANSPORT_VPN, TRANSPORT_WIFI) }
+        then { phone.on(7, TRANSPORT_VPN, TRANSPORT_WIFI, TRANSPORT_CELLULAR) }
+        then { phone.mobileData() }
+        then { phone.off() }
+        assertEquals(listOf(false, true, false, true, false, false, true, false), told)
+    }
+
+    @Test
     fun accessToTheFilesOnThePhoneIsNoConnection() {
         signal.again()
         assertEquals(1, signal.count.value)

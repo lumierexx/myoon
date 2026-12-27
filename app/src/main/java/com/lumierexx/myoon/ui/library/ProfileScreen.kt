@@ -83,6 +83,8 @@ fun ProfileScreen(
     onCrossfadeCollectionsChange: (Boolean) -> Unit = {},
     normalize: Boolean = true,
     onNormalizeChange: (Boolean) -> Unit = {},
+    dataSaver: Boolean = false,
+    onDataSaverChange: (Boolean) -> Unit = {},
     eqOn: Boolean = false,
     onEqualizer: () -> Unit = {},
 ) {
@@ -120,6 +122,8 @@ fun ProfileScreen(
                     onCrossfadeCollectionsChange = onCrossfadeCollectionsChange,
                     normalize = normalize,
                     onNormalizeChange = onNormalizeChange,
+                    dataSaver = dataSaver,
+                    onDataSaverChange = onDataSaverChange,
                     eqOn = eqOn,
                     onEqualizer = onEqualizer,
                     onClearHistory = { confirmClear = true },
@@ -237,6 +241,8 @@ private fun Settings(
     onCrossfadeCollectionsChange: (Boolean) -> Unit,
     normalize: Boolean,
     onNormalizeChange: (Boolean) -> Unit,
+    dataSaver: Boolean,
+    onDataSaverChange: (Boolean) -> Unit,
     eqOn: Boolean,
     onEqualizer: () -> Unit,
     onClearHistory: () -> Unit,
@@ -268,6 +274,13 @@ private fun Settings(
             stringResource(if (normalize) R.string.profile_normalize_on else R.string.profile_normalize_off),
             normalize,
             onNormalizeChange,
+        )
+        ToggleRow(
+            Symbols.DataSaver,
+            stringResource(R.string.profile_data_saver),
+            stringResource(if (dataSaver) R.string.profile_data_saver_on else R.string.profile_data_saver_off),
+            dataSaver,
+            onDataSaverChange,
         )
         SettingRow(
             Symbols.Equalizer,

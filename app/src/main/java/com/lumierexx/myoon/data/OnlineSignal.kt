@@ -26,6 +26,11 @@ class OnlineSignal(context: Context, onConnection: () -> Unit = {}) {
     /** Number of the internet connection. The next one comes after being offline, and when mobile data takes over from Wi-Fi. */
     val connection: StateFlow<Int> = _connection.asStateFlow()
 
+    /** The internet comes over mobile data now, also under a VPN. */
+    @Volatile
+    var mobileData = false
+        private set
+
     /** The phone's own files became readable. */
     fun again() = _count.update { it + 1 }
 
@@ -34,6 +39,8 @@ class OnlineSignal(context: Context, onConnection: () -> Unit = {}) {
             private var working: Any? = null
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                // A VPN over both names both; Wi-Fi carries it then.
+                mobileData = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
                 // A VPN stays the same network when the one under it changes.
                 val now = if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) network to TRANSPORTS.filter(caps::hasTransport) else null
                 if (now != null && now != working) {
@@ -45,6 +52,7 @@ class OnlineSignal(context: Context, onConnection: () -> Unit = {}) {
             }
 
             override fun onLost(network: Network) {
+                mobileData = false
                 working = null
             }
         }

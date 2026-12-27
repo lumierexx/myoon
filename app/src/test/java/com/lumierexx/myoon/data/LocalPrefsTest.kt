@@ -81,10 +81,21 @@ class LocalPrefsTest {
     }
 
     @Test
+    fun dataSaverIsOffUntilTurnedOnAndIsKept() {
+        val p = prefs(withLegacy = false)
+        assertEquals(false, p.dataSaver.value)
+        p.setDataSaver(true)
+        p.dataSaver.await(true)
+        prefs(withLegacy = false).dataSaver.await(true)
+        p.setDataSaver(false)
+        p.dataSaver.await(false)
+    }
+
+    @Test
     fun stage3ValuesAreMovedAndThenRemoved() {
-        writeStage3(listOf("tulus", "hindia", "bernadya satu bulan"), lightMode = true)
+        writeStage3(listOf("tulus", "hindia", "raisa dua minggu"), lightMode = true)
         val p = prefs()
-        p.searchHistory.await(listOf("tulus", "hindia", "bernadya satu bulan"))
+        p.searchHistory.await(listOf("tulus", "hindia", "raisa dua minggu"))
         p.lightMode.await(true)
         runBlocking { withTimeout(5_000) { while (legacy.contains("search_history")) kotlinx.coroutines.delay(20) } }
         assertFalse(legacy.contains("light_mode"))
