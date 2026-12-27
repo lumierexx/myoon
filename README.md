@@ -37,6 +37,10 @@ Butuh Android 8.0 atau lebih baru; diuji di Android 16. Lihat [roadmap](docs/roa
 - Jika YouTube meminta login atau verifikasi bot, Myōon menampilkan error dan tidak mencari jalan memutar.
 - Login bersifat opsional dan hanya dipakai untuk sinkronisasi pustaka. Pencarian dan pemutaran tidak memakai akun.
 
+## Privasi
+
+Tanpa server, iklan, pelacak, atau pelapor crash. Apa saja yang dikirim, ke mana, dan cara mematikannya ada di [PRIVACY.md](PRIVACY.md) dan di aplikasi: Profil → Tentang Myōon → Privasi.
+
 ## Build
 
 Kebutuhan: JDK 21 dan Android SDK dengan platform 37.2.

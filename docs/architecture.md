@@ -116,6 +116,7 @@ Acuan: [design.md](design.md).
   - riwayat (`LocalPrefs` di Room, maksimal 20);
   - saran (`CatalogProvider.suggestions`, debounce 250 ms);
   - memuat, hasil, kosong, atau gagal dengan alasan dari `CatalogException`.
+- **Halaman privasi (1.2):** kalimatnya di `res/values/privacy.xml` dan `PRIVACY.md`. `PrivacyPageTest` mencocokkan keduanya, dan juga dengan kode: setiap alamat `https://` di kode dan setiap izin di manifest akhir harus tertulis di sana, dan permintaan ke LRCLIB tidak boleh berisi lebih dari yang ditulis. Jadi layanan atau izin baru membuat tes gagal sampai halamannya diperbarui.
 - **Kabar versi baru (1.2):** `VersionNews` bertanya ke daftar rilis publik GitHub (`GitHubReleases`) paling sering sekali per 24 jam, saat aplikasi dibuka, ada internet, dan saklarnya di Profil menyala.
   - Waktunya dicatat sebelum bertanya, jadi kegagalan juga dihitung. Pertanyaan pertama baru sehari setelah aplikasi pertama dibuka, supaya ada waktu untuk mematikannya.
   - Yang dibaca hanya nomor versi (`AppVersion`, `:core`). Tulisan di layar disusun dari angka itu, bukan dari jawaban server. Versi jadi hanya dikabari versi jadi; versi uji dikabari keduanya.

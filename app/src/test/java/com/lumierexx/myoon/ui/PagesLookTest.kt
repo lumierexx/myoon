@@ -45,6 +45,7 @@ import com.lumierexx.myoon.core.provider.AccountState
 import com.lumierexx.myoon.data.ImportOutcome
 import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.ui.about.AboutScreen
+import com.lumierexx.myoon.ui.about.PrivacyScreen
 import com.lumierexx.myoon.ui.account.AccountUi
 import com.lumierexx.myoon.ui.autodj.AutoDjPlayback
 import com.lumierexx.myoon.ui.autodj.AutoDjScreen
@@ -180,6 +181,8 @@ class PagesLookTest {
 
     private val about: @Composable () -> Unit = { AboutScreen({}) }
 
+    private val privacy: @Composable () -> Unit = { PrivacyScreen({}) }
+
     private fun shot(name: String) {
         val dir = System.getenv("MYOON_SHOTS")?.ifEmpty { null } ?: return
         repeat(6) { Thread.sleep(60); rule.waitForIdle() }
@@ -193,7 +196,7 @@ class PagesLookTest {
         setPage()
         val pages = listOf<Pair<String, @Composable () -> Unit>>(
             "home" to home, "search" to search, "autodj" to autoDj, "koleksi" to koleksi(CollectionFilter.All),
-            "disukai" to koleksi(CollectionFilter.Liked), "playlist" to koleksi(CollectionFilter.All, 1), "profil" to profile, "tentang" to about,
+            "disukai" to koleksi(CollectionFilter.Liked), "playlist" to koleksi(CollectionFilter.All, 1), "profil" to profile, "tentang" to about, "privasi" to privacy,
         )
         for ((name, content) in pages) {
             rule.runOnIdle { page = content }
@@ -206,7 +209,7 @@ class PagesLookTest {
     @Test
     fun titlesStayWholeWithTheLargestText() {
         setPage(fontScale = 2f)
-        for ((title, content) in listOf<Pair<String, @Composable () -> Unit>>("Myōon" to home, "Cari" to search, "Auto-DJ" to autoDj, "Koleksi" to koleksi(CollectionFilter.All), "Profil" to profile, "Tentang Myōon" to about)) {
+        for ((title, content) in listOf<Pair<String, @Composable () -> Unit>>("Myōon" to home, "Cari" to search, "Auto-DJ" to autoDj, "Koleksi" to koleksi(CollectionFilter.All), "Profil" to profile, "Tentang Myōon" to about, "Privasi" to privacy)) {
             rule.runOnIdle { page = content }
             rule.waitForIdle()
             shot("besar-$title")

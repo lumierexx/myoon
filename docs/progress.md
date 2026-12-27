@@ -781,3 +781,6 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
    - Tes: urutan versi, batas sehari (juga setelah aplikasi ditutup, saat gagal, dan saat jam HP mundur), tanpa internet, saklar, jawaban aneh, isi permintaannya, dan jalan dari titik sampai halaman rilis. Tesnya gagal kalau aturannya dicabut.
    - Dicek sekali dari laptop: daftar rilis proyek ini berisi satu rilis, `v1.1.0-beta`, sekitar 7 KB.
    - Belum diuji: kabar dari rilis sungguhan di HP. Itu baru bisa terjadi setelah ada rilis yang lebih baru dari versi yang terpasang.
+5. **Halaman privasi:** Profil → Tentang Myōon → Privasi, dengan isi yang sama di `PRIVACY.md`. Isinya layanan yang dihubungi (apa yang dikirim, kapan, cara mematikannya), yang disimpan di HP, cara menghapusnya, dan izin beserta alasannya.
+   - Setiap kalimat dicocokkan dengan kode. Tes menjaga supaya tetap cocok: alamat baru di kode, izin baru, atau data tambahan ke LRCLIB membuat tes gagal sampai halamannya diperbarui.
+   - Ditulis apa adanya: lirik belum punya saklar, dan Myōon tidak bisa mengatur cara layanan lain memakai data yang mereka terima.
