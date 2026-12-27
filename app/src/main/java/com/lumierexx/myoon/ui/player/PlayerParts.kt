@@ -137,17 +137,22 @@ internal class PlayerUi(
     val lyricsCard: Modifier,
     val onOptions: () -> Unit,
     val onTimer: () -> Unit,
+    /** 1: this look is the one to see, less while it changes places with the other. Read while drawing only. */
+    val here: () -> Float = { 1f },
 ) {
     /** Place in the song, 0..1; reads the position tick, so call it while drawing. */
     fun progress(): Float = if (state.durationMs > 0) (position.value.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
 
     /** Appears once the cover has left the mini player, and steps back while the seek bar is dragged. */
     val controls: Modifier = Modifier.graphicsLayer {
-        alpha = ((open() - 0.3f) / 0.5f).coerceIn(0f, 1f) * (1f - 0.86f * scrub.dim)
+        alpha = appeared() * (1f - 0.86f * scrub.dim)
     }
 
     /** As [controls], for what stays bright during a drag. */
-    val reveal: Modifier = Modifier.graphicsLayer { alpha = ((open() - 0.3f) / 0.5f).coerceIn(0f, 1f) }
+    val reveal: Modifier = Modifier.graphicsLayer { alpha = appeared() }
+
+    /** What stands around the cover of one look is gone before that of the other comes. */
+    private fun appeared() = ((open() - 0.3f) / 0.5f).coerceIn(0f, 1f) * ((here() - 0.4f) / 0.6f).coerceIn(0f, 1f)
 }
 
 /** The seek bar under a finger: where it points, and how far everything else has dimmed. */

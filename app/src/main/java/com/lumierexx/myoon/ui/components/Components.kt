@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import android.util.LruCache
 import kotlin.math.roundToInt
 import com.lumierexx.myoon.core.discover.CoverCrop
 import coil3.request.ImageRequest
@@ -247,10 +248,11 @@ fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedC
 @Composable
 fun HeroArtwork(url: String?, modifier: Modifier = Modifier) {
     val source = rememberCoverSource(url, Covers.HERO_PX)
-    var loaded by remember(url) { mutableStateOf<String?>(null) }
+    // Seen before, on another screen for instance: placed right from the first frame.
+    var loaded by remember(url) { mutableStateOf(source.url?.takeIf { sizes.get(it) != null }) }
     val frame = rememberCoverFrame(loaded)
     val crop = rememberCoverCrop(loaded)
-    var picture by remember(url) { mutableStateOf(Size.Zero) }
+    var picture by remember(url) { mutableStateOf(source.url?.let(sizes::get) ?: Size.Zero) }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val place = remember(crop, frame, picture, box) {
         if (crop == null || frame != CoverFrame.WHOLE || picture == Size.Zero || box == IntSize.Zero) CoverCrop.Place.CENTRE
@@ -273,6 +275,7 @@ fun HeroArtwork(url: String?, modifier: Modifier = Modifier) {
                     onError = { source.onError() },
                     onSuccess = {
                         picture = Size(it.result.image.width.toFloat(), it.result.image.height.toFloat())
+                        sizes.put(address, picture)
                         loaded = address
                     },
                     modifier = Modifier
@@ -292,6 +295,9 @@ fun HeroArtwork(url: String?, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Sizes of the pictures [HeroArtwork] has shown, by address. */
+private val sizes = LruCache<String, Size>(64)
 
 /** Fills the box like [ContentScale.Crop], times [scale]. */
 private class ScaledCrop(private val scale: Float) : ContentScale {

@@ -111,7 +111,12 @@ private fun CoverPart(ui: PlayerUi, edge: CoverEdge, width: Dp, low: Dp, height:
     val band = width * around.rise(ENDS / width) + NEON_TOUCH
     Box(Modifier.size(width, height).swipeCover(ui.state, ui.covers, ui.actions::skipTo)) {
         // Kept as one finished picture, as in Busur.
-        Box(Modifier.fillMaxWidth().height(low).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+        Box(
+            Modifier.fillMaxWidth().height(low).graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+                alpha = ui.here()
+            },
+        ) {
             PlayerCover(ui, edge, Modifier.fillMaxSize())
             CoverShade(ui, edge, dims = false)
         }

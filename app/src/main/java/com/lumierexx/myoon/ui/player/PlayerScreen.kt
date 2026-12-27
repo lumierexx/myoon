@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
+import com.lumierexx.myoon.ui.theme.Motion
+import com.lumierexx.myoon.ui.components.Leaving
+import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
 import com.lumierexx.myoon.ui.components.rememberNeonWave
 import com.lumierexx.myoon.ui.components.shown
 import android.content.Context
@@ -141,7 +146,7 @@ fun PlayerScreen(
     var whole by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val placed by rememberUpdatedState(onLyricsPlaced)
     val neon = rememberNeonWave(state.isPlaying && !covered, wave)
-    val ui = PlayerUi(
+    fun ui(shows: PlayerLook, here: () -> Float) = PlayerUi(
         wave = neon,
         state = state,
         position = position,
@@ -157,12 +162,16 @@ fun PlayerScreen(
         now = now,
         moving = state.isPlaying && !covered,
         onLyrics = onLyrics,
-        lyricsCard = Modifier
+        lyricsCard = if (shows != look) Modifier else Modifier
             .onGloballyPositioned { lines -> whole?.takeIf { it.isAttached }?.let { placed(it.localBoundingBoxOf(lines, clipBounds = false)) } }
             .then(lyricsCard),
         onOptions = { sheet = Sheet.Options },
         onTimer = { sheet = Sheet.Timer },
+        here = here,
     )
+    // From Busur (0) to Panggung (1), or on the way.
+    val stage = animateFloatAsState(if (look == PlayerLook.Stage) 1f else 0f, Motion.screen(), label = "look")
+    val seen by remember { derivedStateOf { PlayerLook.entries.filter { if (it == PlayerLook.Stage) stage.value > 0f else stage.value < 1f } } }
     BoxWithConstraints(
         modifier.fillMaxSize().background(MyoonColors.Surface).screenOver(stringResource(R.string.player_screen)).onPlaced { whole = it },
     ) {
@@ -170,9 +179,13 @@ fun PlayerScreen(
         CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize(), beat = beat)
         val screen = DpSize(maxWidth, maxHeight)
         val pulled = if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier
-        when (look) {
-            PlayerLook.Arc -> ArcPlayer(ui, screen, pulled)
-            PlayerLook.Stage -> StagePlayer(ui, screen, pulled)
+        // Busur lies below, and its cover stays until Panggung's lies over it: never a gap between them.
+        for (shown in seen) key(shown) {
+            val touch = if (shown == look) pulled else Leaving
+            when (shown) {
+                PlayerLook.Arc -> ArcPlayer(ui(shown) { 1f - stage.value }, screen, touch)
+                PlayerLook.Stage -> StagePlayer(ui(shown) { stage.value }, screen, touch)
+            }
         }
     }
 
@@ -186,7 +199,7 @@ fun PlayerScreen(
                             sheet = Sheet.None
                             if (it != look) actions.chooseLook(it)
                         }
-                        if (look == PlayerLook.Stage) PlayerSwitches(ui, onLeave = { sheet = Sheet.None }, modifier = Modifier.padding(bottom = Space.md))
+                        if (look == PlayerLook.Stage) PlayerSwitches(ui(look) { 1f }, onLeave = { sheet = Sheet.None }, modifier = Modifier.padding(bottom = Space.md))
                         fun closing(action: () -> Unit) = { sheet = Sheet.None; action() }
                         if (current != null) SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), closing(actions::addToPlaylist))
                         SheetRow(Symbols.Equalizer, stringResource(R.string.eq_title), closing(actions::openEqualizer))

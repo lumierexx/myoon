@@ -69,7 +69,14 @@ internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifi
         Box(Modifier.fillMaxWidth().height(cover).swipeCover(ui.state, ui.covers, ui.actions::skipTo)) {
             // Kept as one finished picture: cutting along the arc is worked out by the processor,
             // and would be again for every frame of the light around it.
-            Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    // Lies under Panggung's, and stays until that one hides it.
+                    val gone = 1f - ui.here()
+                    alpha = 1f - gone * gone * gone
+                },
+            ) {
                 PlayerCover(ui, Edge, Modifier.fillMaxSize())
                 CoverShade(ui, Edge, dims = true)
             }
