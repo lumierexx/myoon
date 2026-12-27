@@ -807,6 +807,7 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
    - Belum diuji: daftar dan geserannya di HP, juga dengan TalkBack di sana.
 9. **Lirik per kata (riset saja, belum ada kode):** LRCLIB ternyata sudah memuat waktu per kata di jawaban yang sama. Dari 20 lagu terkenal (Indonesia, Korea, Barat), 18 punya. Untuk 13 lagu datanya langsung cocok dengan waktu per baris; 5 lainnya butuh satu pencarian lagi. Ringkasannya di `docs/streaming-research.md`. Menunggu keputusan pengguna.
 10. **Panggung (sketsa saja, belum ada kode):** sketsa empat keadaan, dua pilihan garis cahaya, layar pendek, huruf 2,0, menu pilihan tampilan, dan video gerakan pendek. Menunggu keputusan pengguna.
+11. **APK:** 1.2.0-alpha17 (136), dibangun di laptop. Dipasang dan diuji di HP pada hari yang sama, lihat bagian berikutnya.
 
 ## 2026-12-27: rilis 1.1.1 dan menuju alpha18
 
@@ -837,3 +838,7 @@ Di laptop, satu commit per fitur:
 4. **APK:** 1.2.0-alpha18 (137), dibangun di laptop. Belum dipasang di HP. Kunci, izin, dan skema database (7) sama dengan alpha17; tidak ada library baru.
    - Hasil akhir: 603 tes, 0 gagal, ditambah 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
    - Gambar dan videonya dibuat di laptop dari kode asli, dengan suara buatan. Itu bukan bukti kelancaran di HP.
+5. **Alpha17 di HP uji (Android 16):** dipasang di atas alpha14 dengan data asli. Database naik dari 5 ke 7.
+   - Lulus: geser lagu di antrean, hapus dan "Urungkan", geser waktu lirik dengan ketuk dan tahan, pilih lirik lain dan kembali, "Jangan sarankan lagi" dan pembatalannya di Profil. Satu lagu diputar, tidak ada crash.
+   - **Temuan:** saat menggeser lagu ke bawah, daftar sudah menggulir sekitar 120 dp dari tepi, bukan 56 dp, karena ruang untuk "Urungkan" ikut dihitung. Lagu yang ditahan di sana terbawa beberapa baris. Belum diperbaiki, juga ada di alpha18.
+   - Belum diuji: widget (belum ada di layar utama), Hemat data lewat seluler, kabar versi baru, TalkBack, dan font 2,0.
