@@ -14,7 +14,8 @@ Implementasinya ada di `app/src/main/java/com/lumierexx/myoon/ui/`. Token di sin
 4. Tiap layar punya satu judul besar dan satu tombol utama putih. Tombol lain abu-abu.
 5. Baris daftar maksimal dua tingkat teks: judul terang, keterangan redup. Tanpa garis pemisah dan tanpa panah; jarak yang memisahkan.
 6. Jarak antarbagian 32 dp, di dalam bagian 12 dp, tepi halaman 20 dp.
-7. Satu aturan gerak (`theme/Motion.kt`): sentuhan langsung dijawab, perubahan kecil 180 ms, perpindahan layar 320 ms, melambat di akhir, tanpa pantulan. Gerakan yang dibalik di tengah jalan lanjut dari posisinya saat itu. Yang berganti bersama bergerak bersama: sampul, judul, dan warna satu lagu.
+7. Satu aturan gerak (`theme/Motion.kt`): sentuhan langsung dijawab, perubahan kecil 180 ms, perpindahan layar 320 ms, melambat di akhir, tanpa pantulan. Gerakan yang dibalik di tengah jalan lanjut dari posisinya saat itu. Yang berganti bersama bergerak bersama: sampul, judul, dan warna satu lagu. Yang lama tetap terlihat sampai yang baru datang, jadi tidak ada frame kosong atau gelap di antaranya; panel dari bawah selalu keluar ke bawah.
+   - **120 gambar per detik hanya saat ada yang mengikuti jari:** dari sentuhan sampai 0,7 detik setelah jari dilepas atau daftar berhenti. Gelombang, lirik, dan lagu yang jalan sendiri tetap 60. Selalu 60 di Mode Ringan dan saat Hemat Baterai Android aktif. Pengaturan layar HP yang menentukan batasnya.
 8. Kontras teks minimal 4,5:1 (dijaga `PagesLookTest`), target sentuh 48 dp, font sampai skala 2.0, dan Mode Ringan.
 
 ## Token
