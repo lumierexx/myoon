@@ -26,3 +26,6 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 F1 | Fondasi rombak UI: warna, teks, dan baris lagu baru, cahaya dari sampul di semua menu | Selesai dan dicek di HP uji; disetujui pengguna |
 | 1.2 F2A | Pemutar "Busur" dengan seek bar neon, tiga baris lirik, kapsul opsi, dan mini player baru | Sudah di HP uji (alpha10); TalkBack dan font besar menunggu pengguna |
 | 1.2 F2B | Perapian Pemutar, kode audio tanpa kunci dan alokasi, gelombang di garis neon | Disetujui pengguna; warna gelombang di sampul terang dan lirik di tepi kanan sudah diperiksa di HP (alpha14) |
+| 1.2 G | Hemat data, kabar versi baru, halaman privasi, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai di laptop (alpha17); belum diuji di HP |
+| 1.2 F2L | Lirik per kata | Risetnya selesai; menunggu keputusan pengguna |
+| 1.2 F2C | Tampilan Pemutar kedua, "Panggung" | Sketsanya selesai; menunggu keputusan pengguna |

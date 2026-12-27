@@ -805,3 +805,5 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
    - Dicoba dengan jawaban LRCLIB yang asli untuk 20 lagu (sekali per lagu, jeda 4 detik, tidak ada yang ditolak). Satu lagu bisa punya 18 catatan yang nyaris sama, jadi yang mirip sekarang disatukan.
    - Tes: aturan pilihan dan geseran, file `.lrc`, urutan simpan, lirik yang rusak, baris yang mulai tepat waktu, tahan tombol, dan daftar pilihannya. Tesnya gagal kalau aturannya dicabut.
    - Belum diuji: daftar dan geserannya di HP, juga dengan TalkBack di sana.
+9. **Lirik per kata (riset saja, belum ada kode):** LRCLIB ternyata sudah memuat waktu per kata di jawaban yang sama. Dari 20 lagu terkenal (Indonesia, Korea, Barat), 18 punya. Untuk 13 lagu datanya langsung cocok dengan waktu per baris; 5 lainnya butuh satu pencarian lagi. Ringkasannya di `docs/streaming-research.md`. Menunggu keputusan pengguna.
+10. **Panggung (sketsa saja, belum ada kode):** sketsa empat keadaan, dua pilihan garis cahaya, layar pendek, huruf 2,0, menu pilihan tampilan, dan video gerakan pendek. Menunggu keputusan pengguna.
