@@ -707,6 +707,21 @@ Satu commit per perbaikan, masing-masing dengan tes yang gagal di kode lama dan 
 - Tes otomatis: `:core` 149, `:provider-youtube` 17, `:app` 231, semuanya lulus. Tes yang butuh jaringan dijalankan terpisah ke YouTube Music. Lint 0 error; APK rilis ditandatangani kunci yang sama. Skema database tidak berubah (5).
 - **Belum diperiksa di HP saat bagian ini ditulis:** notifikasi, layar kunci, headset, Bluetooth, widget saat aplikasi tertutup, panel media setelah HP dinyalakan ulang, login sungguhan, dan pulihkan cadangan. Android 8, 11, dan 12 hanya diuji lewat Robolectric.
 
+## 2026-12-26: 1.1.1, rilis keamanan
+
+Dibuat dari `v1.1.0-beta`. Isinya hanya perbaikan keamanan dari audit 25 dan 26 Desember, tanpa fitur atau tampilan baru. Satu commit per perbaikan.
+
+- **Mesin JavaScript:** Rhino 1.9.3, dipastikan sampai ke APK rilis.
+- **Pemutar:** hanya aplikasi yang dikenal yang bisa terhubung atau menekan tombol; timer tidur hanya milik Myōon.
+- **File cadangan:** ukuran, jumlah, angka, dan teks dibatasi; file yang ditolak tidak mengubah koleksi; database yang sudah berisi data rusak dibenahi saat dibuka. Cadangan yang sah tidak lagi ditolak karena satu lagu tanpa judul atau nama playlist yang panjang.
+- **Login:** daftar situs tetap, formulir diperiksa sebelum dikirim, pindah ke situs lain menghentikan login dengan pesan, dan sisa data halaman login dihapus.
+- **Data lagu:** judul, artis, album, dan durasi dibatasi saat disimpan, termasuk tag file audio di HP. Lirik yang membengkak saat diurai dianggap tidak ada.
+- **Data dari aplikasi lain, jawaban server, dan log** dibatasi seperti di `docs/architecture.md`.
+- **Pembaruan:** koleksi contoh yang dibuat kode 1.1.0 dibuka dengan 1.1.1 lalu 1.2, dan langsung dengan 1.2. Semua baris tetap sama. Skema database tidak berubah (4).
+- Tes otomatis: `:core` 77, `:provider-youtube` 13, `:app` 135, semuanya lulus. Mencari dan membuka satu lagu diuji terpisah ke YouTube Music. Lint 0 error; APK rilis ditandatangani kunci yang sama.
+- **Belum diperiksa di HP:** login sungguhan, notifikasi, layar kunci, headset, dan Bluetooth. Android 8, 11, dan 12 hanya diuji lewat Robolectric.
+- **Batas yang diketahui:** Android sendiri meneruskan tombol media dari aplikasi yang mengaku sebagai sistem. Lihat `docs/architecture.md`.
+
 ## 2026-12-26: uji alpha14 dan 1.1.1 di HP uji (Android 16)
 
 - **Pemasangan:** alpha14 dipasang di atas alpha12 dengan data asli. Profil, playlist, riwayat yang terlihat, antrean, dan posisi lagu sama seperti sebelumnya.
