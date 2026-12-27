@@ -754,3 +754,9 @@ Satu commit per perbaikan, masing-masing dengan tes yang gagal kalau perbaikanny
 **Hasil:** tes otomatis `:core` 153, `:provider-youtube` 29 (5 uji jaringan dilewati), dan `:app` 299, semuanya lulus. Lint 0 error. APK rilis ditandatangani kunci yang sama; izin, komponen, pustaka, dan skema database (5) tidak berubah.
 
 **Belum diperiksa:** alpha15 dan alpha16 belum dipasang di HP. Widget belum dilihat di layar utama sungguhan, jadi ukuran sel dan sudut di launcher HP uji belum pasti. Setelah ukuran huruf HP diubah, widget baru mengikuti saat lagu, status putar, atau ukurannya berubah. Penolakan sungguhan dari YouTube dan perpindahan jaringan sungguhan juga belum diuji; keduanya hanya ditiru di laptop.
+
+## 2026-12-27: 1.1.1 dicoba pengguna lewat data seluler
+
+- Aplikasi sementara dari kode dan aturan rilis yang sama dengan 1.1.1 dipasang di HP uji (Android 16). Pengguna mencobanya sendiri lewat data seluler: cari, streaming, geser posisi, dan putar saat layar mati berjalan lancar.
+- Library 1.1.1 dicocokkan lagi dengan basis data celah OSV. Yang tercatat hanya alat build di laptop, dan Guava 33.3.1 yang dibawa Media3. Bagian Guava yang bermasalah tidak ada di APK rilis, karena sudah dibuang saat aplikasi diperkecil.
+- **Belum dicoba di HP untuk 1.1.1:** login, Bluetooth, Android Auto, Android versi lama, dan pembaruan langsung dari 1.1.0 (di laptop sudah diuji dengan koleksi contoh).
