@@ -915,29 +915,26 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 }
             }
 
-            addTarget?.let { track ->
-                AddToPlaylistSheet(
-                    playlists = libraryState.playlists,
-                    onPick = { playlist ->
-                        library.addToPlaylist(playlist, track)
-                        addTarget = null
-                    },
-                    onCreate = { name -> library.createPlaylist(name, thenAdd = track) },
-                    onDismiss = { addTarget = null },
-                )
-            }
-            notSuggestTarget?.let { track ->
-                NotSuggestSheet(
-                    track,
-                    onPick = { entry ->
-                        notSuggestTarget = null
-                        forgetUndo()
-                        // Auto-DJ asks for more songs when some of its own leave the queue: only once this is stored.
-                        suggestions.stop(entry) { vm.leaveOut(NotSuggested(listOf(entry))) }
-                    },
-                    onDismiss = { notSuggestTarget = null },
-                )
-            }
+            AddToPlaylistSheet(
+                track = addTarget,
+                playlists = libraryState.playlists,
+                onPick = { playlist, track ->
+                    library.addToPlaylist(playlist, track)
+                    addTarget = null
+                },
+                onCreate = { name, track -> library.createPlaylist(name, thenAdd = track) },
+                onDismiss = { addTarget = null },
+            )
+            NotSuggestSheet(
+                notSuggestTarget,
+                onPick = { entry ->
+                    notSuggestTarget = null
+                    forgetUndo()
+                    // Auto-DJ asks for more songs when some of its own leave the queue: only once this is stored.
+                    suggestions.stop(entry) { vm.leaveOut(NotSuggested(listOf(entry))) }
+                },
+                onDismiss = { notSuggestTarget = null },
+            )
             DataNoticeDialog(library)
         }
         }

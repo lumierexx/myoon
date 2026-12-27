@@ -96,7 +96,7 @@ interface PlayerActions {
     fun chooseLook(look: PlayerLook)
 }
 
-private enum class Sheet { None, Options, Timer }
+private enum class Sheet { Options, Timer }
 
 /**
  * Pemutar: gathers the data and actions ([PlayerUi]), the background light and the sheets, and
@@ -134,7 +134,7 @@ fun PlayerScreen(
     wave: ((FloatArray) -> Unit)? = null,
 ) {
     val current = state.current
-    var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
+    var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     val context = LocalContext.current
     val release by rememberUpdatedState(onRelease)
     val pullDown = remember(motion) { motion?.let { m -> PullDown(m) { release(it) } } }
@@ -190,31 +190,28 @@ fun PlayerScreen(
         }
     }
 
-    if (sheet != Sheet.None) {
-        MyoonSheet(onDismiss = { sheet = Sheet.None }) {
-            when (sheet) {
-                Sheet.Options -> SheetFrame(stringResource(R.string.look_title), onClose = { sheet = Sheet.None }) {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        // Leaves at once, so the other look is seen right away.
-                        LookPicker(look, current?.artworkUrl, Modifier.padding(bottom = Space.lg)) {
-                            sheet = Sheet.None
-                            if (it != look) actions.chooseLook(it)
-                        }
-                        if (look == PlayerLook.Stage) PlayerSwitches(ui(look) { 1f }, onLeave = { sheet = Sheet.None }, modifier = Modifier.padding(bottom = Space.md))
-                        fun closing(action: () -> Unit) = { sheet = Sheet.None; action() }
-                        if (current != null) SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), closing(actions::addToPlaylist))
-                        SheetRow(Symbols.Equalizer, stringResource(R.string.eq_title), closing(actions::openEqualizer))
-                        if (current?.shareUrl != null) SheetRow(Symbols.Share, stringResource(R.string.share), closing { shareTrack(context, current) })
-                        if (current != null) SheetRow(Symbols.Block, stringResource(R.string.not_suggest), closing(actions::notSuggest))
+    MyoonSheet(sheet, onDismiss = { sheet = null }) { shown ->
+        when (shown) {
+            Sheet.Options -> SheetFrame(stringResource(R.string.look_title), onClose = { sheet = null }) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    // The other look comes while the sheet slides away.
+                    LookPicker(look, current?.artworkUrl, Modifier.padding(bottom = Space.lg)) {
+                        sheet = null
+                        if (it != look) actions.chooseLook(it)
                     }
+                    if (look == PlayerLook.Stage) PlayerSwitches(ui(look) { 1f }, onLeave = { sheet = null }, modifier = Modifier.padding(bottom = Space.md))
+                    fun closing(action: () -> Unit) = { sheet = null; action() }
+                    if (current != null) SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), closing(actions::addToPlaylist))
+                    SheetRow(Symbols.Equalizer, stringResource(R.string.eq_title), closing(actions::openEqualizer))
+                    if (current?.shareUrl != null) SheetRow(Symbols.Share, stringResource(R.string.share), closing { shareTrack(context, current) })
+                    if (current != null) SheetRow(Symbols.Block, stringResource(R.string.not_suggest), closing(actions::notSuggest))
                 }
-                Sheet.Timer -> SheetFrame(state.sleepTimer?.let { stringResource(R.string.timer_active, it.label()) } ?: stringResource(R.string.timer), onClose = { sheet = Sheet.None }) {
-                    TimerList(state.sleepTimer) {
-                        actions.setSleepTimer(it)
-                        sheet = Sheet.None
-                    }
+            }
+            Sheet.Timer -> SheetFrame(state.sleepTimer?.let { stringResource(R.string.timer_active, it.label()) } ?: stringResource(R.string.timer), onClose = { sheet = null }) {
+                TimerList(state.sleepTimer) {
+                    actions.setSleepTimer(it)
+                    sheet = null
                 }
-                Sheet.None -> Unit
             }
         }
     }

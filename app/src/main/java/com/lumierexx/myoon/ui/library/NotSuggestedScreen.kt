@@ -40,16 +40,16 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
 
-/** "Jangan sarankan lagi": this song, or everything by its artist. */
+/** "Jangan sarankan lagi": this song, or everything by its artist. Open while there is a [track]. */
 @Composable
-fun NotSuggestSheet(track: Track, onPick: (Unwanted) -> Unit, onDismiss: () -> Unit) {
-    val name = track.shown
-    val artist = Mixer.primaryArtist(name.artist)
-    MyoonSheet(onDismiss) {
+fun NotSuggestSheet(track: Track?, onPick: (Unwanted) -> Unit, onDismiss: () -> Unit) {
+    MyoonSheet(track, onDismiss) { shown ->
+        val name = shown.shown
+        val artist = Mixer.primaryArtist(name.artist)
         SheetFrame(stringResource(R.string.not_suggest), onDismiss) {
             Text(stringResource(R.string.not_suggest_body), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
             Column {
-                SheetRow(Symbols.MusicNote, stringResource(R.string.not_suggest_song, name.title), { onPick(Unwanted.Song(track)) })
+                SheetRow(Symbols.MusicNote, stringResource(R.string.not_suggest_song, name.title), { onPick(Unwanted.Song(shown)) })
                 if (artist.isNotBlank()) {
                     SheetRow(Symbols.Person, stringResource(R.string.not_suggest_artist, artist), { onPick(Unwanted.Artist(artist)) })
                 }

@@ -278,7 +278,7 @@ fun LyricsScreen(
             }
         }
     }
-    if (choice != null) LyricsChoiceSheet(choice, song?.lyrics ?: Lyrics.None, durationMs, actions)
+    LyricsChoiceSheet(choice, song?.lyrics ?: Lyrics.None, durationMs, actions)
 }
 
 /** The Pemutar seek bar (48 dp touch band); only this scope reads the position tick. */

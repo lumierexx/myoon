@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.RectangleShape
+import com.lumierexx.myoon.ui.components.Leaving
 import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.LocalIndication
 import com.lumierexx.myoon.ui.components.pressScale
@@ -153,19 +155,47 @@ fun PlaylistCover(artworks: List<String>, modifier: Modifier, shape: Shape) {
     }
 }
 
-/** Solid graphite bottom sheet (`rounded-t-2xl p-xl`), never glass. */
+/** What a sheet showed last, for the moment it takes to slide away. */
+private class LastSheet<T>(var what: T?, var content: @Composable (T) -> Unit)
+
+/**
+ * Solid graphite bottom sheet (`rounded-t-2xl p-xl`), never glass. Open while there is something to
+ * show; when [what] becomes null it slides away with what it showed last and takes no more taps.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyoonSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun <T : Any> MyoonSheet(what: T?, onDismiss: () -> Unit, content: @Composable (T) -> Unit) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val last = remember { LastSheet(what, content) }
+    if (what != null) {
+        last.what = what
+        last.content = content
+    }
+    val open by rememberUpdatedState(what != null)
+    var there by remember { mutableStateOf(what != null) }
+    LaunchedEffect(what != null) {
+        if (what != null) {
+            // Asked for again while it was leaving. A new one comes up by itself.
+            if (there) sheetState.show()
+            there = true
+        } else if (there) {
+            try {
+                sheetState.hide()
+            } finally {
+                if (!open) there = false
+            }
+        }
+    }
+    val shown = last.what
+    if (shown == null || (what == null && !there)) return
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (what != null) onDismiss() },
         sheetState = sheetState,
         containerColor = MyoonColors.SurfaceSecondary,
         scrimColor = MyoonColors.Surface.copy(alpha = 0.80f),
         shape = RoundedCornerShape(topStart = Radius.card, topEnd = Radius.card),
         dragHandle = null,
-    ) { content() }
+    ) { Box(if (what != null) Modifier else Leaving) { last.content(shown) } }
 }
 
 /** Sheet body: handle, title, close button, content (`p-xl gap-md`). */
@@ -207,26 +237,26 @@ fun SheetRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Strin
 /** "Tambahkan ke Playlist": local playlists with their size, then "Buat playlist baru". */
 @Composable
 fun AddToPlaylistSheet(
+    track: Track?,
     playlists: List<Playlist>,
-    onPick: (Playlist) -> Unit,
-    onCreate: (String) -> Unit,
+    onPick: (Playlist, Track) -> Unit,
+    onCreate: (String, Track) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var creating by rememberSaveable { mutableStateOf(false) }
-    if (creating) {
+    var creating by rememberSaveable(track == null) { mutableStateOf(false) }
+    if (creating && track != null) {
         PlaylistNameDialog(
             title = stringResource(R.string.playlist_create_title),
             initial = "",
             onDismiss = onDismiss,
-            onSave = onCreate,
+            onSave = { onCreate(it, track) },
         )
-        return
     }
-    MyoonSheet(onDismiss) {
+    MyoonSheet(track.takeIf { !creating }, onDismiss) { shown ->
         SheetFrame(stringResource(R.string.add_to_playlist_title), onDismiss) {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 itemsIndexed(playlists, key = { _, p -> p.id }) { i, p ->
-                    SheetRow(Symbols.PlaylistAdd, stringResource(R.string.add_to_playlist_row, p.name, p.trackCount), { onPick(p) })
+                    SheetRow(Symbols.PlaylistAdd, stringResource(R.string.add_to_playlist_row, p.name, p.trackCount), { onPick(p, shown) })
                 }
                 item(key = "new") {
                     SheetRow(Symbols.Add, stringResource(R.string.playlist_new), { creating = true })

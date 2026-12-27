@@ -157,8 +157,8 @@ private fun StepButton(text: String, description: String, onStep: () -> Unit) {
 
 /** "Bukan lirik ini?": other lyrics under this song's name, known by their first words. */
 @Composable
-internal fun LyricsChoiceSheet(choice: LyricsChoice, shown: Lyrics, songMs: Long, actions: LyricsActions) {
-    MyoonSheet(actions::closeChoice) {
+internal fun LyricsChoiceSheet(open: LyricsChoice?, shown: Lyrics, songMs: Long, actions: LyricsActions) {
+    MyoonSheet(open, actions::closeChoice) { choice ->
         SheetFrame(stringResource(R.string.lyrics_choose_title), actions::closeChoice) {
             when (choice) {
                 LyricsChoice.Loading -> Column(verticalArrangement = Arrangement.spacedBy(Space.lg)) {
