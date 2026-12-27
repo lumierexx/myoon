@@ -134,4 +134,53 @@ class LyricsTest {
         assertEquals(text, LrcParser.decode(text.toByteArray(Charsets.ISO_8859_1)))
         assertNull(LrcParser.decode(bom))
     }
+
+    /** To choose from: the likeliest first, doubtful ones too, and what is alike only once. */
+    @Test
+    fun optionsBeginWithTheLikeliest() {
+        val song = Track(TrackId("s"), "Terikat", "Nadin Amizah", durationMs = 316_000)
+        val plain = cand(synced = null, plain = "kata saja")
+        val near = cand(artist = "Orang Lain", sec = 320.0, synced = "[00:02.00]dekat")
+        val far = cand(sec = 200.0, synced = "[00:02.00]jauh")
+        val unknown = cand(artist = "Orang Lain", sec = null, synced = "[00:02.00]tanpa panjang")
+        val given = listOf(unknown, far, cand(instrumental = true), plain, cand(synced = null, plain = " "), near, cand(sec = 315.0), cand(sec = 314.0, synced = "[0:01]a"))
+        assertEquals(listOf(cand(sec = 315.0), plain, near, far, unknown), LyricsMatch.options(song, given).map { it.record })
+        assertEquals("never without end", 20, LyricsMatch.options(song, List(500) { cand(synced = "[00:01.00]$it") }).size)
+        assertEquals("a song of unknown length", 2, LyricsMatch.options(song.copy(durationMs = null), listOf(near, far)).size)
+    }
+
+    /** The same song is in LRCLIB many times over, often with the same words a few hundredths apart. */
+    @Test
+    fun nearlyTheSameIsOneChoice() {
+        fun song(second: Long, text: String = "Dua kata") = Lyrics.Synced(listOf(LyricLine(1_000, "Satu"), LyricLine(second, text)))
+        val here = song(3_000)
+        assertTrue(LyricsMatch.alike(here, song(3_500, "dua, KATA!")))
+        assertTrue("an empty line is not sung", LyricsMatch.alike(here, Lyrics.Synced(here.lines + LyricLine(9_000, "♪"))))
+        assertFalse("later", LyricsMatch.alike(here, song(3_501)))
+        assertFalse("other words", LyricsMatch.alike(here, song(3_000, "Dua kali")))
+        assertFalse("one line more", LyricsMatch.alike(here, Lyrics.Synced(here.lines + LyricLine(9_000, "Tiga"))))
+        assertFalse("without times", LyricsMatch.alike(here, Lyrics.Plain("Satu\nDua kata")))
+        assertTrue(LyricsMatch.alike(Lyrics.Plain("Satu\nDua kata"), Lyrics.Plain("satu dua kata")))
+
+        val track = Track(TrackId("s"), "Terikat", "Nadin Amizah", durationMs = 316_000)
+        val given = listOf(0, 40, 480, 520, 900).map { cand(sec = 316.0, synced = "[00:01.00]Satu\n[00:03.%03d]Dua".format(it)) }
+        assertEquals(listOf(given[0], given[3]), LyricsMatch.options(track, given).map { it.record })
+    }
+
+    @Test
+    fun aChoiceIsKnownByItsFirstWords() {
+        fun opening(l: Lyrics) = LyricsOption(l).opening
+        assertEquals("Satu / Dua", opening(Lyrics.Synced(listOf("", "♪", "Satu", "  ", "Dua", "Tiga").mapIndexed { i, t -> LyricLine(i * 1_000L, t) })))
+        assertEquals("밤편지", opening(Lyrics.Plain("\n---\n 밤편지 \n")))
+        assertEquals("", opening(Lyrics.Plain("♪ ♪")))
+        assertEquals("a line without end", 160, opening(Lyrics.Plain("a".repeat(100_000))).length)
+    }
+
+    @Test
+    fun linesBeginWhereTheListenerPutThem() {
+        val lines = Lyrics.Synced(listOf(LyricLine(1_000, "Satu"), LyricLine(2_000, ""), LyricLine(3_000, "Dua")))
+        assertEquals(listOf(1_000L, 3_000L), SongLyrics(lines).lineStarts)
+        assertEquals(listOf(700L, 2_700L), SongLyrics(lines, shiftMs = -300).lineStarts)
+        assertEquals(emptyList<Long>(), SongLyrics(Lyrics.Plain("Satu"), shiftMs = 5).lineStarts)
+    }
 }

@@ -18,6 +18,27 @@ sealed interface Lyrics {
     data object None : Lyrics
 }
 
+/** Lyrics as one song shows them: [shiftMs] later than written, set by ear. [fromFile]: the song's own .lrc file. */
+data class SongLyrics(val lyrics: Lyrics, val shiftMs: Long = 0, val fromFile: Boolean = false) {
+    /** When in the song each line begins. */
+    val lineStarts: List<Long>
+        get() = (lyrics as? Lyrics.Synced)?.lines.orEmpty().filter { it.text.isNotBlank() }.map { it.timeMs + shiftMs }
+}
+
+/** Lyrics the listener can choose for a song. [record]: under which names they were added; null for what the phone already has. */
+data class LyricsOption(val lyrics: Lyrics, val record: LyricsCandidate? = null, val fromFile: Boolean = false) {
+    /** The first words, which is how one knows a song. */
+    val opening: String = when (lyrics) {
+        is Lyrics.Synced -> lyrics.lines.asSequence().map { it.text }
+        is Lyrics.Plain -> lyrics.text.lineSequence()
+        Lyrics.None -> emptySequence()
+    }.map { it.trim() }.filter { line -> line.any(Char::isLetter) }.take(2).joinToString(" / ").take(MAX_OPENING)
+
+    private companion object {
+        const val MAX_OPENING = 160
+    }
+}
+
 /** A lyrics record from a source such as LRCLIB. */
 data class LyricsCandidate(
     val title: String,
@@ -151,6 +172,49 @@ object LyricsMatch {
                 }
             }.thenBy { c -> if (sec == null) 0.0 else c.durationSec?.let { abs(it - sec) } ?: Double.MAX_VALUE },
         )
+    }
+
+    /**
+     * What the listener can choose from when the lyrics shown are not the right ones. Their names are shown with
+     * them, so here a doubtful match is allowed: first those that pass as this song, then timed ones, then the
+     * closest in length. Those that are [alike] are one choice.
+     */
+    fun options(track: Track, candidates: List<LyricsCandidate>): List<LyricsOption> {
+        val sec = track.durationMs?.div(1000.0)
+        fun off(c: LyricsCandidate) = if (sec == null || c.durationSec == null) Double.MAX_VALUE else abs(c.durationSec - sec)
+        val sorted = candidates.map { it to accepts(track, it) }
+            .sortedWith(compareBy({ (_, same) -> !same }, { (c, _) -> c.synced.isNullOrBlank() }, { (c, _) -> off(c) }))
+        val kept = mutableListOf<Pair<Sung, LyricsOption>>()
+        for ((c, _) in sorted) {
+            if (kept.size == MAX_OPTIONS) break
+            val lyrics = toLyrics(c).takeIf { it != Lyrics.None } ?: continue
+            val sung = Sung(lyrics)
+            if (kept.none { it.first.like(sung) }) kept += sung to LyricsOption(lyrics, c)
+        }
+        return kept.map { it.second }
+    }
+
+    /** As many as LRCLIB sends for one question. */
+    private const val MAX_OPTIONS = 20
+
+    /** The same words, with every line beginning at nearly the same moment: nothing to choose between. */
+    fun alike(a: Lyrics, b: Lyrics): Boolean = Sung(a).like(Sung(b))
+
+    private const val SAME_MOMENT_MS = 500L
+
+    /** Lyrics without what is not sung: signs, capitals and empty lines. */
+    private class Sung(lyrics: Lyrics) {
+        private val timed = lyrics is Lyrics.Synced
+        private val lines = when (lyrics) {
+            is Lyrics.Synced -> lyrics.lines.map { it.timeMs to words(it.text) }.filter { it.second.isNotEmpty() }
+            is Lyrics.Plain -> listOf(0L to words(lyrics.text))
+            Lyrics.None -> emptyList()
+        }
+
+        private fun words(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+        fun like(o: Sung) = timed == o.timed && lines.size == o.lines.size &&
+            lines.indices.all { lines[it].second == o.lines[it].second && abs(lines[it].first - o.lines[it].first) <= SAME_MOMENT_MS }
     }
 
     /** What to show for an accepted record. */

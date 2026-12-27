@@ -371,7 +371,25 @@
     <string name="lyrics_back">Kembali ke pemutar</string>
     <string name="lyrics_unsynced">Lirik tidak tersinkronisasi</string>
     <string name="lyrics_empty_title">Lirik belum tersedia</string>
-    <string name="lyrics_empty_body">Lagu ini belum memiliki data lirik.</string>
+    <string name="lyrics_empty_body">Belum ada lirik yang cocok untuk lagu ini.</string>
+    <string name="lyrics_search">Cari lirik lain</string>
+    <string name="a11y_lyrics_fix">Perbaiki lirik</string>
+    <string name="a11y_lyrics_fix_close">Tutup perbaikan lirik</string>
+    <string name="lyrics_step_back">−0,1</string>
+    <string name="lyrics_step_on">+0,1</string>
+    <string name="a11y_lyrics_earlier">Lirik 0,1 detik lebih cepat</string>
+    <string name="a11y_lyrics_later">Lirik 0,1 detik lebih lambat</string>
+    <string name="lyrics_unmoved">Waktu asli</string>
+    <string name="lyrics_earlier">%1$s detik lebih cepat</string>
+    <string name="lyrics_later">%1$s detik lebih lambat</string>
+    <string name="lyrics_wrong">Bukan lirik ini?</string>
+    <string name="lyrics_choose_title">Pilih lirik</string>
+    <string name="lyrics_choose_body">Dari LRCLIB. Pilih yang kata-katanya cocok dan panjangnya paling dekat dengan lagu ini, %1$s.</string>
+    <string name="lyrics_choose_none">LRCLIB tidak punya lirik lain untuk lagu ini.</string>
+    <string name="lyrics_choose_hide">Jangan tampilkan lirik</string>
+    <string name="lyrics_untimed">tanpa waktu</string>
+    <string name="lyrics_from_file">Dari file .lrc di HP</string>
+    <string name="lyrics_kept">Tersimpan di HP</string>
     <string name="lyrics_failed_title">Gagal memuat lirik</string>
     <string name="lyrics_failed_body">Periksa koneksi internet Anda lalu coba lagi.</string>
     <!-- Akun YouTube Music (opsional, 1.1) -->

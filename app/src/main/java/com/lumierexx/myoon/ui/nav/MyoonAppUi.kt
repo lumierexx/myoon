@@ -124,6 +124,7 @@ import com.lumierexx.myoon.ui.library.NotSuggestSheet
 import com.lumierexx.myoon.ui.library.NotSuggestedScreen
 import com.lumierexx.myoon.ui.library.SuggestionsViewModel
 import com.lumierexx.myoon.core.discover.NotSuggested
+import com.lumierexx.myoon.core.lyrics.LyricsOption
 import com.lumierexx.myoon.ui.account.AccountViewModel
 import com.lumierexx.myoon.ui.account.SignInScreen
 import com.lumierexx.myoon.ui.library.LocalLibrary
@@ -250,6 +251,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val lyricsCovers by remember { derivedStateOf { lyricsMotion.progress == 1f } }
     val lyricsVm: LyricsViewModel = viewModel()
     val lyricsState by lyricsVm.state.collectAsStateWithLifecycle()
+    val lyricsChoice by lyricsVm.choice.collectAsStateWithLifecycle()
     var collectionFilter by rememberSaveable { mutableStateOf(CollectionFilter.All) }
     var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Song waiting for "Tambahkan ke Playlist" (rows, Pemutar).
@@ -328,7 +330,13 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     LaunchedEffect(current?.mediaId, songLength != null, lyricsWanted) {
         if (lyricsWanted) lyricsVm.follow(current?.toTrack()?.copy(durationMs = songLength))
     }
-    LaunchedEffect(lyricsOpen) { vm.setFastPosition(lyricsOpen) }
+    LaunchedEffect(lyricsOpen) {
+        vm.setFastPosition(lyricsOpen)
+        if (!lyricsOpen) lyricsVm.closeChoice()
+    }
+    LaunchedEffect(lyricsState, lyricsWanted) {
+        vm.lineStarts = (lyricsState as? LyricsUiState.Ready)?.takeIf { lyricsWanted }?.song?.lineStarts.orEmpty()
+    }
 
     val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapShown || pages.isNotEmpty() || eqOpen
     // Another screen or list always starts with the full dock.
@@ -420,6 +428,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun next() = vm.next()
             override fun seekTo(ms: Long) = vm.seekTo(ms)
             override fun retry() = lyricsVm.retry()
+            override fun shift(ms: Long) = lyricsVm.shift(ms)
+            override fun openChoice() = lyricsVm.openChoice()
+            override fun choose(option: LyricsOption?) = lyricsVm.choose(option)
+            override fun closeChoice() = lyricsVm.closeChoice()
         }
     }
 
@@ -865,6 +877,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         queue = { QueueList(state, actions, it, hint = !queueMoved, undo = undo) },
                         showQueue = queueShown,
                         onShowQueue = { queueShown = it },
+                        choice = lyricsChoice,
                         pull = Modifier.draggable(
                             rememberDraggableState { lyricsMotion.dragBy(it) },
                             Orientation.Vertical,

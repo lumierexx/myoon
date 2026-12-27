@@ -16,6 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import com.lumierexx.myoon.ui.components.formatDuration
 import com.lumierexx.myoon.ui.components.SeekMath
 import com.lumierexx.myoon.ui.components.SeekBar
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -39,6 +44,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +75,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -76,6 +83,7 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.Lyrics
+import com.lumierexx.myoon.core.lyrics.LyricsOption
 import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.OneLine
@@ -96,6 +104,14 @@ interface LyricsActions {
     fun next()
     fun seekTo(ms: Long)
     fun retry()
+
+    /** The lines come [ms] later than now, or earlier when negative. */
+    fun shift(ms: Long)
+
+    /** Shows other lyrics for this song; [choose] takes one, or none of them (null). */
+    fun openChoice()
+    fun choose(option: LyricsOption?)
+    fun closeChoice()
 }
 
 /**
@@ -117,6 +133,8 @@ fun LyricsScreen(
     queue: (@Composable (Modifier) -> Unit)? = null,
     showQueue: Boolean = false,
     onShowQueue: (Boolean) -> Unit = {},
+    /** Other lyrics to choose from, while the listener does. */
+    choice: LyricsChoice? = null,
     /** Pulls the screen back down, on the header. */
     pull: Modifier = Modifier,
     /** As in Pemutar: the shape of the seek bar and the bass for the light. */
@@ -125,7 +143,13 @@ fun LyricsScreen(
 ) {
     // While the bar is dragged (or a seek is on its way), the lines follow that time.
     var scrubMs by remember { mutableStateOf<Long?>(null) }
-    val linePosition = remember(position) { derivedStateOf { scrubMs ?: position.value } }
+    val barPosition = remember(position) { derivedStateOf { scrubMs ?: position.value } }
+    // Lyrics still belonging to the previous song (right after a skip) count as loading.
+    val song = (lyrics as? LyricsUiState.Ready)?.takeIf { it.trackId == current.mediaId }?.song
+    val linePosition = lyricsTime(barPosition, song?.shiftMs ?: 0)
+    var fixing by remember(current.mediaId) { mutableStateOf(false) }
+    // On a phone lying on its side there is room beside the tabs, and hardly any above the seek bar.
+    val beside = LocalConfiguration.current.screenHeightDp < LOW_DP
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(pendingSeek) {
         val target = pendingSeek ?: return@LaunchedEffect
@@ -169,36 +193,50 @@ fun LyricsScreen(
                     Row(Modifier.padding(top = Space.md), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                         FilterChip(stringResource(R.string.card_lyrics), !showQueue) { onShowQueue(false) }
                         FilterChip(stringResource(R.string.card_queue), showQueue) { onShowQueue(true) }
+                        if (!showQueue && song != null && song.lyrics != Lyrics.None) {
+                            if (fixing && beside) LyricsFix(song, actions, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                            IconButton48(
+                                Symbols.Tune,
+                                stringResource(if (fixing) R.string.a11y_lyrics_fix_close else R.string.a11y_lyrics_fix),
+                                { fixing = !fixing },
+                                iconSize = 22.dp,
+                                tint = if (fixing) MyoonColors.TextPrimary else MyoonColors.TextSecondary,
+                            )
+                        }
                     }
                 }
             }
             if (showQueue && queue != null) queue(Modifier.weight(1f).fillMaxWidth().padding(top = Space.sm))
             else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                // Lyrics still belonging to the previous song (right after a skip) count as loading.
-                val forThisSong = when (lyrics) {
-                    is LyricsUiState.Ready -> lyrics.trackId == current.mediaId
-                    is LyricsUiState.Failed -> lyrics.trackId == current.mediaId
-                    else -> true
-                }
-                when (if (forThisSong) lyrics else LyricsUiState.Loading(current.mediaId)) {
-                    is LyricsUiState.Loading, LyricsUiState.Idle -> LoadingLines(Modifier.padding(vertical = Space.xl))
-                    is LyricsUiState.Failed -> StatePanel(
+                when {
+                    lyrics is LyricsUiState.Failed && lyrics.trackId == current.mediaId -> StatePanel(
                         Symbols.Error,
                         stringResource(R.string.lyrics_failed_title),
                         stringResource(R.string.lyrics_failed_body),
                         iconTint = MyoonColors.Error,
                         action = stringResource(R.string.action_retry) to actions::retry,
                     )
-                    is LyricsUiState.Ready -> when (val l = (lyrics as LyricsUiState.Ready).lyrics) {
+                    song == null -> LoadingLines(Modifier.padding(vertical = Space.xl))
+                    else -> when (val l = song.lyrics) {
                         // Keyed by song: a new song starts with a fresh list and scroll position.
                         is Lyrics.Synced -> key(current.mediaId) {
-                            SyncedLines(l.lines, linePosition, Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(), onSeek = ::seekTo)
+                            SyncedLines(l.lines, linePosition, Modifier.fillMaxWidth().fillMaxHeight().fadingEdges(), onSeek = { seekTo((it + song.shiftMs).coerceAtLeast(0)) })
                         }
                         is Lyrics.Plain -> PlainLyrics(l.text)
-                        Lyrics.None -> StatePanel(Symbols.Lyrics, stringResource(R.string.lyrics_empty_title), stringResource(R.string.lyrics_empty_body))
+                        Lyrics.None -> StatePanel(
+                            Symbols.Lyrics,
+                            stringResource(R.string.lyrics_empty_title),
+                            stringResource(R.string.lyrics_empty_body),
+                            action = stringResource(R.string.lyrics_search) to actions::openChoice,
+                        )
                     }
                 }
             }
+            AnimatedVisibility(
+                fixing && !beside && !showQueue && song != null && song.lyrics != Lyrics.None,
+                enter = fadeIn(tween(200)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(200)) + shrinkVertically(tween(200)),
+            ) { if (song != null) LyricsFix(song, actions, Modifier.fillMaxWidth().padding(top = Space.md)) }
             Column(Modifier.padding(top = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 LyricsSeek(position, durationMs, soundPrint, onSeek = ::seekTo, onScrub = { f ->
                     if (f != null) scrubMs = SeekMath.positionMs(f, durationMs) else if (pendingSeek == null) scrubMs = null
@@ -223,6 +261,7 @@ fun LyricsScreen(
             }
         }
     }
+    if (choice != null) LyricsChoiceSheet(choice, song?.lyrics ?: Lyrics.None, durationMs, actions)
 }
 
 /** The Pemutar seek bar (48 dp touch band); only this scope reads the position tick. */
@@ -379,6 +418,9 @@ private const val LINE_MS = 380
 private const val GLIDE_MS = 460
 private const val RESUME_MS = 3_000L
 private const val ACTIVE_SCALE = 1.14f
+
+/** Lower than this, the screen is one lying on its side. */
+private const val LOW_DP = 480
 
 /** Brightness of the lines that are not being sung. */
 private const val QUIET = 0.4f

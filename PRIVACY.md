@@ -10,7 +10,7 @@ Halaman yang sama ada di aplikasi: Profil → Tentang Myōon → Privasi.
 | --- | --- | --- | --- |
 | YouTube dan YouTube Music | Kata pencarian, juga saat mengetik. ID lagu, album, artis, atau playlist yang dibuka atau diputar. Untuk Beranda dan Auto-DJ, ID lagu dan nama artis dari riwayat dan lagu disukai. | Saat mencari, memutar, dan membuka halaman. Saat aplikasi dibuka, sambungannya disiapkan dan Beranda bisa mencari lagu serupa. | Tidak bisa, karena lagunya berasal dari sana. Lagu dari file di HP tidak dikirim ke sana. |
 | Server gambar Google | Alamat sampul yang ditampilkan. | Saat sampulnya belum tersimpan di HP. | Tidak bisa. |
-| LRCLIB (lrclib.net) | Judul, artis, dan durasi lagu, termasuk lagu dari file di HP, serta nama dan versi aplikasi. | Saat Pemutar atau Lirik dibuka dan liriknya belum tersimpan. | Belum ada saklarnya. Selama Pemutar dan Lirik tidak dibuka, tidak ada yang dikirim. |
+| LRCLIB (lrclib.net) | Judul, artis, dan durasi lagu, termasuk lagu dari file di HP, serta nama dan versi aplikasi. | Saat Pemutar atau Lirik dibuka dan liriknya belum tersimpan, dan saat kamu mencari lirik lain. | Belum ada saklarnya. Selama Pemutar dan Lirik tidak dibuka, tidak ada yang dikirim. |
 | GitHub | Permintaan daftar versi Myōon. Versi yang terpasang tidak dikirim. | Paling sering sekali sehari, saat aplikasi dibuka. | Profil → Kabar versi baru. |
 | Akun Google, hanya kalau kamu login | Yang kamu isi di halaman login Google. Setelah itu cookie sesinya, untuk membaca playlist, lagu disukai, dan beranda akun. Menyukai lagu juga mengubah akunmu. | Saat login, saat aplikasi membaca koleksi akun, dan saat menekan suka. | Jangan login, atau Profil → Keluar dari akun. Pencarian dan pemutaran selalu tanpa akun. |
 
@@ -20,7 +20,7 @@ Judul, artis, dan sampul lagu yang diputar terlihat di notifikasi, layar kunci, 
 
 ## Yang disimpan di HP
 
-Lagu disukai, playlist, 500 lagu terakhir di riwayat putar, 20 pencarian terakhir, antrean, daftar tidak disarankan, lirik, daftar lagu serupa, bentuk suara lagu, sampul, dan pengaturan. File lagu di HP hanya dibaca.
+Lagu disukai, playlist, 500 lagu terakhir di riwayat putar, 20 pencarian terakhir, antrean, daftar tidak disarankan, lirik beserta pilihan dan geseran waktunya, daftar lagu serupa, bentuk suara lagu, sampul, dan pengaturan. File lagu di HP hanya dibaca.
 
 Kalau login, cookie sesinya disimpan terpisah dan terenkripsi. Password tidak pernah disimpan Myōon.
 

@@ -87,9 +87,9 @@ fun LyricsPeek(state: LyricsUiState, position: State<Long>, size: PeekSize, onOp
         when (state) {
             is LyricsUiState.Loading, LyricsUiState.Idle -> SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(24.dp), RoundedCornerShape(Radius.sm))
             is LyricsUiState.Failed -> OneLine(stringResource(R.string.lyrics_failed_title), MyoonType.PlayerArtist, quiet)
-            is LyricsUiState.Ready -> when (val l = state.lyrics) {
+            is LyricsUiState.Ready -> when (val l = state.song.lyrics) {
                 // A new song starts afresh (fades in).
-                is Lyrics.Synced -> key(state.trackId) { SungLines(l.lines, position, size, quietStyle) }
+                is Lyrics.Synced -> key(state.trackId) { SungLines(l.lines, lyricsTime(position, state.song.shiftMs), size, quietStyle) }
                 is Lyrics.Plain -> Column(verticalArrangement = Arrangement.spacedBy(size.gap)) {
                     remember(l) { l.text.lines().filter { it.isNotBlank() }.take(3) }.forEach { OneLine(it, quietStyle, quiet) }
                 }

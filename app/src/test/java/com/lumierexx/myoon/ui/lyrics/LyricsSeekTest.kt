@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.core.lyrics.Lyrics
+import com.lumierexx.myoon.core.lyrics.LyricsOption
+import com.lumierexx.myoon.core.lyrics.SongLyrics
 import com.lumierexx.myoon.ui.player.QueueEntry
 import com.lumierexx.myoon.ui.theme.MyoonTheme
 import org.junit.Assert.assertEquals
@@ -29,6 +31,10 @@ class LyricsSeekTest {
         override fun next() = Unit
         override fun seekTo(ms: Long) { moves += ms }
         override fun retry() = Unit
+        override fun shift(ms: Long) = Unit
+        override fun openChoice() = Unit
+        override fun choose(option: LyricsOption?) = Unit
+        override fun closeChoice() = Unit
     }
 
     /** Before a song is loaded its length may be unknown: half of nothing is not its beginning. */
@@ -37,7 +43,7 @@ class LyricsSeekTest {
         val position = mutableLongStateOf(30_000)
         val length = mutableLongStateOf(0)
         rule.setContent {
-            MyoonTheme { LyricsScreen(QueueEntry("a", "Judul", "Artis"), LyricsUiState.Ready("a", Lyrics.None), position, length.longValue, false, actions) }
+            MyoonTheme { LyricsScreen(QueueEntry("a", "Judul", "Artis"), LyricsUiState.Ready("a", SongLyrics(Lyrics.None)), position, length.longValue, false, actions) }
         }
         fun toTheMiddle() {
             rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }

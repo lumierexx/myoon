@@ -128,6 +128,9 @@ Acuan: [design.md](design.md).
   - Baris di Profil membuka halaman rilis yang alamatnya tetap di aplikasi. Tidak ada yang diunduh atau dipasang.
   - Jawaban JSON dari LRCLIB dan GitHub dibaca lewat satu tempat, `answer()`, dengan batas ukuran dan penanganan jawaban rusak yang sama.
 - **Lirik (tahap 7):** `LyricsRepository` mengambil dari LRCLIB (`/api/get`, lalu `/api/search`) lewat OkHttp, tanpa akun atau key. Yang dikirim hanya judul, artis, dan durasi. `LyricsMatch` (`:core`) baru menerima hasil kalau durasinya berselisih ≤3 detik, judulnya sama setelah dibersihkan, dan artisnya cocok. Kalau salah satu durasi tidak ada, judul harus persis sama. Versi remix, live, akustik, atau cover harus sama-sama ada di kedua sisi. Selain itu dianggap meragukan dan ditampilkan kosong. Hasil disimpan di tabel Room `lyrics` (skema 3). "Tidak ada lirik" ditanya ulang setelah 7 hari, sedangkan kegagalan jaringan tidak di-cache. Lirik hanya diminta saat Pemutar atau Lirik terbuka. Tombol Terjemahan dari desain tidak dipasang.
+  - **Pilihan pengguna (1.2):** geseran waktu dan lirik yang dipilih disimpan di `lyrics_choices`, dan selalu didahulukan dari hasil pencarian. Lirik dari file `.lrc` cukup disimpan geserannya, yang berlaku selama isi filenya sama. `LyricsRepository.options` mencari ulang ke LRCLIB hanya saat daftar "Pilih lirik" dibuka, dan sekali lagi dengan judul saja kalau hasilnya kurang dari dua. Di daftar itu hasil yang meragukan boleh muncul, karena judul dan artisnya terlihat dan penggunalah yang memilih.
+  - `LyricsMatch.alike` menyatukan hasil yang kata-katanya sama dan tiap barisnya berselisih paling banyak 0,5 detik.
+  - Posisi lagu dibaca tepat saat baris berikutnya mulai (`PlayerViewModel.lineStarts`), bukan menunggu detak 0,5 detik.
 - **Batas MediaSession:**
   - Penyebab exception tidak menyeberang session. Karena itu `PlaybackService` menaruh alasan gagal dari provider (`myoon.error_reason`) dan status timer tidur di session extras (`SessionContract`).
   - Timer diatur lewat custom command `SLEEP_TIMER`, yang hanya diterima dari paket Myōon sendiri.
@@ -143,7 +146,7 @@ Acuan: [design.md](design.md).
 
 ## Data (tahap 4)
 
-Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 6). Skemanya diekspor ke `app/schemas/` sebagai dasar migrasi berikutnya. Semua data tinggal di perangkat (`allowBackup=false`).
+Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 7). Skemanya diekspor ke `app/schemas/` sebagai dasar migrasi berikutnya. Semua data tinggal di perangkat (`allowBackup=false`).
 
 | Tabel | Isi |
 | --- | --- |
@@ -155,6 +158,7 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 6). Skem
 | `settings` | Mode Ringan, indeks, dan posisi antrean terakhir. |
 | `saved_queue` | Urutan ID antrean terakhir. |
 | `not_suggested` | Lagu dan artis dari "Jangan sarankan lagi", dengan waktu ditambahkan (versi 6). |
+| `lyrics_choices` | Lirik yang dipilih pengguna untuk satu lagu dan geseran waktunya (versi 7). |
 
 - **Repository:** `LibraryRepository` (suka, playlist, riwayat), `QueueStore` (antrean terakhir), dan `LocalPrefs` (riwayat pencarian dan Mode Ringan).
 - **Migrasi data tahap 3.**

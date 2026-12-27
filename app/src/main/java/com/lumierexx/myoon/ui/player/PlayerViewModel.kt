@@ -128,14 +128,18 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
 
     /**
-     * Playback position, ticking every 500 ms while playing. Kept apart from [state] so
-     * the tick only recomposes the seek bar, not every screen that reads [state].
+     * Playback position, ticking every 500 ms while playing and when a lyric line begins. Kept apart
+     * from [state] so the tick only recomposes the seek bar, not every screen that reads [state].
      */
     private val _position = MutableStateFlow(0L)
 
     /** 500 ms normally; 200 ms while synced lyrics are on screen. */
     @Volatile
     private var tickMs = 500L
+
+    /** When in the song the lines on screen begin, in order. */
+    @Volatile
+    var lineStarts: List<Long> = emptyList()
 
     fun setFastPosition(fast: Boolean) {
         tickMs = if (fast) 200L else 500L
@@ -195,10 +199,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                     val duration = c.duration
                     if (duration > 0 && duration != _state.value.durationMs) _state.update { it.copy(durationMs = duration) }
                 }
-                delay(tickMs)
+                delay(if (c.isPlaying) untilNextLine(c.currentPosition).coerceAtMost(tickMs) else tickMs)
             }
         }
     }
+
+    /** Lyric lines begin on time, not at the next tick after it. */
+    private fun untilNextLine(position: Long): Long = lineStarts.firstOrNull { it > position }?.minus(position) ?: Long.MAX_VALUE
 
     /**
      * A manual play: replaces the queue and ends a running Auto-DJ station.

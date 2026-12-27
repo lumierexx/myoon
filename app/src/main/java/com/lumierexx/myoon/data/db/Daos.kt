@@ -263,6 +263,12 @@ interface LyricsDao {
     /** Keeps only the [keep] most recently fetched lyrics. */
     @Query("DELETE FROM lyrics WHERE trackId NOT IN (SELECT trackId FROM lyrics ORDER BY fetchedAt DESC LIMIT :keep)")
     suspend fun trim(keep: Int)
+
+    @Query("SELECT * FROM lyrics_choices WHERE trackId = :trackId")
+    suspend fun choice(trackId: String): LyricsChoiceEntity?
+
+    @Upsert
+    suspend fun putChoice(entity: LyricsChoiceEntity)
 }
 
 @Dao

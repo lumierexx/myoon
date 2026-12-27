@@ -103,6 +103,20 @@ data class LyricsEntity(
     val fetchedAt: Long,
 )
 
+/**
+ * Lyrics the listener chose for a song, or moved ([shiftMs]) until they fit what is heard. Not a cache like
+ * [LyricsEntity]: nothing found later takes their place, and they are never dropped. Added in schema 7.
+ */
+@Entity(tableName = "lyrics_choices")
+data class LyricsChoiceEntity(
+    @PrimaryKey val trackId: String,
+    /** As in [LyricsEntity], or "file" for the song's own .lrc file. */
+    val kind: String,
+    val body: String,
+    val shiftMs: Long,
+    val setAt: Long,
+)
+
 /** Whether a song is music (its catalog category), checked once per song. History keeps every item. */
 @Entity(tableName = "music_check")
 data class MusicCheckEntity(

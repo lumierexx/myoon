@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.Lyrics
+import com.lumierexx.myoon.core.lyrics.SongLyrics
 import com.lumierexx.myoon.ui.theme.MyoonTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,7 +74,7 @@ class LyricsPeekTest {
         fun peek() = rule.onRoot().fetchSemanticsNode().children.single()
         val before = peek().size.height
         val words = listOf("Satu", "", "Dua yang jauh lebih panjang sehingga butuh dua baris penuh", "Tiga", "Empat")
-        rule.runOnIdle { state.value = LyricsUiState.Ready("a", Lyrics.Synced(words.mapIndexed { i, t -> LyricLine(i * 1_000L, t) })) }
+        rule.runOnIdle { state.value = LyricsUiState.Ready("a", SongLyrics(Lyrics.Synced(words.mapIndexed { i, t -> LyricLine(i * 1_000L, t) }))) }
         for ((at, line) in listOf(0L to words[0], 2_100L to words[2], 3_100L to words[3], 0L to words[0], 9_000L to words[4])) {
             rule.runOnIdle { position.longValue = at }
             rule.waitForIdle()
@@ -81,7 +82,7 @@ class LyricsPeekTest {
             assertEquals(before, peek().size.height)
         }
         for (other in listOf(Lyrics.None, Lyrics.Plain("a\nb\nc\nd"), Lyrics.Synced(emptyList()))) {
-            rule.runOnIdle { state.value = LyricsUiState.Ready("b", other) }
+            rule.runOnIdle { state.value = LyricsUiState.Ready("b", SongLyrics(other)) }
             rule.waitForIdle()
             assertEquals("$other", before, peek().size.height)
         }
@@ -94,7 +95,7 @@ class LyricsPeekTest {
         val position = mutableLongStateOf(0L)
         rule.mainClock.autoAdvance = false
         rule.setContent {
-            MyoonTheme { Box(Modifier.background(Color.Black)) { LyricsPeek(LyricsUiState.Ready("a", Lyrics.Synced(words.mapIndexed { i, t -> LyricLine(i * 1_000L, t) })), position, PeekSize.Large, onOpen = {}) } }
+            MyoonTheme { Box(Modifier.background(Color.Black)) { LyricsPeek(LyricsUiState.Ready("a", SongLyrics(Lyrics.Synced(words.mapIndexed { i, t -> LyricLine(i * 1_000L, t) }))), position, PeekSize.Large, onOpen = {}) } }
         }
         rule.mainClock.advanceTimeBy(600)
         for (at in listOf(1_100L, 2_100L)) {

@@ -57,6 +57,7 @@ import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.Lyrics
+import com.lumierexx.myoon.core.lyrics.SongLyrics
 import com.lumierexx.myoon.core.playback.SoundPrint
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.ui.lyrics.LyricsActions
@@ -106,7 +107,7 @@ class PlayerCardTest {
     private var cover = drawn(Color.rgb(20, 60, 120), Color.rgb(60, 220, 160), Color.rgb(240, 250, 220))
     private val queue get() = listOf("Segala Arah", "DJ Contoh X Lagu X Melodi Pelan Baru 2026", "Merawat")
         .mapIndexed { i, t -> QueueEntry("song$i", t, "Hindia", artworkUrl = cover, durationMs = 200_000, shareUrl = "https://music.youtube.com/watch?v=x") }
-    private val lyrics = LyricsUiState.Ready("song0", Lyrics.Synced((0 until 12).map { LyricLine(it * 10_000L, "Baris lirik nomor $it yang dinyanyikan") }))
+    private val lyrics = LyricsUiState.Ready("song0", SongLyrics(Lyrics.Synced((0 until 12).map { LyricLine(it * 10_000L, "Baris lirik nomor $it yang dinyanyikan") })))
 
     private inline fun <reified T> recorder(crossinline on: (String) -> Unit = {}): T =
         Proxy.newProxyInstance(javaClass.classLoader, arrayOf(T::class.java)) { proxy, method, args ->
@@ -283,7 +284,7 @@ class PlayerCardTest {
 
     @Test
     fun switchesAreInTheCapsuleAndTheRestInOnePanel() {
-        show(index = 1, state = { it.copy(shuffle = true, repeatMode = Player.REPEAT_MODE_ONE, sleepTimer = SleepTimer(SleepTimerOption.EndOfTrack)) }, words = LyricsUiState.Ready("song1", Lyrics.None))
+        show(index = 1, state = { it.copy(shuffle = true, repeatMode = Player.REPEAT_MODE_ONE, sleepTimer = SleepTimer(SleepTimerOption.EndOfTrack)) }, words = LyricsUiState.Ready("song1", SongLyrics(Lyrics.None)))
         rule.onNodeWithContentDescription("Putar acak: aktif").assertIsDisplayed()
         rule.onNodeWithContentDescription("Ulangi: satu lagu").assertIsDisplayed()
         shot("p5-long-active")
@@ -471,7 +472,7 @@ class PlayerCardTest {
     @Test
     fun withoutACoverAndWithAnErrorNothingOverlaps() {
         cover = "file:///does/not/exist.png"
-        show(state = { it.copy(failure = PlaybackFailure(Reason.NETWORK)) }, words = LyricsUiState.Ready("song0", Lyrics.None))
+        show(state = { it.copy(failure = PlaybackFailure(Reason.NETWORK)) }, words = LyricsUiState.Ready("song0", SongLyrics(Lyrics.None)))
         shot("pc-no-cover-error")
         rule.onNodeWithText("Coba lagi").performScrollTo().performClick()
         assertTrue("retry" in called)

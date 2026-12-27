@@ -797,3 +797,11 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
    - Tes: aturan lagu dan artis, Beranda, Auto-DJ (saat dibuat, diisi ulang, dan dasar lagunya), baris rekomendasi dari akun, antrean yang sedang diputar, cadangan, dan file cadangan yang rusak. Tesnya gagal kalau aturannya dicabut.
    - Tes biasa sekarang tidak bisa keluar dari laptop. Sebelumnya beberapa tes layar diam-diam mencoba mengambil sampul dan lirik, dan bertanya ke YouTube Music, setiap kali dijalankan.
    - Belum diuji: menu, daftar, dan tahan sampul di HP, juga dengan TalkBack di sana.
+8. **Geser waktu dan pilih lirik:** tombol baru di layar Lirik membuka panel kecil. −0,1 dan +0,1 menggeser lirik per sepersepuluh detik, dan ditahan untuk bergeser terus. "Bukan lirik ini?" membuka daftar lirik lain dari LRCLIB, dikenali dari dua baris pertamanya. Kalau liriknya kosong, ada "Cari lirik lain".
+   - Geseran dan pilihan disimpan per lagu, dan berlaku juga di Pemutar dan saat baris lirik diketuk untuk melompat.
+   - Sekalian diperbaiki: baris lirik di Pemutar dulu bisa terlambat sampai setengah detik. Sekarang bergantinya tepat saat barisnya mulai.
+   - Keputusan kecil: geseran paling jauh 60 detik; memilih lirik lain mengembalikan geseran ke nol; "Jangan tampilkan lirik" ada di daftar yang sama; pilihan lirik tidak ikut file cadangan.
+   - Database naik ke versi 7: satu tabel baru, yang lama tidak disentuh. Migrasinya dites dari versi 1 sampai 6 dengan data berisi.
+   - Dicoba dengan jawaban LRCLIB yang asli untuk 20 lagu (sekali per lagu, jeda 4 detik, tidak ada yang ditolak). Satu lagu bisa punya 18 catatan yang nyaris sama, jadi yang mirip sekarang disatukan.
+   - Tes: aturan pilihan dan geseran, file `.lrc`, urutan simpan, lirik yang rusak, baris yang mulai tepat waktu, tahan tombol, dan daftar pilihannya. Tesnya gagal kalau aturannya dicabut.
+   - Belum diuji: daftar dan geserannya di HP, juga dengan TalkBack di sana.

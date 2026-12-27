@@ -57,7 +57,7 @@ class StrangeLyricsTest {
     @Test
     fun anAnswerWithoutEndIsGivenUp() {
         val answer = Endless()
-        assertThrows(IOException::class.java) { runBlocking { source { answer }.search("Bertaut", "Nadin Amizah") } }
+        assertThrows(IOException::class.java) { runBlocking { source { answer }.search("Terikat", "Nadin Amizah") } }
         assertTrue("${answer.read} bytes read", answer.read < 10_000_000)
     }
 
@@ -65,8 +65,8 @@ class StrangeLyricsTest {
     fun aBrokenAnswerIsLikeNone() {
         for (broken in listOf("[".repeat(200_000), """{"a":""".repeat(200_000), "<html>", "", "[1]")) {
             val source = source { broken.toResponseBody() }
-            assertThrows(IOException::class.java) { runBlocking { source.get("Bertaut", "Nadin Amizah", 316) } }
-            assertThrows(IOException::class.java) { runBlocking { source.search("Bertaut", "Nadin Amizah") } }
+            assertThrows(IOException::class.java) { runBlocking { source.get("Terikat", "Nadin Amizah", 316) } }
+            assertThrows(IOException::class.java) { runBlocking { source.search("Terikat", "Nadin Amizah") } }
         }
     }
 
@@ -83,12 +83,12 @@ class StrangeLyricsTest {
 
     private fun noLyrics(plain: String, synced: String) = runBlocking {
         val db = testDatabase()
-        val record = """{"trackName":"Bertaut","artistName":"Nadin Amizah","duration":316,"plainLyrics":"$plain","syncedLyrics":"$synced"}"""
+        val record = """{"trackName":"Terikat","artistName":"Nadin Amizah","duration":316,"plainLyrics":"$plain","syncedLyrics":"$synced"}"""
         val repo = LyricsRepository(db, object : com.lumierexx.myoon.data.lyrics.LyricsSource by source({ record.toResponseBody() }) {
             override suspend fun search(title: String, artist: String) = source { "[$record]".toResponseBody() }.search(title, artist)
         })
-        val song = Track(TrackId("s"), "Bertaut", "Nadin Amizah", durationMs = 316_000)
-        repeat(2) { assertEquals(Lyrics.None, repo.lyrics(song)) }
+        val song = Track(TrackId("s"), "Terikat", "Nadin Amizah", durationMs = 316_000)
+        repeat(2) { assertEquals(Lyrics.None, repo.lyrics(song).lyrics) }
         db.close()
     }
 

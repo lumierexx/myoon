@@ -7,8 +7,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.lyrics.Lyrics
+import com.lumierexx.myoon.core.lyrics.LyricsOption
+import com.lumierexx.myoon.core.lyrics.SongLyrics
 import com.lumierexx.myoon.core.model.Track
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,15 +23,28 @@ import kotlinx.coroutines.launch
 sealed interface LyricsUiState {
     data object Idle : LyricsUiState
     data class Loading(val trackId: String) : LyricsUiState
-    data class Ready(val trackId: String, val lyrics: Lyrics) : LyricsUiState
+    data class Ready(val trackId: String, val song: SongLyrics) : LyricsUiState
     data class Failed(val trackId: String) : LyricsUiState
 }
 
+/** "Bukan lirik ini?": the lyrics to choose from instead. */
+sealed interface LyricsChoice {
+    data object Loading : LyricsChoice
+    data class Ready(val options: List<LyricsOption>) : LyricsChoice
+    data object Failed : LyricsChoice
+}
+
 class LyricsViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = app.appGraph.lyrics
+    private val graph = app.appGraph
+    private val repo = graph.lyrics
     private val _state = MutableStateFlow<LyricsUiState>(LyricsUiState.Idle)
     val state: StateFlow<LyricsUiState> = _state.asStateFlow()
+    private val _choice = MutableStateFlow<LyricsChoice?>(null)
+
+    /** Null while the listener is not choosing. */
+    val choice: StateFlow<LyricsChoice?> = _choice.asStateFlow()
     private var job: Job? = null
+    private var choiceJob: Job? = null
     private var track: Track? = null
 
     /**
@@ -38,11 +54,56 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
     fun follow(current: Track?) {
         val same = current?.id == track?.id
         if (same && (track?.durationMs != null || current?.durationMs == null)) return
+        if (!same) closeChoice()
         track = current
         load(wait = current != null && current.durationMs == null)
     }
 
     fun retry() = load()
+
+    /** The lines come [ms] later in the song, or earlier when negative. Kept for this song. */
+    fun shift(ms: Long) {
+        val now = (_state.value as? LyricsUiState.Ready)?.song ?: return
+        set(now.copy(shiftMs = (now.shiftMs + ms).coerceIn(-MAX_SHIFT_MS, MAX_SHIFT_MS)))
+    }
+
+    /** Looks for other lyrics of this song. */
+    fun openChoice() {
+        val t = track ?: return
+        val shown = (_state.value as? LyricsUiState.Ready)?.song ?: return
+        choiceJob?.cancel()
+        _choice.value = LyricsChoice.Loading
+        choiceJob = viewModelScope.launch {
+            _choice.value = try {
+                LyricsChoice.Ready(repo.options(t, shown))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "other lyrics failed: ${e.javaClass.simpleName}")
+                LyricsChoice.Failed
+            }
+        }
+    }
+
+    /** [option] from now on, or no lyrics at all. */
+    fun choose(option: LyricsOption?) {
+        val lyrics = option?.lyrics ?: Lyrics.None
+        // The ones already shown keep their shift.
+        if ((_state.value as? LyricsUiState.Ready)?.song?.lyrics != lyrics) set(SongLyrics(lyrics, fromFile = option?.fromFile == true))
+        closeChoice()
+    }
+
+    fun closeChoice() {
+        choiceJob?.cancel()
+        _choice.value = null
+    }
+
+    private fun set(song: SongLyrics) {
+        val t = track ?: return
+        _state.value = LyricsUiState.Ready(t.id.value, song)
+        // Not lost when the app is closed right after, and stored in this order.
+        graph.appScope.launch(start = CoroutineStart.UNDISPATCHED) { repo.set(t, song) }
+    }
 
     private fun load(wait: Boolean = false) {
         job?.cancel()
@@ -68,5 +129,8 @@ class LyricsViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val TAG = "MyoonLyrics"
         const val LENGTH_WAIT_MS = 6_000L
+
+        /** A video may begin with a scene of its own before the song does. */
+        const val MAX_SHIFT_MS = 60_000L
     }
 }

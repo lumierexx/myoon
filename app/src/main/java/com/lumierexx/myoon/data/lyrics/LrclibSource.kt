@@ -33,7 +33,7 @@ class LrclibSource(
     override suspend fun search(title: String, artist: String): List<LyricsCandidate> {
         val url = base.newBuilder().addPathSegment("search")
             .addQueryParameter("track_name", title)
-            .addQueryParameter("artist_name", artist)
+            .apply { if (artist.isNotBlank()) addQueryParameter("artist_name", artist) }
             .build()
         return fetch(url, ::parseList).orEmpty()
     }
