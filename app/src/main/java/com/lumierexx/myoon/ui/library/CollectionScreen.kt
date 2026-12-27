@@ -666,8 +666,8 @@ private fun LazyListScope.playlistDetail(
             }
             list.forEachIndexed { i, t ->
                 val extra = buildList {
-                    if (i > 0) add(stringResource(R.string.playlist_move_up) to { actions.movePlaylistTrack(playlist.id, i, i - 1) })
-                    if (i < list.lastIndex) add(stringResource(R.string.playlist_move_down) to { actions.movePlaylistTrack(playlist.id, i, i + 1) })
+                    if (i > 0) add(stringResource(R.string.action_move_up) to { actions.movePlaylistTrack(playlist.id, i, i - 1) })
+                    if (i < list.lastIndex) add(stringResource(R.string.action_move_down) to { actions.movePlaylistTrack(playlist.id, i, i + 1) })
                     add(stringResource(R.string.playlist_remove_track) to { actions.removeFromPlaylist(playlist.id, t) })
                 }
                 TrackRow(

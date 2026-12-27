@@ -784,3 +784,7 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
 5. **Halaman privasi:** Profil → Tentang Myōon → Privasi, dengan isi yang sama di `PRIVACY.md`. Isinya layanan yang dihubungi (apa yang dikirim, kapan, cara mematikannya), yang disimpan di HP, cara menghapusnya, dan izin beserta alasannya.
    - Setiap kalimat dicocokkan dengan kode. Tes menjaga supaya tetap cocok: alamat baru di kode, izin baru, atau data tambahan ke LRCLIB membuat tes gagal sampai halamannya diperbarui.
    - Ditulis apa adanya: lirik belum punya saklar, dan Myōon tidak bisa mengatur cara layanan lain memakai data yang mereka terima.
+6. **Geser antrean dan "Urungkan":** baris di Antrean bisa ditahan lalu digeser ke tempat lain. Setelah lagu dihapus dari antrean atau playlist, "Urungkan" muncul 6 detik dan mengembalikannya ke tempat semula. Lagu yang sedang diputar kembali beserta detiknya.
+   - Keputusan kecil: petunjuk satu baris hilang setelah pertama kali menggeser; saat Acak menyala antrean tidak bisa digeser, karena urutannya memang tidak dipakai; "Urungkan" hilang kalau antreannya sudah berubah.
+   - Tes memakai seluruh aplikasi dengan pemutar asli: digeser naik dan turun, ditahan di tepi, ketuk, gulir, TalkBack, Acak, antrean yang berubah di tengah geseran, satu-satunya lagu di antrean, dan playlist. Tesnya gagal kalau aturannya dicabut.
+   - Belum diuji: rasa getar dan kelancarannya di HP.

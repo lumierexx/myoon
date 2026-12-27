@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.lumierexx.myoon.appGraph
@@ -63,6 +64,7 @@ import com.lumierexx.myoon.AppRequest
 import com.lumierexx.myoon.core.importing.MusicLink
 import com.lumierexx.myoon.core.model.CatalogArtist
 import com.lumierexx.myoon.core.model.CatalogCollection
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
@@ -108,6 +110,8 @@ import com.lumierexx.myoon.ui.components.openLink
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.lumierexx.myoon.ui.components.MiniPlayerState
 import com.lumierexx.myoon.ui.components.PlaybackErrorCard
+import com.lumierexx.myoon.ui.components.UndoCapsule
+import com.lumierexx.myoon.ui.components.UndoOffer
 import com.lumierexx.myoon.ui.home.HomeScreen
 import com.lumierexx.myoon.ui.library.AddToPlaylistSheet
 import com.lumierexx.myoon.ui.library.CollectionActions
@@ -251,6 +255,24 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     var dockPx by remember { mutableIntStateOf(0) }
     val dockScroll = remember(density) { DockScroll(with(density) { 48.dp.toPx() }) }
     val talkBack = rememberTouchExploration()
+    val queueMoved by prefs.queueMoved.collectAsStateWithLifecycle()
+    // "Urungkan", for the last song removed from the queue or from a playlist.
+    val removedSong by vm.removed.collectAsStateWithLifecycle()
+    val removedTrack by library.removed.collectAsStateWithLifecycle()
+    val undo = when {
+        removedSong != null -> UndoOffer(stringResource(R.string.undo_queue), vm::putBack)
+        removedTrack != null -> UndoOffer(stringResource(R.string.undo_playlist), library::putBack)
+        else -> null
+    }
+    // As long as the person set in Android, and long enough to be reached with TalkBack.
+    val undoMs = LocalAccessibilityManager.current
+        ?.calculateRecommendedTimeoutMillis(if (talkBack) UNDO_TALKBACK_MS else UNDO_MS, containsIcons = false, containsText = true, containsControls = true) ?: UNDO_MS
+    LaunchedEffect(removedSong, removedTrack) {
+        if (undo == null) return@LaunchedEffect
+        delay(undoMs)
+        vm.forgetRemoved()
+        library.forgetRemoved()
+    }
 
     val current = state.current
     LaunchedEffect(current == null) {
@@ -390,7 +412,14 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun toggleShuffle() = vm.toggleShuffle()
             override fun cycleRepeat() = vm.cycleRepeat()
             override fun playQueueItem(index: Int) = vm.playQueueItem(index)
-            override fun removeQueueItem(index: Int) = vm.removeQueueItem(index)
+            override fun removeQueueItem(index: Int) {
+                library.forgetRemoved()
+                vm.removeQueueItem(index)
+            }
+            override fun moveQueueItem(from: Int, to: Int) {
+                vm.moveQueueItem(from, to)
+                prefs.setQueueMoved()
+            }
             override fun setSleepTimer(option: SleepTimerOption) = vm.setSleepTimer(option)
             override fun retry() = vm.retry()
             override fun dismissError() = vm.dismissError()
@@ -433,7 +462,10 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             override fun createPlaylist(name: String) = library.createPlaylist(name)
             override fun renamePlaylist(id: Long, name: String) = library.renamePlaylist(id, name)
             override fun deletePlaylist(id: Long) = library.deletePlaylist(id)
-            override fun removeFromPlaylist(playlistId: Long, track: Track) = library.removeFromPlaylist(playlistId, track)
+            override fun removeFromPlaylist(playlistId: Long, track: Track) {
+                vm.forgetRemoved()
+                library.removeFromPlaylist(playlistId, track)
+            }
             override fun movePlaylistTrack(playlistId: Long, from: Int, to: Int) = library.movePlaylistTrack(playlistId, from, to)
             override fun playlistTracks(id: Long) = library.playlistTracks(id)
             override fun openProfile() {
@@ -659,6 +691,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 state.failure?.let { PlaybackErrorCard(it.reason, vm::retry, vm::dismissError, autoResume = it.autoResume, device = deviceProblem) }
+                // The open queue shows it itself.
+                UndoCapsule(undo.takeUnless { lyricsOpen && queueShown }, Modifier.align(Alignment.CenterHorizontally))
                 FloatingDock(
                     tabs = DockTab.entries,
                     // Over Profil no menu is active (design); a menu closes Profil.
@@ -779,7 +813,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                         actions = lyricsActions,
                         soundPrint = soundPrint,
                         beat = beat,
-                        queue = { QueueList(state, actions, it) },
+                        queue = { QueueList(state, actions, it, hint = !queueMoved, undo = undo) },
                         showQueue = queueShown,
                         onShowQueue = { queueShown = it },
                         pull = Modifier.draggable(
@@ -855,3 +889,7 @@ private fun BrowseStack(pages: List<BrowsePage>, currentTrackId: String?, action
         known += keys
     }
 }
+
+/** How long "Urungkan" is offered. */
+private const val UNDO_MS = 6_000L
+private const val UNDO_TALKBACK_MS = 20_000L

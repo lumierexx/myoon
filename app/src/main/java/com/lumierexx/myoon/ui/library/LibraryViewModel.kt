@@ -44,6 +44,9 @@ data class LibraryUiState(
 /** What came of "Cadangkan data" or "Pulihkan data". */
 data class DataNotice(val title: String, val body: String)
 
+/** A song just taken out of a playlist, and where it stood. */
+class RemovedTrack internal constructor(internal val playlistId: Long, internal val track: Track, internal val position: Int)
+
 class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     private val repo = app.appGraph.library
     private val backup = app.appGraph.backup
@@ -109,8 +112,27 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _removed = MutableStateFlow<RemovedTrack?>(null)
+
+    /** The song just removed from a playlist, while "Urungkan" is offered. */
+    val removed: StateFlow<RemovedTrack?> = _removed.asStateFlow()
+
     fun removeFromPlaylist(playlistId: Long, track: Track) {
-        viewModelScope.launch { repo.removeFromPlaylist(playlistId, track.id.value) }
+        viewModelScope.launch {
+            val at = repo.removeFromPlaylist(playlistId, track.id.value) ?: return@launch
+            _removed.value = RemovedTrack(playlistId, track, at)
+        }
+    }
+
+    /** "Urungkan": the song returns to its place in the playlist. */
+    fun putBack() {
+        val r = _removed.value ?: return
+        _removed.value = null
+        viewModelScope.launch { repo.putBackInPlaylist(r.playlistId, r.track, r.position) }
+    }
+
+    fun forgetRemoved() {
+        _removed.value = null
     }
 
     fun movePlaylistTrack(playlistId: Long, from: Int, to: Int) {

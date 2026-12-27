@@ -66,7 +66,7 @@ class LibraryRepositoryTest {
         assertEquals(180_000, p.totalMs)
         assertEquals(listOf("https://img/a", "https://img/b"), p.artworks)
 
-        repo.removeFromPlaylist(id, "a")
+        assertEquals(0, repo.removeFromPlaylist(id, "a"))
         assertEquals(listOf("b"), repo.playlistTracks(id).first().map { it.id.value })
         // Positions are renumbered: a new song goes to the end.
         repo.addToPlaylist(id, track("c"))
@@ -93,6 +93,28 @@ class LibraryRepositoryTest {
         assertEquals(listOf("d", "b", "a", "c"), repo.playlistTracks(id).first().map { it.id.value })
         // Mosaic follows the order.
         assertEquals("https://img/d", repo.playlists.first().single().artworks.first())
+    }
+
+    /** "Urungkan": to the same place, and never twice or into a playlist that is gone. */
+    @Test
+    fun aRemovedSongReturnsToItsPlace() = runTest {
+        val id = repo.createPlaylist("P")!!
+        listOf("a", "b", "c").forEach { repo.addToPlaylist(id, track(it)) }
+        suspend fun songs() = repo.playlistTracks(id).first().map { it.id.value }
+        assertNull("not in it", repo.removeFromPlaylist(id, "x"))
+        assertEquals(1, repo.removeFromPlaylist(id, "b"))
+        assertTrue(repo.putBackInPlaylist(id, track("b"), 1))
+        assertEquals(listOf("a", "b", "c"), songs())
+        assertFalse("it is there again", repo.putBackInPlaylist(id, track("b"), 0))
+        assertEquals(listOf("a", "b", "c"), songs())
+        // The playlist became shorter meanwhile.
+        assertEquals(2, repo.removeFromPlaylist(id, "c"))
+        repo.removeFromPlaylist(id, "a")
+        assertTrue(repo.putBackInPlaylist(id, track("c"), 2))
+        assertEquals(listOf("b", "c"), songs())
+        repo.deletePlaylist(id)
+        assertFalse("the playlist is gone", repo.putBackInPlaylist(id, track("a"), 0))
+        assertEquals(emptyList<Any>(), repo.playlists.first())
     }
 
     @Test

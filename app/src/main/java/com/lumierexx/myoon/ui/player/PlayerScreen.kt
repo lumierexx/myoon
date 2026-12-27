@@ -64,6 +64,7 @@ interface PlayerActions {
     fun cycleRepeat()
     fun playQueueItem(index: Int)
     fun removeQueueItem(index: Int)
+    fun moveQueueItem(from: Int, to: Int)
     fun setSleepTimer(option: SleepTimerOption)
     fun retry()
     fun dismissError()

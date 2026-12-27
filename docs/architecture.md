@@ -116,6 +116,8 @@ Acuan: [design.md](design.md).
   - riwayat (`LocalPrefs` di Room, maksimal 20);
   - saran (`CatalogProvider.suggestions`, debounce 250 ms);
   - memuat, hasil, kosong, atau gagal dengan alasan dari `CatalogException`.
+- **Geser antrean (1.2):** selama digeser, urutannya hanya berubah di layar (`QueueDrag`). Pemutar baru diberi tahu sekali saat jari dilepas, jadi crossfade, Auto-DJ, dan penyimpanan antrean tidak dihitung ulang di setiap baris. Kalau antreannya berubah dari tempat lain di tengah geseran, geseran itu dibatalkan; lagu yang ditambah di akhir (Auto-DJ) tidak mengganggu.
+- **"Urungkan" (1.2):** hanya ditawarkan selama lagunya bisa kembali persis ke tempatnya. Begitu antrean berubah selain bertambah di akhir, tawarannya hilang. Kalau yang terhapus lagu yang sedang diputar, musiknya juga kembali ke detik semula, kecuali pengguna sudah memilih lagu lain.
 - **Halaman privasi (1.2):** kalimatnya di `res/values/privacy.xml` dan `PRIVACY.md`. `PrivacyPageTest` mencocokkan keduanya, dan juga dengan kode: setiap alamat `https://` di kode dan setiap izin di manifest akhir harus tertulis di sana, dan permintaan ke LRCLIB tidak boleh berisi lebih dari yang ditulis. Jadi layanan atau izin baru membuat tes gagal sampai halamannya diperbarui.
 - **Kabar versi baru (1.2):** `VersionNews` bertanya ke daftar rilis publik GitHub (`GitHubReleases`) paling sering sekali per 24 jam, saat aplikasi dibuka, ada internet, dan saklarnya di Profil menyala.
   - Waktunya dicatat sebelum bertanya, jadi kegagalan juga dihitung. Pertanyaan pertama baru sehari setelah aplikasi pertama dibuka, supaya ada waktu untuk mematikannya.

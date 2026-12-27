@@ -82,6 +82,9 @@ interface LibraryDao {
     )
     fun playlistTracks(playlistId: Long): Flow<List<TrackEntity>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM playlists WHERE id = :id)")
+    suspend fun hasPlaylist(id: Long): Boolean
+
     @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position")
     suspend fun playlistTrackIds(playlistId: Long): List<String>
 

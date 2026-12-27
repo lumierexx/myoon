@@ -84,8 +84,10 @@ Jarak dalam dp:
   - Layar pendek atau font besar: isinya digulir, tidak bertumpuk.
 - **Mini player:** sampul persegi membulat 44 dp, judul dan artis dua baris, garis kemajuan tipis di tepi bawah. Saat memuat atau menunggu jaringan, statusnya menggantikan artis.
 - **Lirik:** tumbuh dari tiga baris itu, dengan tab Lirik dan Antrean, dan seek bar berbentuk suara lagu (5–30 dp). Baris yang dinyanyikan 1,14 kali lebih besar. Ditarik ke bawah untuk kembali.
-- **Tentang:** ikon launcher, versi asli, satu kartu informasi, "Privasi", "Lisensi sumber terbuka", dan bagian "Catatan" yang sama dengan README.
-- **Privasi:** satu kartu per layanan yang dihubungi (Dikirim, Kapan, Mematikan), lalu yang disimpan, cara menghapusnya, dan izin beserta alasannya. Kalimatnya sama dengan `PRIVACY.md`. Mode Ringan hanya ada di Profil.
+- **Antrean:** baris ditahan lalu digeser. Baris yang diangkat mendapat latar `#242427` selebar baris ditambah 8 dp, yang lain memberi tempat, dan di dekat tepi daftarnya ikut bergulir. Getar pendek saat diangkat dan tiap pindah tempat. Satu baris petunjuk tampil sampai pertama kali dipakai. Saat Acak menyala tidak ada yang bisa digeser, dan satu baris menjelaskan kenapa. TalkBack mendapat "Pindah ke atas" dan "Pindah ke bawah".
+- **"Urungkan":** kapsul `#242427` 56 dp setelah menghapus lagu dari antrean (di bawah daftarnya) atau dari playlist (di atas dock). Hilang sendiri setelah 6 detik, 20 detik dengan TalkBack, atau selama yang diatur pengguna di Android.
+- **Tentang:** ikon launcher, versi asli, satu kartu informasi, "Privasi", "Lisensi sumber terbuka", dan bagian "Catatan" yang sama dengan README. Mode Ringan hanya ada di Profil.
+- **Privasi:** satu kartu per layanan yang dihubungi (Dikirim, Kapan, Mematikan), lalu yang disimpan, cara menghapusnya, dan izin beserta alasannya. Kalimatnya sama dengan `PRIVACY.md`.
 - **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari tiga baris lirik di Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.
 - **Koreksi pengguna (jangan dikembalikan):** dock mengikuti foto rujukan pengguna (kaca lebih transparan, kapsul lensa saat digeser, mengecil saat scroll), dan seluruh layar Pemutar. Tempat lirik di Pemutar selalu ada, termasuk saat lirik tidak tersedia.
 

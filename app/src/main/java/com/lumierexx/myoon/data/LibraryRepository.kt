@@ -100,9 +100,25 @@ class LibraryRepository(
         dao.insertPlaylistTrack(PlaylistTrackEntity(playlistId, track.id.value, position)) != -1L
     }
 
-    suspend fun removeFromPlaylist(playlistId: Long, trackId: String) = db.withTransaction {
+    /** Answers where the song stood (0-based); null when it was not in the playlist. */
+    suspend fun removeFromPlaylist(playlistId: Long, trackId: String): Int? = db.withTransaction {
+        val ids = dao.playlistTrackIds(playlistId)
+        val at = ids.indexOf(trackId)
+        if (at < 0) return@withTransaction null
         dao.deletePlaylistTrack(playlistId, trackId)
-        dao.reorder(playlistId, dao.playlistTrackIds(playlistId))
+        dao.reorder(playlistId, ids - trackId)
+        at
+    }
+
+    /** Puts a removed song back at [position]. False when the playlist is gone or has the song again. */
+    suspend fun putBackInPlaylist(playlistId: Long, track: Track, position: Int): Boolean = db.withTransaction {
+        if (!dao.hasPlaylist(playlistId)) return@withTransaction false
+        val ids = dao.playlistTrackIds(playlistId)
+        if (track.id.value in ids) return@withTransaction false
+        dao.upsertTracks(listOf(track.toEntity()))
+        dao.insertPlaylistTrack(PlaylistTrackEntity(playlistId, track.id.value, ids.size))
+        dao.reorder(playlistId, ids.toMutableList().apply { add(position.coerceIn(0, ids.size), track.id.value) })
+        true
     }
 
     /** Moves the song at [from] to [to] (0-based), shifting the others. */
