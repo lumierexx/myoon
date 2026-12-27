@@ -842,3 +842,14 @@ Di laptop, satu commit per fitur:
    - Lulus: geser lagu di antrean, hapus dan "Urungkan", geser waktu lirik dengan ketuk dan tahan, pilih lirik lain dan kembali, "Jangan sarankan lagi" dan pembatalannya di Profil. Satu lagu diputar, tidak ada crash.
    - **Temuan:** saat menggeser lagu ke bawah, daftar sudah menggulir sekitar 120 dp dari tepi, bukan 56 dp, karena ruang untuk "Urungkan" ikut dihitung. Lagu yang ditahan di sana terbawa beberapa baris. Belum diperbaiki, juga ada di alpha18.
    - Belum diuji: widget (belum ada di layar utama), Hemat data lewat seluler, kabar versi baru, TalkBack, dan font 2,0.
+
+## 2026-12-27: alpha19, pengganti alpha18
+
+Fitur 1.2 dikunci: setelah ini hanya perbaikan bug dan kerapian.
+
+1. **Gulir otomatis di antrean:** baru mulai kalau baris yang ditahan sampai 24 dp dari tepi yang terlihat (di alpha17: sekitar 120 dp). Pelan dulu, makin cepat selama 2,5 detik, dan berhenti begitu jari berbalik 6 dp.
+   - Baris yang ditahan tidak keluar dari daftar dan tidak turun melewati lagu terakhir. Saat dilepas, lagu masuk ke celah yang terlihat.
+   - Ditemukan saat menulis tesnya, lalu diperbaiki: daftar bisa meloncat satu baris waktu lagu dibawa ke atas melewati baris pertama yang terlihat.
+   - Tes: ke atas dan ke bawah, antrean 3, 14, 30, 60, dan 100 lagu, huruf 1,0 dan 2,0. Kode lama gagal di 8 dari 12 tes ini. Lima aturan dirusak dengan sengaja; semuanya ketahuan.
+2. **APK:** 1.2.0-alpha19 (138), dibangun di laptop. Kunci, izin, dan skema database (7) sama dengan alpha17; tidak ada library baru.
+   - Hasil akhir: 615 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
