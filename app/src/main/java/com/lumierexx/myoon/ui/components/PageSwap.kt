@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,6 +45,27 @@ private class PageLayer<T>(val page: T, val from: Int, start: Float) {
     val shown = Animatable(start)
 }
 
+/** The pages that are there, the oldest at the bottom. */
+@Stable
+private class SwapPile<T>(first: T) {
+    /** No state: a page is put on it while the change itself is composed, not a frame later. */
+    var layers = listOf(PageLayer(first, 0, 1f))
+        private set
+    private var cleared by mutableIntStateOf(0)
+
+    fun with(target: T, side: (T, T) -> Int): List<PageLayer<T>> {
+        cleared
+        if (layers.none { it.page == target }) layers = layers + PageLayer(target, side(layers.last().page, target), 0f)
+        return layers
+    }
+
+    fun keepOnly(layer: PageLayer<T>) {
+        if (layers.size == 1) return
+        layers = listOf(layer)
+        cleared++
+    }
+}
+
 /**
  * Pages that take each other's place. The new one appears on top of the old one, which stays as it
  * is until it is covered, so the screen never gets darker in between. Going back to a page that is
@@ -63,29 +86,27 @@ fun <T : Any> PageSwap(
     content: @Composable (T) -> Unit,
 ) {
     val saved = rememberSaveableStateHolder()
-    val pile = remember { mutableStateListOf(PageLayer(target, 0, 1f)) }
+    val pile = remember { SwapPile(target) }
+    val layers = pile.with(target, side)
     LaunchedEffect(target) {
-        val place = pile.indexOfFirst { it.page == target }.takeIf { it >= 0 } ?: run {
-            pile += PageLayer(target, side(pile.last().page, target), 0f)
-            pile.lastIndex
-        }
-        val top = pile[place]
-        val above = pile.drop(place + 1)
+        val place = pile.layers.indexOfFirst { it.page == target }
+        val top = pile.layers[place]
+        val above = pile.layers.drop(place + 1)
         coroutineScope {
             launch { top.shown.animateTo(1f, Motion.screen()) }
             above.forEach { launch { it.shown.animateTo(0f, Motion.screen()) } }
         }
-        pile.retainAll { it === top }
+        pile.keepOnly(top)
     }
     Box(modifier) {
-        pile.forEachIndexed { place, layer ->
+        layers.forEachIndexed { place, layer ->
             key(layer.page) {
                 Box(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
                             alpha = if (solid) layer.shown.value else arriving(layer.shown.value)
-                            if (!solid) for (i in place + 1..pile.lastIndex) alpha *= 1f - pile[i].shown.value
+                            if (!solid) for (i in place + 1..layers.lastIndex) alpha *= 1f - layers[i].shown.value
                         }
                         .then(if (solid) Modifier.drawBehind { drawRect(MyoonColors.Surface) } else Modifier)
                         .then(if (layer.page == target) Modifier else Leaving),
