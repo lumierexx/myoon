@@ -2,8 +2,6 @@
 package com.lumierexx.myoon.ui.lyrics
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -54,6 +53,7 @@ import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PressScale
 import com.lumierexx.myoon.ui.components.SkeletonBlock
 import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -62,7 +62,9 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * The sung line in Pemutar, large, between the one before and the one after it, or what there is
@@ -120,18 +122,18 @@ private fun SungLines(lines: List<LyricLine>, position: State<Long>, size: PeekS
     val place = remember(shown) { Animatable(active.toFloat()) }
     val veil = remember(shown) { Animatable(0f) }
     LaunchedEffect(shown) {
-        veil.animateTo(1f, tween(FADE_IN_MS))
-        snapshotFlow { active }.collectLatest { target ->
+        snapshotFlow { active }.collectLatest { target -> coroutineScope {
             if (abs(target - place.value) <= 1.5f) {
-                veil.animateTo(1f, tween(FADE_IN_MS))
-                place.animateTo(target.toFloat(), tween(GLIDE_MS, easing = FastOutSlowInEasing))
+                // Nothing to wait for: the line moves in the moment it is sung.
+                if (veil.value < 1f) launch { veil.animateTo(1f, Motion.small()) }
+                place.animateTo(target.toFloat(), Motion.screen())
             } else {
                 // Too far to glide (a seek): out, over and in again.
-                veil.animateTo(0f, tween(FADE_OUT_MS))
+                veil.animateTo(0f, Motion.small())
                 place.snapTo(target.toFloat())
-                veil.animateTo(1f, tween(FADE_IN_MS))
+                veil.animateTo(1f, Motion.small())
             }
-        }
+        } }
     }
     val measurer = rememberTextMeasurer(cacheSize = 0)
     Spacer(
@@ -192,18 +194,20 @@ internal class SetLine(val large: TextLayoutResult, val small: TextLayoutResult)
 
 /** [line] centred on [y]; [lit]: 0 a neighbour, 1 being sung. */
 private fun DrawScope.draw(line: SetLine, y: Float, lit: Float, alpha: Float) {
-    fun text(t: TextLayoutResult, scale: Float, alpha: Float) {
+    fun text(t: TextLayoutResult, scale: Float, alpha: Float, y: Float) {
         if (alpha <= 0f) return
         scale(scale, Offset(0f, y)) { drawText(t, MyoonColors.TextPrimary, Offset(0f, y - t.size.height / 2f), alpha) }
     }
     val grown = lerp(line.ratio, 1f, lit)
     if (line.same) {
-        text(line.large, grown, alpha * lerp(QUIET, 1f, lit))
+        text(line.large, grown, alpha * lerp(QUIET, 1f, lit), y)
     } else {
-        // Grows only as far as there is room: a long row would run over the edge of the screen.
-        val room = if (line.small.size.width > 0) size.width / line.small.size.width else 1f
-        text(line.small, minOf(grown / line.ratio, maxOf(room, 1f)), alpha * QUIET * (1f - lit))
-        text(line.large, grown, alpha * lit)
+        // The small row grows into the first of the large ones: same size, same place, so its
+        // words never lie on others. What the large text has on further rows goes at the edge.
+        val further = (line.large.lineCount - 1) / 2f * line.large.size.height / line.large.lineCount
+        val first = y - further * lit
+        clipRect { text(line.small, grown / line.ratio, alpha * QUIET * (1f - lit), first) }
+        text(line.large, grown, alpha * lit, first + further * grown)
     }
 }
 
@@ -219,6 +223,3 @@ private const val SUNG_ROWS = 2
 private const val QUIET_SIZE = 2 / 3f
 private const val QUIET = CoverLight.QUIET_TEXT.toFloat()
 
-private const val FADE_OUT_MS = 120
-private const val FADE_IN_MS = 220
-private const val GLIDE_MS = 420

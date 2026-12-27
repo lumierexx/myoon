@@ -2,8 +2,6 @@
 package com.lumierexx.myoon.ui.lyrics
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -11,14 +9,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -32,12 +34,14 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.lumierexx.myoon.core.discover.CoverLight
 import com.lumierexx.myoon.core.lyrics.LrcParser
 import com.lumierexx.myoon.core.lyrics.LyricLine
 import com.lumierexx.myoon.core.lyrics.LyricWord
 import com.lumierexx.myoon.core.lyrics.Lyrics
 import com.lumierexx.myoon.core.lyrics.SongLyrics
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
@@ -49,7 +53,7 @@ internal val SongLyrics.sung: List<LyricLine>
 /**
  * The sung line in Panggung: very large, over the next one. Its words light up as they are sung
  * if their times are known, otherwise the line lights up as a whole when it begins. A word that
- * is held longer is larger. The old line rises and fades while the new one takes its place.
+ * is held longer is larger. The old line rises and fades while the next one grows into its place.
  * Everything is drawn in one place, in the draw phase: the moving light recomposes nothing.
  */
 @Composable
@@ -72,14 +76,19 @@ internal fun StageLines(
     val active by remember(lines, time) { derivedStateOf { LrcParser.activeIndex(lines, time.value).coerceAtLeast(0) } }
     var at by remember(lines) { mutableIntStateOf(active) }
     var gone by remember(lines) { mutableIntStateOf(-1) }
+    // How bright the old line was when it was relieved: less than full if lines follow very fast.
+    var left by remember(lines) { mutableFloatStateOf(1f) }
     val turn = remember(lines) { Animatable(1f) }
     LaunchedEffect(lines, still) {
         snapshotFlow { active }.collectLatest { next ->
             if (next == at) return@collectLatest
+            Snapshot.withMutableSnapshot {
+                left = turn.value
+                gone = at
+                at = next
+            }
             turn.snapTo(if (still) 1f else 0f)
-            gone = at
-            at = next
-            turn.animateTo(1f, tween(TURN_MS, easing = FastOutSlowInEasing))
+            turn.animateTo(1f, Motion.screen())
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 0)
@@ -94,15 +103,40 @@ internal fun StageLines(
                 fun line(i: Int) = set.getOrPut(i) { StageLine.of(lines[i], lines.getOrNull(i + 1), measurer, style, nextStyle, width, size.height - gap) }
                 onDrawBehind {
                     val t = turn.value
+                    // The new line gets as bright as the old one gets dark.
+                    val come = t * (2f - t)
                     val ms = time.value
                     val sung = line(at)
-                    val tall = sung.large.size.height + if (sung.next != null) gap + sung.next.size.height else 0f
                     // A little above the middle, as large text looks centred there.
-                    val top = ((size.height - tall) * 0.42f).coerceAtLeast(0f)
-                    if (t < 1f && gone in lines.indices) translate(top = top - RISE.toPx() * t) { draw(line(gone), Whole, 0.55f * (1f - t) * (1f - t)) }
-                    translate(top = top + COME.toPx() * (1f - t)) {
-                        draw(sung, WordLight.of(sung.line, ms, still) ?: if (ms >= sung.line.timeMs) Whole else Dark, t)
-                        sung.next?.let { drawText(it, MyoonColors.TextPrimary, topLeft = Offset(0f, sung.large.size.height + gap), alpha = CoverLight.QUIET_TEXT.toFloat() * t) }
+                    fun top(l: StageLine) = ((size.height - l.large.size.height - if (l.next != null) gap + l.next.size.height else 0f) * 0.42f).coerceAtLeast(0f)
+                    val top = top(sung)
+                    val light = WordLight.of(sung.line, ms, still) ?: if (ms >= sung.line.timeMs) Whole else Dark
+                    if (t < 1f && gone in lines.indices) {
+                        val old = line(gone)
+                        val was = top(old)
+                        translate(top = was - RISE.toPx() * t) { draw(old, Whole, left * (1f - t) * (1f - t)) }
+                        val waited = old.next.takeIf { at == gone + 1 }
+                        if (waited != null) {
+                            // It was there already, small: it grows into the first row of the new line,
+                            // same size and same baseline, so its words never lie on others.
+                            val y = lerp(was + old.large.size.height + gap, top, t)
+                            val small = waited.layoutInput.style.fontSize.value / sung.large.layoutInput.style.fontSize.value
+                            val grown = lerp(small, 1f, t)
+                            val apart = waited.firstBaseline * grown / small - sung.large.firstBaseline * grown
+                            clipRect(top = -size.height, bottom = size.height * 2) {
+                                translate(top = y - apart * t) {
+                                    scale(grown / small, Offset.Zero) { drawText(waited, MyoonColors.TextPrimary, alpha = CoverLight.QUIET_TEXT.toFloat() * left * (1f - come)) }
+                                }
+                            }
+                            translate(top = y + apart * (1f - t)) { scale(grown, Offset.Zero) { draw(sung, light, come) } }
+                        } else {
+                            translate(top = top + COME.toPx() * (1f - t)) { draw(sung, light, come) }
+                        }
+                    } else {
+                        translate(top = top) { draw(sung, light, 1f) }
+                    }
+                    sung.next?.let {
+                        drawText(it, MyoonColors.TextPrimary, topLeft = Offset(0f, top + sung.large.size.height + gap + COME.toPx() * (1f - t)), alpha = CoverLight.QUIET_TEXT.toFloat() * t)
                     }
                 }
             },
@@ -168,4 +202,4 @@ internal class StageLine(val line: LyricLine, val large: TextLayoutResult, val n
 private val GAP = 14.dp
 private val RISE = 74.dp
 private val COME = 18.dp
-private const val TURN_MS = 260
+

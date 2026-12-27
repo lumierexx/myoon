@@ -23,9 +23,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -324,7 +322,7 @@ private fun PlainLyrics(text: String, source: String) {
 /**
  * Lirik's synced lines. The sung line is held a third down the list.
  *
- * The list glides to each new line over [GLIDE_MS]. The sung line brightens ([QUIET] to full)
+ * The list glides to each new line in the time of a [Motion.screen]. The sung line brightens ([QUIET] to full)
  * and grows a little over [LINE_MS] while the one before fades back, all in the draw
  * phase: a line change recomposes only the two lines involved, and the position tick
  * reaches nothing else. A new song, or a jump too far to glide (a seek, a return after
@@ -374,15 +372,15 @@ private fun SyncedLines(
         snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
         val at = { listState.layoutInfo.viewportSize.height / 3 }
         listState.bringTo(active.coerceAtLeast(0), at(), animate = false)
-        veil.animateTo(1f, tween(FADE_IN_MS))
+        veil.animateTo(1f, Motion.small())
         snapshotFlow { active.coerceAtLeast(0) to userHold }.collectLatest { (target, hold) ->
             if (hold) return@collectLatest
             if (listState.glidable(target, at())) {
                 listState.bringTo(target, at(), animate = true)
             } else {
-                veil.animateTo(0f, tween(FADE_OUT_MS))
+                veil.animateTo(0f, Motion.small())
                 listState.bringTo(target, at(), animate = false)
-                veil.animateTo(1f, tween(FADE_IN_MS))
+                veil.animateTo(1f, Motion.small())
             }
         }
     }
@@ -394,7 +392,7 @@ private fun SyncedLines(
     ) {
         itemsIndexed(shown, key = { i, l -> "$i:${l.timeMs}" }) { i, line ->
             val isActive by remember(i) { derivedStateOf { active == i } }
-            val lit = animateFloatAsState(if (isActive) 1f else 0f, tween(LINE_MS), label = "lyricLit")
+            val lit = animateFloatAsState(if (isActive) 1f else 0f, Motion.screen(), label = "lyricLit")
             val byWord = line.words.isNotEmpty()
             val light by remember(line, still) { derivedStateOf { WordLight.of(line, wordPosition.value, still) } }
             var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -451,13 +449,9 @@ private suspend fun LazyListState.bringTo(index: Int, anchor: Int, animate: Bool
     val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
     val delta = (item.offset - anchor).toFloat()
     if (delta == 0f) return
-    if (animate) animateScrollBy(delta, tween(GLIDE_MS, easing = FastOutSlowInEasing)) else scrollBy(delta)
+    if (animate) animateScrollBy(delta, Motion.screen()) else scrollBy(delta)
 }
 
-private const val FADE_OUT_MS = 120
-private const val FADE_IN_MS = 220
-private const val LINE_MS = 380
-private const val GLIDE_MS = 460
 private const val RESUME_MS = 3_000L
 private const val ACTIVE_SCALE = 1.14f
 
