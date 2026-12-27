@@ -160,6 +160,7 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 5). Skem
 - **Urutan tulis.** Penulisan `LocalPrefs` lewat satu antrean berurutan, supaya pencarian yang lebih baru tidak tertimpa yang lama. Penulisan dari service (riwayat, antrean, posisi) juga lewat satu antrean berurutan di `AppGraph.appScope` (IO), yang tetap jalan walaupun layar atau service sudah ditutup.
 - **SQLite lama.** Android 8–10 belum mendukung `ON CONFLICT DO UPDATE`, jadi penambahan riwayat memakai update lalu insert dalam satu transaksi.
 - **Tes.** Robolectric menjalankan Room di laptop (`app/src/test`). Tes instrumentasi di HP memeriksa riwayat dan antrean lewat service yang asli.
+- **Tes tidak keluar dari laptop.** `build.gradle.kts` mengarahkan semua alamat luar ke pintu tertutup, jadi tes biasa tidak bisa bertanya ke YouTube, LRCLIB, server sampul, atau GitHub. Hanya tes jaringan (`MYOON_NETWORK_TESTS=1`) yang boleh keluar.
 
 ## Keamanan
 
