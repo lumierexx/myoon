@@ -18,7 +18,7 @@ class ArtistsTest {
         assertFalse(Artists.isArtistName("Lirik Lagu TV"))
         assertFalse(Artists.isArtistName("Sony Records"))
         assertTrue(Artists.isArtistName("Tulus"))
-        assertTrue(Artists.isArtistName("DIASS RMX"))
+        assertTrue(Artists.isArtistName("CONTOH RMX"))
     }
 
     @Test
@@ -33,8 +33,8 @@ class ArtistsTest {
     @Test
     fun artistSongsKeepOnlyThatArtistSongsFirstOnce() {
         val results = listOf(
-            t("1", "Hati-Hati di Jalan (Official Video)", "Tulus", TrackKind.MusicVideo),
-            t("2", "Hati-Hati di Jalan", "Tulus"),
+            t("1", "Pelan-Pelan di Jalan (Official Video)", "Tulus", TrackKind.MusicVideo),
+            t("2", "Pelan-Pelan di Jalan", "Tulus"),
             t("3", "Sepatu", "Bukan Tulus Band"),
             t("4", "Interaksi", "Tulus"),
             t("5", "Duet", "Raisa & Tulus"),

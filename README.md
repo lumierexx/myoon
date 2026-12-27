@@ -2,6 +2,12 @@
 
 Myōon adalah klien streaming musik Android yang open source, untuk katalog YouTube Music. Myōon tanpa iklan, tidak mewajibkan Premium, tetap memutar musik saat layar mati, dan tidak memerlukan server sendiri.
 
+| Beranda | Pemutar "Busur" | Pemutar "Panggung" | Antrean |
+| :---: | :---: | :---: | :---: |
+| ![Beranda dengan rekomendasi dan lagu yang baru diputar](docs/gambar/beranda.webp) | ![Pemutar Busur: sampul melengkung dengan garis cahaya sebagai seek bar](docs/gambar/busur.webp) | ![Pemutar Panggung: sampul miring, garis sinar, dan satu baris lirik besar](docs/gambar/panggung.webp) | ![Antrean dengan lagu yang sedang diputar dan lagu berikutnya](docs/gambar/antrean.webp) |
+
+<sub>Gambar dibuat dari aplikasinya, dengan judul, artis, dan sampul contoh buatan proyek ini.</sub>
+
 [![Download APK](https://img.shields.io/badge/Download-APK-c0c0c0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lumierexx/myoon/releases)
 
 ## Pasang
@@ -10,24 +16,38 @@ Myōon adalah klien streaming musik Android yang open source, untuk katalog YouT
 2. Izinkan "Instal aplikasi tidak dikenal" untuk browser atau file manager yang kamu pakai.
 3. Buka APK-nya lalu pasang. Kalau Play Protect memberi peringatan, itu karena aplikasinya tidak berasal dari Play Store.
 
+**Memperbarui:** pasang langsung di atas versi lama. Jangan hapus Myōon dulu, karena itu menghapus datamu. Supaya aman, buat cadangan sebelumnya: di 1.2, Profil → Lanjutan → Cadangkan data; di versi sebelumnya langsung di Profil.
+
 **Cek keaslian:** bandingkan SHA256 file yang kamu unduh dengan isi `SHA256SUMS` di halaman Release.
 
 ```sh
-sha256sum myoon-1.1.1-beta.apk
+sha256sum myoon-1.2.0-beta.apk
 ```
 
-Di Windows: `certutil -hashfile myoon-1.1.1-beta.apk SHA256`.
+Di Windows: `certutil -hashfile myoon-1.2.0-beta.apk SHA256`.
 
 ## Fitur
 
-- Cari dan putar lagu, antrean (bisa disimpan jadi playlist), riwayat, playlist dan lagu disukai.
+**Mendengarkan**
+
+- Cari lagu, album, artis, dan playlist, lalu buka halamannya.
+- Dua tampilan Pemutar, "Busur" dan "Panggung". Warna seluruh aplikasi mengikuti sampul lagu.
+- Lirik tersinkron dari LRCLIB atau file `.lrc`, menyala per kata kalau datanya ada. Waktunya bisa digeser, dan lirik yang salah bisa diganti.
+- Auto-DJ yang mengikuti artis dan gaya lagu dasar. "Jangan sarankan lagi" untuk lagu atau artis yang tidak cocok.
 - Crossfade antarlagu, normalisasi volume, dan equalizer dengan preset.
-- Auto-DJ yang mengikuti artis dan gaya lagu dasar.
-- Halaman artis dengan lagu populer.
-- Lirik tersinkron dari LRCLIB atau file `.lrc`.
+
+**Koleksi**
+
+- Playlist, lagu disukai, riwayat, dan antrean yang bisa digeser dan disimpan jadi playlist. Lagu yang terhapus bisa diurungkan.
 - Musik di perangkat: putar file audio yang sudah ada di HP.
-- Login YouTube Music opsional untuk sinkronisasi playlist dan Recap.
-- Cadangkan/pulihkan data dan impor playlist dari link.
+- Login YouTube Music opsional untuk playlist dan lagu disukai di akunmu, dan Recap.
+- Cadangkan dan pulihkan data, dan impor playlist dari link.
+
+**Di HP**
+
+- Widget layar utama, pintasan ikon, dan buka link YouTube Music.
+- Hemat data untuk data seluler, dan Mode ringan untuk HP yang lambat.
+- Kabar kalau ada versi baru, tanpa mengunduh apa pun sendiri.
 
 Butuh Android 8.0 atau lebih baru; diuji di Android 16. Lihat [roadmap](docs/roadmap.md) dan [progres](docs/progress.md).
 

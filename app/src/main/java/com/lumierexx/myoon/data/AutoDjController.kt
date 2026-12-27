@@ -47,7 +47,7 @@ class AutoDjController(
     private val notSuggested: suspend () -> NotSuggested = { NotSuggested() },
     /** More music when too few related songs pass the filter: the base artist's songs, then liked songs. */
     private val fallback: suspend (base: Track) -> List<List<Track>> = { emptyList() },
-    /** Songs in the base's title style by its artist ("DIASS RMX slowed dj"); empty for a plain song. */
+    /** Songs in the base's title style by its artist ("CONTOH RMX slowed dj"); empty for a plain song. */
     private val styleSearch: suspend (base: Track) -> List<Track> = { emptyList() },
 ) {
     private val _state = MutableStateFlow(AutoDjState())

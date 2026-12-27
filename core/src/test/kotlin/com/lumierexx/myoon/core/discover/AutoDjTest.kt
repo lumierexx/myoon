@@ -81,17 +81,17 @@ class SongKeyTest {
 
     @Test
     fun styledBaseKeepsItsArtistAndStyleFirstAndPopLast() {
-        val base = Track(TrackId("b"), "DJ Jangan Tanya Kabarku Slowed", "DIASS RMX", durationMs = 200_000)
+        val base = Track(TrackId("b"), "DJ Jangan Tanya Kabarku Slowed", "CONTOH RMX", durationMs = 200_000)
         val related = listOf(
             t("1", "Lagu Pop Hits", "Penyanyi Pop"),
             t("2", "DJ Kau Rumahku Slowed", "Lain RMX"),
-            t("3", "DJ Tiara Remix", "DIASS RMX"),
-            t("4", "DJ Sial Slowed", "DIASS RMX"),
-            t("5", "DJ Mangu Slowed Reverb", "DIASS RMX"),
+            t("3", "DJ Tiara Remix", "CONTOH RMX"),
+            t("4", "DJ Sial Slowed", "CONTOH RMX"),
+            t("5", "DJ Mangu Slowed Reverb", "CONTOH RMX"),
             t("6", "Balada Akustik", "Band"),
         )
         val picks = AutoDj.pick(listOf(related), null, setOf(base.id), listOf(base.artist), limit = 6, base = base)
-        // DIASS RMX first, but never three in a row (the base counts): the other DJ slowed song steps in.
+        // CONTOH RMX first, but never three in a row (the base counts): the other DJ slowed song steps in.
         assertEquals(listOf("3", "2", "4", "5"), picks.take(4).map { it.id.value })
         assertEquals(listOf("1", "6"), picks.takeLast(2).map { it.id.value }.sorted())
         val artists = (listOf(base) + picks).map(Mixer::artistOf)
@@ -101,7 +101,7 @@ class SongKeyTest {
     @Test
     fun titleStylesAreCanonical() {
         assertEquals(setOf("slowed", "dj"), TitleStyle.of("DJ Sial (Slowed + Reverb)"))
-        assertEquals(setOf("remix"), TitleStyle.of("Tiara", "DIASS RMX"))
+        assertEquals(setOf("remix"), TitleStyle.of("Tiara", "CONTOH RMX"))
         assertEquals(emptySet<String>(), TitleStyle.of("Djakarta Pagi"))
     }
 }
