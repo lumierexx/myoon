@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.nav
 
+import com.lumierexx.myoon.ui.components.PageOver
+import com.lumierexx.myoon.ui.components.PagePile
+import com.lumierexx.myoon.ui.components.PageStack
 import com.lumierexx.myoon.ui.components.notDrawnWhile
 import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.runtime.derivedStateOf
+import com.lumierexx.myoon.ui.components.under
 import com.lumierexx.myoon.ui.player.pullCard
 import com.lumierexx.myoon.ui.player.PullDown
 import com.lumierexx.myoon.ui.player.QueueList
@@ -11,19 +15,13 @@ import com.lumierexx.myoon.ui.components.animateAppLight
 import com.lumierexx.myoon.ui.components.PageSwap
 import com.lumierexx.myoon.ui.components.TopTint
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.lumierexx.myoon.ui.lyrics.expandFromCard
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.Radius
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +57,6 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.DeviceSongProblem
 import com.lumierexx.myoon.ui.library.rememberDeviceAccess
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import android.widget.Toast
 import com.lumierexx.myoon.AppRequest
 import com.lumierexx.myoon.core.importing.MusicLink
@@ -71,7 +68,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
 import com.lumierexx.myoon.core.model.CatalogItem
 import com.lumierexx.myoon.ui.browse.BrowseActions
-import com.lumierexx.myoon.ui.browse.BrowsePage
 import com.lumierexx.myoon.ui.browse.BrowseScreen
 import com.lumierexx.myoon.ui.browse.BrowseViewModel
 import com.lumierexx.myoon.ui.player.FLING
@@ -541,6 +537,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
 
     // Liquid glass (dock and mini player): the menus and the pages over them, recorded for the dock to refract.
     val liquidOn = LiquidGlass.available(lightMode)
+    val pile = remember { PagePile() }
     val tabsBackdrop = rememberPageBackdrop()
     // Without a surface of its own: this layer is always there, and with no page open it must
     // stay see-through or the dock would refract plain black instead of the menus.
@@ -573,7 +570,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     // Switching menus: the new screen comes from the side of its menu, left or right of the old one.
                     PageSwap(
                         tab,
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxSize().under(pile, Level.MENUS),
                         side = { from, to -> if (to.ordinal > from.ordinal) 1 else -1 },
                         background = { TopTint({ appLight.value }) },
                     ) { shownTab ->
@@ -672,11 +669,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false),
                     LocalPageVisible provides !playerOpen,
                 ) {
-                    AnimatedVisibility(
-                        visible = profileOpen,
-                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                        exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-                    ) {
+                    PageOver(profileOpen, pile, Level.PROFILE) {
                         ProfileScreen(
                             state = libraryState,
                             topTint = { appLight.value },
@@ -710,11 +703,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             bottomPadding = bottomPadding,
                         )
                     }
-                    AnimatedVisibility(
-                        visible = notSuggestedOpen && profileOpen,
-                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                        exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-                    ) {
+                    PageOver(notSuggestedOpen && profileOpen, pile, Level.NOT_SUGGESTED) {
                         NotSuggestedScreen(
                             notSuggested,
                             onAllow = {
@@ -726,11 +715,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             topTint = { appLight.value },
                         )
                     }
-                    AnimatedVisibility(
-                        visible = recapShown,
-                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                        exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-                    ) {
+                    PageOver(recapShown, pile, Level.RECAP) {
                         account.recap?.let { recap ->
                             RecapScreen(
                                 playlist = recap,
@@ -742,7 +727,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                             )
                         }
                     }
-                    BrowseStack(pages, current?.mediaId, browseActions, bottomPadding)
+                    // Artist, album and playlist pages.
+                    PageStack(pages, pile, Level.BROWSE, id = { it.key }) { BrowseScreen(it, current?.mediaId, browseActions, bottomPadding) }
                 }
             }
 
@@ -796,8 +782,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
 
             AnimatedVisibility(
                 visible = signInOpen,
-                enter = slideInVertically(tween(250)) { it },
-                exit = slideOutVertically(tween(220)) { it },
+                enter = slideInVertically(Motion.screen()) { it },
+                exit = slideOutVertically(Motion.screen()) { it },
             ) {
                 SignInScreen(
                     prepare = accountVm::prepareLogin,
@@ -812,18 +798,14 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 )
             }
 
-            AnimatedVisibility(
-                visible = aboutOpen,
-                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-            ) {
+            PageOver(aboutOpen, pile, Level.ABOUT) {
                 AboutScreen(onBack = { aboutOpen = false })
             }
 
             if ((playerOpen || motion.visible) && current != null) {
                 PlayerScreen(
                     // Pemutar grows out of the mini player, its cover out of the round one.
-                    modifier = Modifier.notDrawnWhile { lyricsCovers }.expandFromCard({ motion.progress }, { motion.mini }, 32.dp, fadeSpeed = HAND_OVER),
+                    modifier = Modifier.notDrawnWhile { lyricsCovers }.under(pile, Level.ABOUT).expandFromCard({ motion.progress }, { motion.mini }, 32.dp, fadeSpeed = HAND_OVER),
                     look = look,
                     motion = motion,
                     onRelease = ::releasePlayer,
@@ -895,11 +877,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Space.md),
             )
 
-            AnimatedVisibility(
-                visible = eqOpen,
-                enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
-                exit = slideOutHorizontally(tween(200)) { it } + fadeOut(tween(200)),
-            ) {
+            PageOver(eqOpen, pile, Level.EQUALIZER) {
                 // Overlays are not part of the recorded page: plain glass, not a lens of what lies under them.
                 CompositionLocalProvider(LocalGlass provides LocalGlass.current.copy(liquid = null, lens = false)) {
                     EqualizerScreen(
@@ -942,34 +920,15 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     }
 }
 
-/** The topmost page; opening one slides it in from the right, going back slides it out. */
-@Composable
-private fun BrowseStack(pages: List<BrowsePage>, currentTrackId: String?, actions: BrowseActions, bottomPadding: androidx.compose.ui.unit.Dp) {
-    val saved = rememberSaveableStateHolder()
-    AnimatedContent(
-        targetState = pages,
-        contentKey = { it.lastOrNull()?.key },
-        transitionSpec = {
-            if (targetState.size > initialState.size) {
-                (slideInHorizontally(tween(240)) { it } + fadeIn(tween(200))) togetherWith fadeOut(tween(240), targetAlpha = 0.6f)
-            } else {
-                (fadeIn(tween(200), initialAlpha = 0.6f) togetherWith (slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220))))
-                    .apply { targetContentZIndex = -1f - (12 - targetState.size) }
-            }
-        },
-        label = "browse",
-        modifier = Modifier.fillMaxSize(),
-    ) { stack ->
-        val page = stack.lastOrNull()
-        // Its scroll position waits while another page lies on top.
-        if (page != null) saved.SaveableStateProvider(page.key) { BrowseScreen(page, currentTrackId, actions, bottomPadding) }
-    }
-    val keys = pages.map { it.key }
-    val known = remember { HashSet<String>() }
-    LaunchedEffect(keys) {
-        (known - keys.toSet()).forEach { saved.removeState(it); known.remove(it) }
-        known += keys
-    }
+/** What lies over what. */
+private object Level {
+    const val MENUS = 0
+    const val PROFILE = 1
+    const val NOT_SUGGESTED = 2
+    const val RECAP = 3
+    const val BROWSE = 4
+    const val ABOUT = 5
+    const val EQUALIZER = 6
 }
 
 /** How long "Urungkan" is offered. */

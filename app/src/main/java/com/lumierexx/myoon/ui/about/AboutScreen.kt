@@ -2,11 +2,6 @@
 package com.lumierexx.myoon.ui.about
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,11 +38,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.BackHeader
+import com.lumierexx.myoon.ui.components.PageOver
+import com.lumierexx.myoon.ui.components.PagePile
 import com.lumierexx.myoon.ui.components.SectionHeading
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.card
 import com.lumierexx.myoon.ui.components.openLink
 import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.under
 import com.lumierexx.myoon.ui.library.SettingRow
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
@@ -66,9 +64,11 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var privacyOpen by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = licensesOpen) { licensesOpen = false }
     BackHandler(enabled = privacyOpen) { privacyOpen = false }
+    val pile = remember { PagePile() }
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
         Column(
             Modifier
+                .under(pile, 0)
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
@@ -119,18 +119,10 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.about_note_body), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
             }
         }
-        AnimatedVisibility(
-            visible = licensesOpen,
-            enter = slideInHorizontally { it } + fadeIn(),
-            exit = slideOutHorizontally { it } + fadeOut(),
-        ) {
+        PageOver(licensesOpen, pile, 1) {
             LicensesScreen(onBack = { licensesOpen = false })
         }
-        AnimatedVisibility(
-            visible = privacyOpen,
-            enter = slideInHorizontally { it } + fadeIn(),
-            exit = slideOutHorizontally { it } + fadeOut(),
-        ) {
+        PageOver(privacyOpen, pile, 2) {
             PrivacyScreen(onBack = { privacyOpen = false })
         }
     }
