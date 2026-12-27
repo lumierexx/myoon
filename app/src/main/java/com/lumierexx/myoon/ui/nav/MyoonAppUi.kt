@@ -346,7 +346,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
 
     val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapShown || pages.isNotEmpty() || eqOpen
     // Another screen or list always starts with the full dock.
-    LaunchedEffect(tab, openPlaylistId, collectionFilter, profileOpen, pages.size, recapShown) { dockScroll.expand() }
+    LaunchedEffect(tab, openPlaylistId, account.open?.first?.id, collectionFilter, profileOpen, pages.size, recapShown) { dockScroll.expand() }
     BackHandler(enabled = signInOpen) { signInOpen = false }
     BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
     BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
@@ -357,11 +357,17 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     // Above Profil: Recap, then the pages opened from it or from anywhere else.
     BackHandler(enabled = recapShown && !playerOpen) { recapOpen = false }
     BackHandler(enabled = pages.isNotEmpty() && !playerOpen) { browseVm.back() }
-    BackHandler(enabled = !overlay && tab == DockTab.Collection && openPlaylistId != null) { openPlaylistId = null }
-    BackHandler(enabled = !overlay && tab != DockTab.Home && !(tab == DockTab.Collection && openPlaylistId != null)) { tab = DockTab.Home }
+    fun closePlaylist() {
+        openPlaylistId = null
+        accountVm.openPlaylist(null)
+    }
+    val playlistOpen = openPlaylistId != null || account.open != null
+    BackHandler(enabled = !overlay && tab == DockTab.Collection && playlistOpen) { closePlaylist() }
+    BackHandler(enabled = !overlay && tab != DockTab.Home && !(tab == DockTab.Collection && playlistOpen)) { tab = DockTab.Home }
 
     fun openCollection(filter: CollectionFilter, playlist: Long? = null) {
         collectionFilter = filter
+        closePlaylist()
         openPlaylistId = playlist
         profileOpen = false
         tab = DockTab.Collection
@@ -752,7 +758,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     selected = if (profileOpen) null else tab,
                     onSelect = {
                         // Tapping Koleksi again returns from a playlist to the overview.
-                        if (it == DockTab.Collection && tab == DockTab.Collection && !profileOpen) openPlaylistId = null
+                        if (it == DockTab.Collection && tab == DockTab.Collection && !profileOpen) closePlaylist()
                         profileOpen = false
                         recapOpen = false
                         browseVm.closeAll()

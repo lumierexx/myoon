@@ -214,9 +214,10 @@ fun LyricsScreen(
                     }
                 }
             }
-            if (showQueue && queue != null) queue(Modifier.weight(1f).fillMaxWidth().padding(top = Space.sm))
-            else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            val part = rememberSwap(showQueue && queue != null)
+            Box(Modifier.weight(1f).fillMaxWidth().then(part.modifier), contentAlignment = Alignment.CenterStart) {
                 when {
+                    part.shown && queue != null -> queue(Modifier.fillMaxSize().padding(top = Space.sm))
                     lyrics is LyricsUiState.Failed && lyrics.trackId == current.mediaId -> StatePanel(
                         Symbols.Error,
                         stringResource(R.string.lyrics_failed_title),

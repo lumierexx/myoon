@@ -185,7 +185,6 @@
     <string name="kind_playlist">Playlist · %1$s</string>
     <string name="history_last_today">Terakhir diputar hari ini</string>
     <string name="history_last_on">Terakhir diputar %1$s</string>
-    <string name="back_to_collection">Kembali ke Koleksi</string>
     <string name="collection_empty_title">Koleksi masih kosong</string>
     <string name="collection_empty_body">Sukai lagu atau buat playlist untuk mengisinya.</string>
     <string name="collection_no_match">Tidak ada yang cocok dengan “%1$s”.</string>

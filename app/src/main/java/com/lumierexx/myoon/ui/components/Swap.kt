@@ -4,6 +4,7 @@ package com.lumierexx.myoon.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
@@ -45,7 +46,7 @@ fun <T> rememberSwap(target: T, id: (T) -> Any? = { it }): Swap<T> {
     if (id(swap.shown) == now) SideEffect { swap.shown = target }
     LaunchedEffect(now) {
         if (id(swap.shown) != now) {
-            swap.light.animateTo(0f, tween(Motion.OUT_MS, easing = Motion.Ease))
+            swap.light.animateTo(0f, tween(Motion.OUT_MS, easing = LinearEasing))
             swap.shown = latest
         }
         if (swap.light.value < 1f) swap.light.animateTo(1f, tween(Motion.SCREEN_MS - Motion.OUT_MS, easing = Motion.Ease))

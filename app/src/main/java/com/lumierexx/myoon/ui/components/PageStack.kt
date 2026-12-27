@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import kotlinx.coroutines.coroutineScope
@@ -102,7 +103,8 @@ fun <T : Any> PageStack(pages: List<T>, pile: PagePile, level: Int, modifier: Mo
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer { translationX = (1f - layer.shown.value) * size.width }
-                        .then(if (key == top?.let(id)) Modifier else Leaving)
+                        // Nothing on a page passes a touch on to what lies under it.
+                        .then(if (key == top?.let(id)) Modifier.pointerInput(Unit) {} else Leaving)
                         .makesWay { maxOf(pile.above(level), layers.drop(i + 1).maxOfOrNull { it.shown.value } ?: 0f) },
                 ) {
                     saved.SaveableStateProvider(key) { content(page) }

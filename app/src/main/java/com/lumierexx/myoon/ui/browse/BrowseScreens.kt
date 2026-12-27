@@ -96,7 +96,7 @@ private fun ArtistScreen(page: BrowsePage, artist: CatalogArtist, currentTrackId
     var all by rememberSaveable { mutableStateOf(false) }
     PageFrame(artist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl, bottomPadding, modifier) {
         item(key = "top") {
-            Header(actions.back) {
+            PageTop(actions.back) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
                     Artwork(artist.artworkUrl ?: tracks.firstOrNull()?.artworkUrl, Modifier.size(96.dp), CircleShape)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -158,7 +158,7 @@ private fun AlbumScreen(page: BrowsePage, item: CatalogCollection, currentTrackI
     val tracks = (page.songs as? PageSongs.Ready)?.tracks.orEmpty()
     PageFrame(item.artworkUrl, bottomPadding, modifier) {
         item(key = "top") {
-            Header(actions.back) {
+            PageTop(actions.back) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.lg)) {
                     Artwork(item.artworkUrl, Modifier.size(208.dp), RoundedCornerShape(Radius.card))
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -206,7 +206,7 @@ private fun AlbumScreen(page: BrowsePage, item: CatalogCollection, currentTrackI
 
 /** Black page with the cover's colour falling from the top edge. */
 @Composable
-private fun PageFrame(artworkUrl: String?, bottomPadding: Dp, modifier: Modifier, content: LazyListScope.() -> Unit) {
+internal fun PageFrame(artworkUrl: String?, bottomPadding: Dp, modifier: Modifier, content: LazyListScope.() -> Unit) {
     val accent = rememberCoverAccent(artworkUrl)
     Box(
         modifier
@@ -222,7 +222,7 @@ private fun PageFrame(artworkUrl: String?, bottomPadding: Dp, modifier: Modifier
 }
 
 @Composable
-private fun Header(onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PageTop(onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg, bottom = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
         IconButton48(Symbols.ArrowBack, stringResource(R.string.action_back), onBack, iconSize = 24.dp)
         content()
