@@ -2,6 +2,12 @@
 package com.lumierexx.myoon.ui.components
 
 import android.util.LruCache
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import coil3.compose.AsyncImagePainter
+import coil3.decode.DataSource
 import kotlin.math.roundToInt
 import com.lumierexx.myoon.core.discover.CoverCrop
 import coil3.request.ImageRequest
@@ -88,6 +94,8 @@ import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** A 48 dp circular icon button (`w-3xl h-3xl rounded-full`). */
 @Composable
@@ -228,14 +236,38 @@ fun SectionHeading(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, modifier = modifier.androidxHeading())
 }
 
-/** Album art from the provider, or a graphite tile with a note while loading/missing. */
+/** How much of a cover is there: one that had to be fetched fades in, one from memory is there at once. */
+@Stable
+internal class Arrival(private val scope: CoroutineScope) {
+    private var light by mutableFloatStateOf(1f)
+    val complete: Boolean get() = light == 1f
+    val modifier: Modifier = Modifier.graphicsLayer { alpha = light }
+
+    fun of(picture: AsyncImagePainter.State.Success) {
+        if (picture.result.dataSource == DataSource.MEMORY_CACHE) return
+        light = 0f
+        scope.launch { animate(0f, 1f, animationSpec = Motion.small()) { v, _ -> light = v } }
+    }
+}
+
+@Composable
+internal fun rememberArrival(): Arrival {
+    val scope = rememberCoroutineScope()
+    return remember { Arrival(scope) }
+}
+
+/** Album art from the provider: a plain tile until it is there, one with a note if there is none. */
 @Composable
 fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(Radius.cover), px: Int = Covers.DEFAULT_PX) {
     val source = rememberCoverSource(url, px)
-    CoverTile(modifier, shape) {
+    CoverTile(modifier, shape, missing = source.missing) {
         source.url?.let { address ->
             key(source.round) {
-                AsyncImage(address, contentDescription = null, contentScale = ContentScale.Crop, onError = { source.onError() }, modifier = Modifier.matchParentSize())
+                val arrival = rememberArrival()
+                AsyncImage(
+                    address, contentDescription = null, contentScale = ContentScale.Crop,
+                    onError = { source.onError() }, onSuccess = arrival::of, modifier = Modifier.matchParentSize().then(arrival.modifier),
+                )
             }
         }
     }
@@ -258,9 +290,14 @@ fun HeroArtwork(url: String?, modifier: Modifier = Modifier) {
         if (crop == null || frame != CoverFrame.WHOLE || picture == Size.Zero || box == IntSize.Zero) CoverCrop.Place.CENTRE
         else crop.place(box.width / box.height.toFloat())
     }
-    CoverTile(modifier.onSizeChanged { box = it }, RectangleShape) {
+    CoverTile(modifier.onSizeChanged { box = it }, RectangleShape, missing = source.missing) {
         source.url?.let { address ->
             key(source.round) {
+                val arrival = rememberArrival()
+                // The cover from the lists, until the large one is there.
+                if (loaded == null || !arrival.complete) {
+                    AsyncImage(remember(url) { Covers.candidates(url).firstOrNull() }, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                }
                 // Goes on above a smaller picture, soft: a copy of a few pixels.
                 if (place.scale < 1f) {
                     val tiny = ImageRequest.Builder(LocalContext.current).data(address).size(TINY_PX).build()
@@ -277,9 +314,11 @@ fun HeroArtwork(url: String?, modifier: Modifier = Modifier) {
                         picture = Size(it.result.image.width.toFloat(), it.result.image.height.toFloat())
                         sizes.put(address, picture)
                         loaded = address
+                        arrival.of(it)
                     },
                     modifier = Modifier
                         .matchParentSize()
+                        .then(arrival.modifier)
                         .then(if (place.scale < 1f) Modifier.fadedTop(1f - place.scale) else Modifier)
                         .then(
                             if (frame == CoverFrame.WHOLE) Modifier else Modifier.graphicsLayer {
@@ -330,14 +369,14 @@ private fun Modifier.fadedTop(gap: Float) = this
 private const val TINY_PX = 24
 
 @Composable
-private fun CoverTile(modifier: Modifier, shape: Shape, picture: @Composable BoxScope.() -> Unit) = Box(
+private fun CoverTile(modifier: Modifier, shape: Shape, missing: Boolean, picture: @Composable BoxScope.() -> Unit) = Box(
     modifier
         .clip(shape)
         .background(MyoonColors.SurfaceElevated)
         .clearAndSetSemantics { },
     contentAlignment = Alignment.Center,
 ) {
-    Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(20.dp))
+    if (missing) Icon(Symbols.MusicNote, null, tint = MyoonColors.TextTertiary, modifier = Modifier.size(20.dp))
     picture()
 }
 

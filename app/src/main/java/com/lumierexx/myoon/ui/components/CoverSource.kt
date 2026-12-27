@@ -36,6 +36,9 @@ class CoverSource(private val candidates: List<String>) {
         private set
     val url: String? get() = candidates.getOrNull(index)
 
+    /** There is none, or none that can be had for now. */
+    val missing: Boolean get() = failed || candidates.isEmpty()
+
     /** A file on the device answers at once: only worth asking again after a signal. */
     val remote: Boolean = candidates.any { it.startsWith("http") }
 
