@@ -905,7 +905,10 @@ Fitur tetap dikunci. Sepuluh perbaikan, satu commit masing-masing.
    - Waktu per frame dihitung dari jadwalnya sampai selesai digambar, termasuk menunggu giliran.
    - Percobaan pertama kembali ke 60 setelah 450 ms, dan itu melewatkan satu gambar karena penanda di dock masih bergerak. Dengan 700 ms hilang.
    - Kalau lagu sedang jalan, berganti laju bisa melewatkan satu gambar gelombang (33 ms).
+6. **CPU tanpa disentuh**, tiga putaran, lagu yang sama kecuali putaran pertama alpha20 (lagu lain, HP lebih hangat): Panggung alpha20 77,4, 72,0, dan 64,5%; alpha21 73,6, 66,5, dan 71,2%. Busur alpha20 71,0, 70,9, dan 70,6%; alpha21 71,1, 66,2, dan 70,5% dari satu inti. Setara dengan alpha19.
 7. **Mode Ringan di HP:** tetap 60 Hz saat menggulir, CPU 22,2% di Panggung dan 26,0% di Busur, dan enam layar utama utuh.
 
 **APK:** 1.2.0-alpha21 (142). Tidak ada izin baru, library baru, atau perubahan database (skema 7).
+- Hasil akhir: 668 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
+- **Di HP uji (Android 16):** dipasang di atas data asli. Suka, playlist, antrean, tampilan, dan saklar pengaturan sama sebelum dan sesudah; riwayat bertambah satu dari lagu yang diputar untuk mengukur. Laju dicek: 120 saat bergulir, 60 sesudahnya. Kelancaran diukur dengan build percobaan dari kode yang sama, yang hanya berbeda di saklar 60/120 dan layar yang ditahan menyala.
 - Belum dicoba di HP: layar yang diatur ke 60 Hz, Hemat Baterai Android, TalkBack, dan huruf 2x. Dua yang pertama hanya diuji di laptop.
