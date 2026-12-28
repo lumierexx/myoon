@@ -1,84 +1,90 @@
 # Myōon
 
-Myōon adalah klien streaming musik Android yang open source, untuk katalog YouTube Music. Myōon tanpa iklan, tidak mewajibkan Premium, tetap memutar musik saat layar mati, dan tidak memerlukan server sendiri.
+**English** · [Bahasa Indonesia](README.id.md)
 
-| Beranda | Pemutar "Busur" | Pemutar "Panggung" | Antrean |
+Myōon is an open-source Android music streaming client for the YouTube Music catalog. It has no ads, needs no Premium subscription and no account, keeps playing with the screen off, and does not depend on a server of its own.
+
+| Home | Player "Busur" | Player "Panggung" | Queue |
 | :---: | :---: | :---: | :---: |
-| ![Beranda dengan rekomendasi dan lagu yang baru diputar](docs/gambar/beranda.webp) | ![Pemutar Busur: sampul melengkung dengan garis cahaya sebagai seek bar](docs/gambar/busur.webp) | ![Pemutar Panggung: sampul miring, garis sinar, dan satu baris lirik besar](docs/gambar/panggung.webp) | ![Antrean dengan lagu yang sedang diputar dan lagu berikutnya](docs/gambar/antrean.webp) |
+| ![Home with recommendations and recently played songs](docs/gambar/beranda.webp) | ![Player Busur: a curved cover with a line of light as its seek bar](docs/gambar/busur.webp) | ![Player Panggung: a slanted cover, rays of light and one large line of lyrics](docs/gambar/panggung.webp) | ![Queue with the playing song and the ones after it](docs/gambar/antrean.webp) |
 
-<sub>Gambar dibuat dari aplikasinya, dengan judul, artis, dan sampul contoh buatan proyek ini.</sub>
+<sub>The pictures are drawn by the app itself, with example titles, artists and covers made for this project.</sub>
 
 [![Download APK](https://img.shields.io/badge/Download-APK-c0c0c0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lumierexx/myoon/releases)
 
-## Pasang
+> The app itself is in Indonesian for now.
 
-1. Unduh file APK dari [Releases](https://github.com/lumierexx/myoon/releases). Rilis saat ini masih beta (pre-release).
-2. Izinkan "Instal aplikasi tidak dikenal" untuk browser atau file manager yang kamu pakai.
-3. Buka APK-nya lalu pasang. Kalau Play Protect memberi peringatan, itu karena aplikasinya tidak berasal dari Play Store.
+## Install
 
-**Memperbarui:** pasang langsung di atas versi lama. Jangan hapus Myōon dulu, karena itu menghapus datamu. Supaya aman, buat cadangan sebelumnya: di 1.2, Profil → Lanjutan → Cadangkan data; di versi sebelumnya langsung di Profil.
+1. Download the APK from [Releases](https://github.com/lumierexx/myoon/releases). The current release is a beta (pre-release).
+2. Allow "Install unknown apps" for the browser or file manager you use.
+3. Open the APK and install it. If Play Protect shows a warning, that is because the app does not come from the Play Store.
 
-**Cek keaslian:** bandingkan SHA256 file yang kamu unduh dengan isi `SHA256SUMS` di halaman Release.
+**With [Obtainium](https://github.com/ImranR98/Obtainium):** add `https://github.com/lumierexx/myoon` and turn on "Include prereleases".
+
+**Updating:** install over the old version. Do not uninstall Myōon first, because that deletes your data. To be safe, make a backup before: in 1.2 under Profil → Lanjutan → Cadangkan data, in older versions directly in Profil.
+
+**Checking the file:** compare the SHA256 of your download with `SHA256SUMS` on the release page.
 
 ```sh
 sha256sum myoon-1.2.0-beta.apk
 ```
 
-Di Windows: `certutil -hashfile myoon-1.2.0-beta.apk SHA256`.
+On Windows: `certutil -hashfile myoon-1.2.0-beta.apk SHA256`.
 
-## Fitur
+## Features
 
-**Mendengarkan**
+**Listening**
 
-- Cari lagu, album, artis, dan playlist, lalu buka halamannya.
-- Dua tampilan Pemutar, "Busur" dan "Panggung". Warna seluruh aplikasi mengikuti sampul lagu.
-- Lirik tersinkron dari LRCLIB atau file `.lrc`, menyala per kata kalau datanya ada. Waktunya bisa digeser, dan lirik yang salah bisa diganti.
-- Auto-DJ yang mengikuti artis dan gaya lagu dasar. "Jangan sarankan lagi" untuk lagu atau artis yang tidak cocok.
-- Crossfade antarlagu, normalisasi volume, dan equalizer dengan preset.
+- Search for songs, albums, artists and playlists, and open their pages.
+- Two player designs, "Busur" and "Panggung". Their light moves with the music, and the colours of the whole app follow the song's cover.
+- Synced lyrics from LRCLIB or your own `.lrc` files, lighting up word by word where the data exists. Shift their timing, or replace lyrics that are wrong.
+- Auto-DJ that follows the artist and style of a song, and "don't suggest again" for songs or artists you do not like.
+- Crossfade, volume normalization, and an equalizer with presets.
 
-**Koleksi**
+**Library**
 
-- Playlist, lagu disukai, riwayat, dan antrean yang bisa digeser dan disimpan jadi playlist. Lagu yang terhapus bisa diurungkan.
-- Musik di perangkat: putar file audio yang sudah ada di HP.
-- Login YouTube Music opsional untuk playlist dan lagu disukai di akunmu, dan Recap.
-- Cadangkan dan pulihkan data, dan impor playlist dari link.
+- Playlists, liked songs, history, and a queue you can reorder and save as a playlist. Removed songs can be brought back.
+- Music on your device: play the audio files you already have.
+- Optional YouTube Music sign-in for your account's playlists, liked songs and Recap.
+- Back up and restore your data, and import playlists from a link.
 
-**Di HP**
+**On your phone**
 
-- Widget layar utama, pintasan ikon, dan buka link YouTube Music.
-- Hemat data untuk data seluler, dan Mode ringan untuk HP yang lambat.
-- Kabar kalau ada versi baru, tanpa mengunduh apa pun sendiri.
+- Home screen widgets, icon shortcuts, and opening YouTube Music links.
+- A data saver for mobile data, and a light mode for slower phones.
+- News of a new version, without downloading anything by itself.
 
-Butuh Android 8.0 atau lebih baru; diuji di Android 16. Lihat [roadmap](docs/roadmap.md) dan [progres](docs/progress.md).
+Needs Android 8.0 or newer; tested on Android 16. See the [roadmap](docs/roadmap.md) and [progress](docs/progress.md) (in Indonesian).
 
-## Prinsip
+## Principles
 
-- Tanpa DRM bypass, pembuatan PoToken, atau fitur unduh.
-- Jika YouTube meminta login atau verifikasi bot, Myōon menampilkan error dan tidak mencari jalan memutar.
-- Login bersifat opsional dan hanya dipakai untuk sinkronisasi pustaka. Pencarian dan pemutaran tidak memakai akun.
+- No DRM bypass, no PoToken generation, no downloads.
+- If YouTube asks for a sign-in or a bot check, Myōon shows the error and does not look for a way around it.
+- Signing in is optional and only used to sync your library. Searching and playing never use your account.
 
-## Terinspirasi dari
+## Inspired by
 
-Banyak ide di Myōon bukan ide asli kami. Kami belajar dari proyek lain, lalu membuatnya ulang dengan cara sendiri:
+Many ideas in Myōon are not our own. We learned from other projects and built them again in our own way:
 
-| Dari | Yang menginspirasi |
+| From | What it inspired |
 | --- | --- |
-| [Mochy Music](https://github.com/realidkroo/Mochy-Music) | Tampilan "Panggung" (sampul miring, garis sinar, dan lirik besar per kata), geser antrean dan "Urungkan", "Jangan sarankan lagi", Hemat data, memperbaiki lirik, dan kabar versi baru |
-| [Axtra](https://axtramp.app/en) | Penjelasan privasi berbentuk tabel, lengkap dengan cara mematikannya |
-| Liquid Glass dari Apple | Gaya kaca di dock dan mini player |
-| Beberapa aplikasi musik lain | Fitur dan alur dasar sejak awal proyek |
+| [Mochy Music](https://github.com/realidkroo/Mochy-Music) | The "Panggung" player (slanted cover, rays of light, large word-by-word lyrics), reordering the queue and "Undo", "don't suggest again", the data saver, fixing lyrics, and news of a new version |
+| [Axtra](https://axtramp.app/en) | Explaining privacy in a table, including how to turn things off |
+| Apple's Liquid Glass | The glass of the dock and mini player |
+| Other music apps | The basic features and flow since the start of the project |
 
-Tidak ada kode, ikon, atau gambar dari aplikasi di atas yang dipakai di Myōon. Kalau ada ide yang belum disebut asalnya, beri tahu lewat Issues.
+No code, icons or pictures of the apps above are used in Myōon. If an idea is missing its credit, tell us in Issues.
 
-Myōon juga berdiri di atas kerja [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), [LRCLIB](https://lrclib.net), [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass), [Haze](https://github.com/chrisbanes/haze), dan pustaka lain yang tercatat di [NOTICE](NOTICE). Terima kasih.
+Myōon also stands on the work of [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), [LRCLIB](https://lrclib.net), [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass), [Haze](https://github.com/chrisbanes/haze), and the other libraries listed in [NOTICE](NOTICE). Thank you.
 
-## Privasi
+## Privacy
 
-Tanpa server, iklan, pelacak, atau pelapor crash. Apa saja yang dikirim, ke mana, dan cara mematikannya ada di [PRIVACY.md](PRIVACY.md).
+No server, ads, trackers or crash reporters. What is sent, where to, and how to turn it off is written in [PRIVACY.md](PRIVACY.md) (in Indonesian). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Build
 
-Kebutuhan: JDK 21 dan Android SDK dengan platform 37.2.
+You need JDK 21 and an Android SDK with platform 37.2.
 
 ```sh
 ./gradlew :core:test :provider-youtube:test :app:testDebugUnitTest
@@ -86,24 +92,24 @@ Kebutuhan: JDK 21 dan Android SDK dengan platform 37.2.
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-APK rilis ditandatangani memakai kunci di luar repositori. Salin `keystore.properties.example` menjadi `keystore.properties` (diabaikan Git), isi path kunci, alias, dan password, lalu jalankan:
+Release APKs are signed with a key kept outside this repository. Copy `keystore.properties.example` to `keystore.properties` (ignored by Git), fill in the key's path, alias and passwords, then run:
 
 ```sh
 ./gradlew :app:assembleRelease
 ```
 
-## Kode sumber (Corresponding Source)
+## Corresponding Source
 
-Setiap APK Myōon yang dibagikan disertai kode sumber lengkap untuk versi yang sama: isi repositori ini pada tag rilisnya (misalnya `v1.0.0`), termasuk skrip build Gradle. Dependensi diambil dari Maven Central, Google Maven, dan JitPack dengan versi yang dikunci di `gradle/libs.versions.toml`.
+Every Myōon APK that is shared comes with the complete source of the same version: this repository at the tag of that release (for example `v1.0.0`), including the Gradle build scripts. Dependencies come from Maven Central, Google Maven and JitPack, with versions pinned in `gradle/libs.versions.toml`.
 
-## Lisensi
+## License
 
-Copyright © 2026 kontributor Myōon.
+Copyright © 2026 Myōon contributors.
 
-Program ini adalah perangkat lunak bebas. Kamu boleh mendistribusikan ulang dan/atau memodifikasinya di bawah ketentuan GNU General Public License yang diterbitkan Free Software Foundation, versi 3 atau (sesuai pilihanmu) versi yang lebih baru. Lihat [LICENSE](LICENSE). Atribusi pihak ketiga ada di [NOTICE](NOTICE).
+This program is free software. You may redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 or (at your option) any later version. See [LICENSE](LICENSE). Third-party attributions are in [NOTICE](NOTICE).
 
 `SPDX-License-Identifier: GPL-3.0-or-later`
 
-## Catatan
+## Notes
 
-Myōon adalah proyek independen dan tidak berafiliasi dengan YouTube atau Google. Login bersifat opsional; akun yang dipakai untuk login bisa dibatasi oleh Google. YouTube Music adalah merek dagang Google LLC.
+Myōon is an independent project and is not affiliated with YouTube or Google. Signing in is optional; Google may restrict an account that is used to sign in. YouTube Music is a trademark of Google LLC.
