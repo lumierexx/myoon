@@ -57,6 +57,21 @@ Butuh Android 8.0 atau lebih baru; diuji di Android 16. Lihat [roadmap](docs/roa
 - Jika YouTube meminta login atau verifikasi bot, Myōon menampilkan error dan tidak mencari jalan memutar.
 - Login bersifat opsional dan hanya dipakai untuk sinkronisasi pustaka. Pencarian dan pemutaran tidak memakai akun.
 
+## Terinspirasi dari
+
+Banyak ide di Myōon bukan ide asli kami. Kami belajar dari proyek lain, lalu membuatnya ulang dengan cara sendiri:
+
+| Dari | Yang menginspirasi |
+| --- | --- |
+| [Mochy Music](https://github.com/realidkroo/Mochy-Music) | Tampilan "Panggung" (sampul miring, garis sinar, dan lirik besar per kata), geser antrean dan "Urungkan", "Jangan sarankan lagi", Hemat data, memperbaiki lirik, dan kabar versi baru |
+| [Axtra](https://axtramp.app/en) | Penjelasan privasi berbentuk tabel, lengkap dengan cara mematikannya |
+| Liquid Glass dari Apple | Gaya kaca di dock dan mini player |
+| Beberapa aplikasi musik lain | Fitur dan alur dasar sejak awal proyek |
+
+Tidak ada kode, ikon, atau gambar dari aplikasi di atas yang dipakai di Myōon. Kalau ada ide yang belum disebut asalnya, beri tahu lewat Issues.
+
+Myōon juga berdiri di atas kerja [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), [LRCLIB](https://lrclib.net), [Backdrop](https://github.com/Kyant0/AndroidLiquidGlass), [Haze](https://github.com/chrisbanes/haze), dan pustaka lain yang tercatat di [NOTICE](NOTICE). Terima kasih.
+
 ## Privasi
 
 Tanpa server, iklan, pelacak, atau pelapor crash. Apa saja yang dikirim, ke mana, dan cara mematikannya ada di [PRIVACY.md](PRIVACY.md).
