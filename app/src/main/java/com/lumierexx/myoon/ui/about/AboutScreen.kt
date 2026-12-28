@@ -40,7 +40,6 @@ import com.lumierexx.myoon.R
 import com.lumierexx.myoon.ui.components.BackHeader
 import com.lumierexx.myoon.ui.components.PageOver
 import com.lumierexx.myoon.ui.components.PagePile
-import com.lumierexx.myoon.ui.components.SectionHeading
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.card
 import com.lumierexx.myoon.ui.components.openLink
@@ -52,7 +51,7 @@ import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 
-/** Tentang Myōon: identity, app info, and rows to the privacy and open-source licences pages. */
+/** Tentang Myōon: identity, app info, and the row to the open-source licences page. */
 @Composable
 fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -61,9 +60,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         info.versionName.orEmpty() to PackageInfoCompat.getLongVersionCode(info).toInt()
     }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
-    var privacyOpen by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = licensesOpen) { licensesOpen = false }
-    BackHandler(enabled = privacyOpen) { privacyOpen = false }
     val pile = remember { PagePile() }
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
         Column(
@@ -111,19 +108,12 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     }
                 }
                 Column(Modifier.fillMaxWidth().card()) {
-                    SettingRow(Symbols.Shield, stringResource(R.string.privacy_title), stringResource(R.string.privacy_row), { privacyOpen = true })
                     SettingRow(Symbols.Info, stringResource(R.string.about_licenses), stringResource(R.string.about_licenses_sub), { licensesOpen = true })
                 }
-                // Same short note as the README's "Catatan".
-                SectionHeading(stringResource(R.string.about_note), Modifier.padding(top = Space.page))
-                Text(stringResource(R.string.about_note_body), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
             }
         }
         PageOver(licensesOpen, pile, 1) {
             LicensesScreen(onBack = { licensesOpen = false })
-        }
-        PageOver(privacyOpen, pile, 2) {
-            PrivacyScreen(onBack = { privacyOpen = false })
         }
     }
 }

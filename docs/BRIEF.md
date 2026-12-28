@@ -34,7 +34,7 @@ Sejak 2026-12-26 acuan tampilan adalah [design.md](design.md) (cahaya dari sampu
 - Keadaan layar (hasil, riwayat, saran, memuat, kosong, gagal; lirik sinkron, biasa, dan seterusnya) dipilih otomatis menurut kondisi, tanpa tab demo.
 - Layar yang datanya belum ada cukup dibuat sebagai `@Preview` dan belum masuk navigasi.
 - Jangan tampilkan tombol atau menu yang belum berfungsi. Menu Auto-DJ baru muncul di tahap 6, setelah fiturnya berfungsi.
-- Bagian "Catatan" pendek (proyek independen) ada di halaman Tentang, yang dibuka dari tombol akun, sama dengan README.
+- Bagian "Catatan" pendek (proyek independen) ada di README. Di halaman Tentang dihapus atas permintaan pengguna (2026-12-28).
 
 ## Layar
 

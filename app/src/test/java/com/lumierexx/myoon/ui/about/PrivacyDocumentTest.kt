@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.about
 
+import android.Manifest.permission.ACCESS_NETWORK_STATE
+import android.Manifest.permission.FOREGROUND_SERVICE
+import android.Manifest.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK
+import android.Manifest.permission.INTERNET
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.Manifest.permission.READ_EXTERNAL_STORAGE
+import android.Manifest.permission.READ_MEDIA_AUDIO
+import android.Manifest.permission.WAKE_LOCK
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -19,6 +27,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,24 +35,42 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** What the privacy page says is what the code does. A new address or permission fails here until it is told. */
+/** What PRIVACY.md says is what the code does. A new address or permission fails here until it is told. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w436dp-h966dp-xhdpi")
-class PrivacyPageTest {
+class PrivacyDocumentTest {
     @get:Rule val rule = createComposeRule()
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
-    /** Where each address in the code is told of on the page. */
+    private val document = File("../PRIVACY.md").readText()
+
+    /** The first cell of every row of the table under [heading]. */
+    private fun rows(heading: String): List<String> = document.substringAfter("\n## $heading\n", "").substringBefore("\n## ").lines()
+        .filter { it.startsWith("| ") }.drop(2).map { it.removePrefix("| ").substringBefore(" |") }
+
+    /** The row that tells of each address in the code. */
     private val told = mapOf(
-        "www.youtube.com" to Contacted.YouTube,
-        "music.youtube.com" to Contacted.YouTube,
-        "i.ytimg.com" to Contacted.Covers,
-        "lrclib.net" to Contacted.Lyrics,
-        "api.github.com" to Contacted.GitHub,
+        "www.youtube.com" to "YouTube dan YouTube Music",
+        "music.youtube.com" to "YouTube dan YouTube Music",
+        "i.ytimg.com" to "Server gambar Google",
+        "lrclib.net" to "LRCLIB (lrclib.net)",
+        "api.github.com" to "GitHub",
         // The release page and the source code, opened in the browser.
-        "github.com" to Contacted.GitHub,
-        "accounts.google.com" to Contacted.Login,
+        "github.com" to "GitHub",
+        "accounts.google.com" to "Akun Google, hanya kalau kamu login",
+    )
+
+    /** The row that tells of each permission. */
+    private val asked = mapOf(
+        INTERNET to "Internet",
+        ACCESS_NETWORK_STATE to "Keadaan jaringan",
+        WAKE_LOCK to "Tetap berjalan di latar",
+        FOREGROUND_SERVICE to "Tetap berjalan di latar",
+        FOREGROUND_SERVICE_MEDIA_PLAYBACK to "Tetap berjalan di latar",
+        POST_NOTIFICATIONS to "Notifikasi",
+        READ_MEDIA_AUDIO to "Musik dan audio",
+        READ_EXTERNAL_STORAGE to "Musik dan audio",
     )
 
     @Test
@@ -54,21 +81,22 @@ class PrivacyPageTest {
             .flatMap { file -> Regex("https?://([A-Za-z0-9.-]+)").findAll(file.readLines().filterNot { it.trimStart().startsWith("// ") }.joinToString("\n")).map { it.groupValues[1] } }
             .toSet()
         assertEquals(told.keys, hosts)
-        assertEquals("nothing told that is gone", Contacted.entries.toSet(), told.values.toSet())
+        assertEquals("nothing told that is gone", told.values.toSet(), rows("Yang dikirim").toSet())
     }
 
     /** Read from the finished manifest: libraries add to it, and some are only for older Androids. */
     @Test
     fun thePermissionsAreTheOnesAskedFor() {
-        val build = Properties().apply { PrivacyPageTest::class.java.classLoader!!.getResourceAsStream("com/android/tools/test_config.properties").use(::load) }
+        val build = Properties().apply { PrivacyDocumentTest::class.java.classLoader!!.getResourceAsStream("com/android/tools/test_config.properties").use(::load) }
         val manifest = File(build.getProperty("android_merged_manifest")).readText()
-        val asked = Regex("<uses-permission(?:-sdk-23)?\\s[^>]*?android:name=\"([^\"]+)\"").findAll(manifest).map { it.groupValues[1] }
+        val inManifest = Regex("<uses-permission(?:-sdk-23)?\\s[^>]*?android:name=\"([^\"]+)\"").findAll(manifest).map { it.groupValues[1] }
             // One that androidx makes for this app alone, and one of the library that runs these tests.
             .filterNot { it.startsWith(app.packageName) || it == android.Manifest.permission.REORDER_TASKS }.toSet()
-        assertEquals(asked, Asked.entries.flatMap { it.permissions.toList() }.toSet())
+        assertEquals(asked.keys, inManifest)
+        assertEquals("nothing told that is gone", asked.values.toSet(), rows("Izin dan alasannya").toSet())
     }
 
-    /** What the page says about LRCLIB: song, artist and length, and which app asks. The app's name is checked where it is made. */
+    /** What it says about LRCLIB: song, artist and length, and which app asks. The app's name is checked where it is made. */
     @Test
     fun theLyricsServiceGetsNoMoreThanTold() = runBlocking {
         val sent = mutableListOf<Request>()
@@ -85,30 +113,16 @@ class PrivacyPageTest {
     }
 
     @Test
-    fun theDocumentSaysTheSame() {
-        val document = File("../PRIVACY.md").readText()
-        val texts = R.string::class.java.fields.filter { it.name.startsWith("privacy_") && it.name != "privacy_row" }.associate { it.name to it.getInt(null) }
-        assertTrue("${texts.size}", texts.size > 40)
-        for ((name, id) in texts) {
-            val text = app.getString(id, LibraryRepository.MAX_HISTORY, LocalPrefs.MAX_HISTORY)
-            assertTrue("$name: $text", text in document)
-        }
-        for (service in Contacted.entries) {
-            val row = listOf(service.title, service.what, service.whenSent, service.off).joinToString(" | ", "| ", " |") { app.getString(it) }
-            assertTrue(row, row in document)
-        }
-        for (permission in Asked.entries) {
-            val row = listOf(permission.title, permission.why).joinToString(" | ", "| ", " |") { app.getString(it) }
-            assertTrue(row, row in document)
-        }
+    fun theLimitsAreTheRealOnes() {
+        val kept = "${LibraryRepository.MAX_HISTORY} lagu terakhir di riwayat putar, ${LocalPrefs.MAX_HISTORY} pencarian terakhir"
+        assertTrue(kept, kept in document)
     }
 
     /** "Profil → Lanjutan → …": every step is the name of something in the app, in the order it is opened. */
     @Test
     fun theWaysItNamesExist() {
-        val names = R.string::class.java.fields.filterNot { it.name.startsWith("privacy_") }.map { app.getString(it.getInt(null)) }.toSet()
-        val ways = R.string::class.java.fields.filter { it.name.startsWith("privacy_") }.map { app.getString(it.getInt(null)) }
-            .flatMap { Regex("Profil →[^.]+").findAll(it).map { way -> way.value.split("→").map(String::trim) } }
+        val names = R.string::class.java.fields.map { app.getString(it.getInt(null)) }.toSet()
+        val ways = Regex("Profil →[^.]+").findAll(document).map { way -> way.value.split("→").map(String::trim) }.toList()
         assertTrue("$ways", ways.size >= 5)
         for (way in ways) for (step in way) assertTrue("$step in $way", step in names)
 
@@ -123,15 +137,16 @@ class PrivacyPageTest {
         }
     }
 
+    /** The listener wanted Tentang short: the document is on GitHub, not in the app. */
     @Test
-    fun itOpensFromTentang() {
+    fun tentangShowsNeitherPrivasiNorCatatan() {
         val myoon = RealApp(rule)
         myoon.open()
         try {
             myoon.press("Profil Myōon")
             myoon.press("Tentang Myōon")
-            myoon.press("Privasi")
-            myoon.waitFor("the page") { myoon.shows("Yang dikirim") && myoon.shows("Izin dan alasannya") }
+            myoon.waitFor("the page") { myoon.shows("Lisensi sumber terbuka") }
+            for (gone in listOf("Privasi", "Catatan")) assertFalse(gone, myoon.shows(gone))
         } finally {
             myoon.close()
         }

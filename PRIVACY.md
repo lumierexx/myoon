@@ -2,8 +2,6 @@
 
 Myōon tidak punya server, iklan, pelacak, atau pelapor crash. Yang keluar dari HP hanya yang tertulis di sini. Setiap layanan yang dihubungi juga melihat alamat IP kamu.
 
-Halaman yang sama ada di aplikasi: Profil → Tentang Myōon → Privasi.
-
 ## Yang dikirim
 
 | Ke | Dikirim | Kapan | Mematikan |

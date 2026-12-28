@@ -59,7 +59,7 @@ Butuh Android 8.0 atau lebih baru; diuji di Android 16. Lihat [roadmap](docs/roa
 
 ## Privasi
 
-Tanpa server, iklan, pelacak, atau pelapor crash. Apa saja yang dikirim, ke mana, dan cara mematikannya ada di [PRIVACY.md](PRIVACY.md) dan di aplikasi: Profil → Tentang Myōon → Privasi.
+Tanpa server, iklan, pelacak, atau pelapor crash. Apa saja yang dikirim, ke mana, dan cara mematikannya ada di [PRIVACY.md](PRIVACY.md).
 
 ## Build
 

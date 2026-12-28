@@ -26,7 +26,7 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 F1 | Fondasi rombak UI: warna, teks, dan baris lagu baru, cahaya dari sampul di semua menu | Selesai dan dicek di HP uji; disetujui pengguna |
 | 1.2 F2A | Pemutar "Busur" dengan seek bar neon, tiga baris lirik, kapsul opsi, dan mini player baru | Sudah di HP uji (alpha10); TalkBack dan font besar menunggu pengguna |
 | 1.2 F2B | Perapian Pemutar, kode audio tanpa kunci dan alokasi, gelombang di garis neon | Disetujui pengguna; warna gelombang di sampul terang dan lirik di tepi kanan sudah diperiksa di HP (alpha14) |
-| 1.2 G | Hemat data, kabar versi baru, halaman privasi, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai dan diuji di HP (alpha17 dan alpha19, Hemat data oleh pengguna), kecuali kabar versi baru |
+| 1.2 G | Hemat data, kabar versi baru, `PRIVACY.md`, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai dan diuji di HP (alpha17 dan alpha19, Hemat data oleh pengguna), kecuali kabar versi baru |
 | 1.2 F2L | Lirik per kata | Selesai; diuji pengguna di HP (alpha19) |
 | 1.2 F2C | Tampilan Pemutar kedua, "Panggung", dan pemilihnya di ⋮ | Selesai; diuji pengguna di HP (alpha19) |
 | 1.2 H | Polesan: satu aturan gerak, perpindahan tanpa kedip, playlist sebagai halaman, Profil ringkas, satu set ukuran, 120 Hz selama jari bergerak | Selesai; diukur di HP uji (alpha21). TalkBack, huruf 2x, layar 60 Hz, dan Hemat Baterai di HP menunggu pengguna |
