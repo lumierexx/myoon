@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="myoon_background">#FF0B0B0C</color>
+    <!-- Behind the icons of the shortcuts. -->
+    <color name="widget_surface">#FF121214</color>
+    <!-- Widget: the values of MyoonColors, where Android draws instead of the app. -->
+    <color name="myoon_surface">#FF080809</color>
+    <color name="widget_text">#FFF4F4F5</color>
+    <!-- Lets the light through, so it is readable on every cover. -->
+    <color name="widget_text_quiet">#B3F4F4F5</color>
+    <color name="widget_button">#FFEDEEF1</color>
+    <color name="widget_on_button">#FF080809</color>
 </resources>

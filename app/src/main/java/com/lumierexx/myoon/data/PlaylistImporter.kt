@@ -18,7 +18,7 @@ sealed interface ImportOutcome {
     data class Failed(val problem: ImportProblem) : ImportOutcome
 }
 
-enum class ImportProblem { NotAPlaylist, NeedsLogin, Mix, NotFound, Empty, Network, BotCheck, Unknown }
+enum class ImportProblem { NotAPlaylist, NeedsLogin, Mix, NotFound, Empty, Network, BotCheck, Refused, Unknown }
 
 /**
  * "Impor dari link": reads a public or unlisted playlist without login and saves it
@@ -49,6 +49,7 @@ class PlaylistImporter(
                     Reason.NOT_FOUND, Reason.UNAVAILABLE -> ImportProblem.NotFound
                     Reason.LOGIN_REQUIRED -> ImportProblem.NeedsLogin
                     Reason.BOT_CHECK -> ImportProblem.BotCheck
+                    Reason.REFUSED -> ImportProblem.Refused
                     Reason.NETWORK -> ImportProblem.Network
                     Reason.UNKNOWN -> ImportProblem.Unknown
                 },

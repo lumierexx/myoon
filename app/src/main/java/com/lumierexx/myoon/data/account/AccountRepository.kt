@@ -91,7 +91,11 @@ class AccountRepository(
     suspend fun photo(): String? = read { catalog.accountPhoto(it) }
 
     /** Likes or unlikes [track] on the account. Not retried; throws [AccountException]. */
-    suspend fun setLiked(track: Track, liked: Boolean) = read { catalog.setLiked(it, track.id, liked) }
+    suspend fun setLiked(track: Track, liked: Boolean) {
+        // Files on the device are never sent anywhere.
+        if (track.id.isLocal) return
+        read { catalog.setLiked(it, track.id, liked) }
+    }
 
     /** Runs [block] with the session; an expired session signs out (nothing to retry). */
     private suspend fun <T> read(block: suspend (String) -> T): T {

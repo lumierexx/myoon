@@ -1,101 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.player
 
-import com.lumierexx.myoon.ui.components.pressClickable
-import com.lumierexx.myoon.ui.components.PressScale
-
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.BlendMode
-import com.lumierexx.myoon.ui.components.CoverGlow
-import com.lumierexx.myoon.ui.components.LiquidGlass
-import com.lumierexx.myoon.ui.components.rememberPageBackdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
+import com.lumierexx.myoon.ui.theme.IconSize
+import com.lumierexx.myoon.ui.theme.Motion
+import com.lumierexx.myoon.ui.components.Leaving
+import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
+import com.lumierexx.myoon.ui.components.rememberNeonWave
+import com.lumierexx.myoon.ui.components.shown
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.os.SystemClock
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
-import kotlinx.coroutines.delay
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import com.lumierexx.myoon.R
-import com.lumierexx.myoon.ui.components.MenuItem
-import com.lumierexx.myoon.ui.components.MyoonMenu
-import com.lumierexx.myoon.ui.components.Artwork
-import com.lumierexx.myoon.ui.components.IconButton48
-import com.lumierexx.myoon.ui.components.LocalGlass
-import com.lumierexx.myoon.ui.components.OneLine
-import com.lumierexx.myoon.ui.components.PlaybackErrorCard
-import com.lumierexx.myoon.ui.components.RowDivider
+import com.lumierexx.myoon.data.PlayerLook
+import com.lumierexx.myoon.ui.components.CoverGlow
+import com.lumierexx.myoon.ui.components.prepareCover
+import com.lumierexx.myoon.ui.components.DeviceSongProblem
+import com.lumierexx.myoon.ui.components.PressScale
 import com.lumierexx.myoon.ui.components.Symbols
-import com.lumierexx.myoon.ui.components.rememberCoverAccent
-import com.lumierexx.myoon.ui.components.WavySeekBar
-import com.lumierexx.myoon.ui.components.formatDuration
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.screenOver
 import com.lumierexx.myoon.ui.library.MyoonSheet
 import com.lumierexx.myoon.ui.library.SheetFrame
 import com.lumierexx.myoon.ui.library.SheetRow
-import com.lumierexx.myoon.ui.components.silverGlass
+import com.lumierexx.myoon.ui.lyrics.LyricsUiState
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
-import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
-import com.lumierexx.myoon.ui.library.PlaylistNameDialog
 
 /** Callbacks of the Pemutar screen. */
 interface PlayerActions {
@@ -103,11 +69,14 @@ interface PlayerActions {
     fun togglePlay()
     fun next()
     fun previous()
+    /** Goes to this place in the queue without starting a paused player. */
+    fun skipTo(index: Int)
     fun seekToFraction(fraction: Float)
     fun toggleShuffle()
     fun cycleRepeat()
     fun playQueueItem(index: Int)
     fun removeQueueItem(index: Int)
+    fun moveQueueItem(from: Int, to: Int)
     fun setSleepTimer(option: SleepTimerOption)
     fun retry()
     fun dismissError()
@@ -119,13 +88,20 @@ interface PlayerActions {
     /** Artist page of the current song. */
     fun openArtist()
     fun openEqualizer()
+    /** "Jangan sarankan lagi": asks whether it is about this song or its artist. */
+    fun notSuggest()
+    /** The queue, next to the lyrics. */
+    fun openQueue()
+    /** Changes how Pemutar is arranged, now and from now on. */
+    fun chooseLook(look: PlayerLook)
 }
 
-private enum class Sheet { None, Queue, Timer }
+private enum class Sheet { Options, Timer }
 
 /**
- * Pemutar: full-bleed artwork hero fading into obsidian, wavy seek bar,
- * primary controls and a utility row. No dock here.
+ * Pemutar: gathers the data and actions ([PlayerUi]), the background light and the sheets, and
+ * leaves the arrangement to a [PlayerLook] ([ArcPlayer] or [StagePlayer]). A look only places the shared parts of
+ * PlayerParts.kt, so all of them can do the same things. No dock here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,351 +111,107 @@ fun PlayerScreen(
     liked: Boolean,
     actions: PlayerActions,
     modifier: Modifier = Modifier,
-    /** "Pratinjau lirik" card under the utility row; empty when the song has no lyrics. */
-    lyricsCard: @Composable () -> Unit = {},
+    look: PlayerLook = PlayerLook.Arc,
+    /** Set when the current song is a file on the phone that cannot be opened. */
+    deviceProblem: DeviceSongProblem? = null,
+    /** Opening out of the mini player and being pulled back down; null: always fully open. */
+    motion: PlayerMotion? = null,
+    onRelease: (velocityY: Float) -> Unit = {},
+    lyrics: LyricsUiState = LyricsUiState.Idle,
+    /** Opens Lirik. */
+    onLyrics: () -> Unit = {},
+    /** For the sung lines: pulled up they open Lirik. */
+    lyricsCard: Modifier = Modifier,
+    /** Place in the song at this very moment, asked for every frame while words light up. */
+    now: () -> Long = { position.value },
+    /** Where those lines are, relative to Pemutar's full size. */
+    onLyricsPlaced: (Rect) -> Unit = {},
+    /** Another screen hides Pemutar completely: its background light rests. */
+    covered: Boolean = false,
+    /** Bass sounding right now (0..1), for the background light. */
+    beat: (() -> Float)? = null,
+    /** Sound bands right now, for the wave along the seek bar; null: a plain line. */
+    wave: ((FloatArray) -> Unit)? = null,
 ) {
     val current = state.current
-    var sheet by rememberSaveable { mutableStateOf(Sheet.None) }
+    var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     val context = LocalContext.current
-    // Atmosphere (tint and first wave) follows the cover; controls stay silver.
-    val atmosphere = rememberCoverAccent(current?.artworkUrl)
+    val release by rememberUpdatedState(onRelease)
+    val pullDown = remember(motion) { motion?.let { m -> PullDown(m) { release(it) } } }
+    val (covers, places) = rememberCoverStrip(state)
+    // Whichever song comes next, its colours are there when its cover is.
+    val besides = listOf(state.nextIndex, state.previousIndex).mapNotNull { state.queue.getOrNull(it)?.artworkUrl }
+    LaunchedEffect(besides) { besides.forEach { prepareCover(context, it) } }
+    val scrub = rememberScrub()
 
-    // Liquid glass: the lyrics card refracts the moving background, the round buttons the cover.
-    val outerGlass = LocalGlass.current
-    val liquidOn = LiquidGlass.available(outerGlass.lightMode) && outerGlass.liquid != null
-    val backgroundBackdrop = rememberPageBackdrop()
-    val heroBackdrop = rememberPageBackdrop()
-    Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
-        Box(Modifier.matchParentSize().then(if (liquidOn) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)) {
-            // Moving wash of the cover's colours behind everything, with a scrim for the controls.
-            CoverGlow(current?.artworkUrl, playing = state.isPlaying, modifier = Modifier.matchParentSize())
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(
-                        0f to MyoonColors.Surface.copy(alpha = 0.25f),
-                        0.5f to MyoonColors.Surface.copy(alpha = 0.55f),
-                        1f to MyoonColors.Surface.copy(alpha = 0.85f),
-                    ),
-                ),
-            )
-        }
-        CompositionLocalProvider(LocalGlass provides outerGlass.copy(liquid = if (liquidOn) backgroundBackdrop else null, lens = false)) {
-
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding(),
-        ) {
-            Box(Modifier.fillMaxWidth().height(380.dp)) {
-                val heroHaze = rememberHazeState()
-                Hero(state, heroHaze, if (liquidOn) heroBackdrop else null)
-                // Cover-sampled tint, 520 dp: over the artwork, under the controls (HTML z-order).
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(Alignment.Top, unbounded = true)
-                        .requiredHeight(520.dp)
-                        .background(Brush.verticalGradient(listOf(atmosphere.copy(alpha = 0.14f), MyoonColors.Surface.copy(alpha = 0f)))),
-                )
-                HeroOverlay(
-                    state, liked, actions, heroHaze, if (liquidOn) heroBackdrop else null,
-                    options = listOfNotNull(
-                        MenuItem(stringResource(R.string.action_add_to_playlist), Symbols.PlaylistAdd) { actions.addToPlaylist() },
-                        MenuItem(
-                            stringResource(if (liked) R.string.action_unlike else R.string.action_like),
-                            if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
-                        ) { actions.toggleLiked() },
-                        current?.takeIf { it.shareUrl != null }?.let { track ->
-                            MenuItem(stringResource(R.string.share), Symbols.Share) { shareTrack(context, track) }
-                        },
-                        MenuItem(stringResource(R.string.eq_title), Symbols.Equalizer) { actions.openEqualizer() },
-                    ),
-                )
-            }
-            Column(
-                Modifier.padding(horizontal = Space.page).padding(bottom = Space.xl),
-                verticalArrangement = Arrangement.spacedBy(Space.md),
-            ) {
-                state.failure?.let { PlaybackErrorCard(it.reason, actions::retry, actions::dismissError, autoResume = it.autoResume) }
-                SeekBlock(state.durationMs, position, actions)
-                PrimaryControls(state, actions, onTimer = { sheet = Sheet.Timer })
-                UtilityRow(
-                    state = state,
-                    actions = actions,
-                    onShare = { current?.let { shareTrack(context, it) } },
-                    onQueue = { sheet = Sheet.Queue },
-                )
-                lyricsCard()
-            }
-        }
-        }
-    }
-
-    if (sheet != Sheet.None) {
-        MyoonSheet(onDismiss = { sheet = Sheet.None }) {
-            when (sheet) {
-                Sheet.Queue -> SheetFrame(stringResource(R.string.queue), onClose = { sheet = Sheet.None }) {
-                    QueueList(state, actions)
-                }
-                Sheet.Timer -> SheetFrame(stringResource(R.string.timer), onClose = { sheet = Sheet.None }) {
-                    TimerList(state.sleepTimer) {
-                        actions.setSleepTimer(it)
-                        sheet = Sheet.None
-                    }
-                }
-                Sheet.None -> Unit
-            }
-        }
-    }
-}
-
-/** 380 dp artwork with the obsidian fade (the blur source of the glass buttons). */
-@Composable
-private fun Hero(state: PlayerUiState, heroHaze: HazeState, heroBackdrop: LayerBackdrop?) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(380.dp)
-            .then(if (heroBackdrop != null) Modifier.layerBackdrop(heroBackdrop) else Modifier)
-            .hazeSource(heroHaze)
-            // The cover fades out downwards into the moving light instead of into flat black.
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent),
-                    blendMode = BlendMode.DstIn,
-                )
-            },
+    var whole by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val placed by rememberUpdatedState(onLyricsPlaced)
+    val neon = rememberNeonWave(state.isPlaying && !covered, wave)
+    fun ui(shows: PlayerLook, here: () -> Float) = PlayerUi(
+        wave = neon,
+        state = state,
+        position = position,
+        liked = liked,
+        actions = actions,
+        deviceProblem = deviceProblem,
+        covers = covers,
+        places = places,
+        scrub = scrub,
+        open = { motion?.progress ?: 1f },
+        coverStart = { motion?.coverStart },
+        lyrics = lyrics,
+        now = now,
+        moving = state.isPlaying && !covered,
+        onLyrics = onLyrics,
+        lyricsCard = if (shows != look) Modifier else Modifier
+            .onGloballyPositioned { lines -> whole?.takeIf { it.isAttached }?.let { placed(it.localBoundingBoxOf(lines, clipBounds = false)) } }
+            .then(lyricsCard),
+        onOptions = { sheet = Sheet.Options },
+        onTimer = { sheet = Sheet.Timer },
+        here = here,
+    )
+    // From Busur (0) to Panggung (1), or on the way.
+    val stage = animateFloatAsState(if (look == PlayerLook.Stage) 1f else 0f, Motion.screen(), label = "look")
+    val seen by remember { derivedStateOf { PlayerLook.entries.filter { if (it == PlayerLook.Stage) stage.value > 0f else stage.value < 1f } } }
+    BoxWithConstraints(
+        modifier.fillMaxSize().background(MyoonColors.Surface).screenOver(stringResource(R.string.player_screen)).onPlaced { whole = it },
     ) {
-        Artwork(state.current?.artworkUrl?.let(::largeArtwork), Modifier.fillMaxSize(), RectangleShape)
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to MyoonColors.Surface.copy(alpha = 0.32f),
-                    0.32f to MyoonColors.Surface.copy(alpha = 0f),
-                    1f to MyoonColors.Surface.copy(alpha = 0.35f),
-                ),
-            ),
-        )
+        // The cover's colours behind everything, dark enough for text by themselves.
+        CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize(), beat = beat)
+        val screen = DpSize(maxWidth, maxHeight)
+        val pulled = if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier
+        // Busur lies below, and its cover stays until Panggung's lies over it: never a gap between them.
+        for (shown in seen) key(shown) {
+            val touch = if (shown == look) pulled else Leaving
+            when (shown) {
+                PlayerLook.Arc -> ArcPlayer(ui(shown) { 1f - stage.value }, screen, touch)
+                PlayerLook.Stage -> StagePlayer(ui(shown) { stage.value }, screen, touch)
+            }
+        }
     }
-}
 
-/** Floating glass top bar and the track info at the bottom of the hero. */
-@Composable
-private fun HeroOverlay(state: PlayerUiState, liked: Boolean, actions: PlayerActions, heroHaze: HazeState, heroBackdrop: LayerBackdrop?, options: List<MenuItem>) {
-    val current = state.current
-    val glass = LocalGlass.current
-    Box(Modifier.fillMaxWidth().height(380.dp)) {
-        CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = heroHaze, liquid = heroBackdrop, lens = true)) {
-            Row(
-                Modifier
-                    .statusBarsPadding()
-                    .fillMaxWidth()
-                    .padding(horizontal = Space.page)
-                    .padding(top = Space.lg),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton48(
-                    Symbols.KeyboardArrowDown,
-                    stringResource(R.string.action_close_player),
-                    actions::close,
-                    iconSize = 26.dp,
-                    tint = MyoonColors.TextPrimary,
-                    background = Modifier.silverGlass(CircleShape),
-                )
-                Text(
-                    stringResource(R.string.player_now_playing),
-                    style = MyoonType.MetaSm,
-                    color = MyoonColors.TextPrimary.copy(alpha = 0.8f),
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                )
-                // Song options: a glass menu that grows out of this button.
-                var menuOpen by rememberSaveable { mutableStateOf(false) }
-                Box {
-                    IconButton48(
-                        Symbols.MoreVert,
-                        stringResource(R.string.action_song_options),
-                        { menuOpen = true },
-                        iconSize = 22.dp,
-                        tint = MyoonColors.TextPrimary,
-                        background = Modifier.silverGlass(CircleShape),
-                    )
-                    MyoonMenu(menuOpen, { menuOpen = false }, options)
+    MyoonSheet(sheet, onDismiss = { sheet = null }) { shown ->
+        when (shown) {
+            Sheet.Options -> SheetFrame(stringResource(R.string.look_title), onClose = { sheet = null }) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    // The other look comes while the sheet slides away.
+                    LookPicker(look, current?.artworkUrl, Modifier.padding(bottom = Space.lg)) {
+                        sheet = null
+                        if (it != look) actions.chooseLook(it)
+                    }
+                    if (look == PlayerLook.Stage) PlayerSwitches(ui(look) { 1f }, onLeave = { sheet = null }, modifier = Modifier.padding(bottom = Space.md))
+                    fun closing(action: () -> Unit) = { sheet = null; action() }
+                    if (current != null) SheetRow(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), closing(actions::addToPlaylist))
+                    SheetRow(Symbols.Equalizer, stringResource(R.string.eq_title), closing(actions::openEqualizer))
+                    if (current?.shareUrl != null) SheetRow(Symbols.Share, stringResource(R.string.share), closing { shareTrack(context, current) })
+                    if (current != null) SheetRow(Symbols.Block, stringResource(R.string.not_suggest), closing(actions::notSuggest))
                 }
             }
-        }
-        // `absolute bottom-md px-page flex justify-between gap-md`: title block and the heart.
-        Row(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(horizontal = Space.page)
-                .padding(bottom = Space.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                OneLine(current?.title.orEmpty(), MyoonType.SectionHeading, MyoonColors.TextPrimary)
-                val artistTap = current != null && current.artist.isNotBlank() && !current.mediaId.startsWith("local:")
-                OneLine(
-                    current?.subtitle.orEmpty(),
-                    MyoonType.BodyMd,
-                    MyoonColors.TextSecondary,
-                    if (artistTap) Modifier.pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = actions::openArtist) else Modifier,
-                )
-            }
-            if (current != null) {
-                val title = current.title
-                IconButton48(
-                    if (liked) Symbols.FavoriteFilled else Symbols.Favorite,
-                    stringResource(if (liked) R.string.action_unlike_a11y else R.string.action_like_a11y, title),
-                    actions::toggleLiked,
-                    iconSize = 24.dp,
-                    tint = if (liked) MyoonColors.Primary else MyoonColors.TextSecondary,
-                    animateIcon = true,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SeekBlock(durationMs: Long, position: State<Long>, actions: PlayerActions) {
-    // The only reader of the 500 ms position tick.
-    val positionMs = position.value
-    val elapsed = formatDuration(positionMs)
-    val total = formatDuration(durationMs)
-    Column {
-        WavySeekBar(
-            progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f,
-            onSeek = actions::seekToFraction,
-            description = stringResource(R.string.a11y_seek),
-            valueText = stringResource(R.string.a11y_time_of, elapsed, total),
-        )
-        Row(Modifier.fillMaxWidth()) {
-            Text(elapsed, style = MyoonType.MetaSmTabular, color = MyoonColors.TextSecondary, modifier = Modifier.weight(1f))
-            Text(total, style = MyoonType.MetaSmTabular, color = MyoonColors.TextSecondary)
-        }
-    }
-}
-
-@Composable
-private fun PrimaryControls(state: PlayerUiState, actions: PlayerActions, onTimer: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        val shuffleLabel = stringResource(if (state.shuffle) R.string.shuffle_on else R.string.shuffle_off)
-        IconButton48(
-            Symbols.Shuffle,
-            shuffleLabel,
-            actions::toggleShuffle,
-            iconSize = 22.dp,
-            tint = if (state.shuffle) MyoonColors.Primary else MyoonColors.TextSecondary,
-        )
-        IconButton48(Symbols.SkipPreviousFilled, stringResource(R.string.action_previous), actions::previous, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
-        IconButton48(
-            if (state.showsPause) Symbols.PauseFilled else Symbols.PlayArrowFilled,
-            stringResource(if (state.showsPause) R.string.action_pause else R.string.action_play),
-            actions::togglePlay,
-            iconSize = 32.dp,
-            tint = MyoonColors.OnPrimary,
-            size = 64.dp,
-            background = Modifier.background(MyoonColors.Primary, CircleShape),
-            animateIcon = true,
-        )
-        IconButton48(Symbols.SkipNextFilled, stringResource(R.string.action_next), actions::next, iconSize = 32.dp, tint = MyoonColors.TextPrimary)
-        val timer = state.sleepTimer
-        IconButton48(
-            Symbols.Timer,
-            if (timer != null) stringResource(R.string.timer_active, timer.label()) else stringResource(R.string.timer_open),
-            onTimer,
-            iconSize = 22.dp,
-            tint = if (timer != null) MyoonColors.Primary else MyoonColors.TextSecondary,
-        )
-    }
-}
-
-@Composable
-private fun UtilityRow(state: PlayerUiState, actions: PlayerActions, onShare: () -> Unit, onQueue: () -> Unit) {
-    val context = LocalContext.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // System output switcher (API 34+). Hidden where Android has none.
-        if (Build.VERSION.SDK_INT >= 34) {
-            IconButton48(Symbols.Devices, stringResource(R.string.output_devices), {
-                android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()
-            })
-        }
-        Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-            val repeatLabel = stringResource(
-                when (state.repeatMode) {
-                    Player.REPEAT_MODE_ALL -> R.string.repeat_all
-                    Player.REPEAT_MODE_ONE -> R.string.repeat_one
-                    else -> R.string.repeat_off
-                },
-            )
-            IconButton48(
-                if (state.repeatMode == Player.REPEAT_MODE_ONE) Symbols.RepeatOne else Symbols.Repeat,
-                repeatLabel,
-                actions::cycleRepeat,
-                tint = if (state.repeatMode == Player.REPEAT_MODE_OFF) MyoonColors.TextSecondary else MyoonColors.Primary,
-            )
-            if (state.current != null) IconButton48(Symbols.PlaylistAdd, stringResource(R.string.action_add_to_playlist), actions::addToPlaylist)
-            if (state.current?.shareUrl != null) IconButton48(Symbols.Share, stringResource(R.string.share), onShare)
-            IconButton48(Symbols.QueueMusic, stringResource(R.string.queue_open), onQueue)
-        }
-    }
-}
-
-@Composable
-private fun QueueList(state: PlayerUiState, actions: PlayerActions) {
-    if (state.queue.isEmpty()) {
-        Text(stringResource(R.string.queue_empty), style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
-        return
-    }
-    var naming by rememberSaveable { mutableStateOf(false) }
-    SheetRow(Symbols.PlaylistAdd, stringResource(R.string.queue_save), { naming = true })
-    if (naming) {
-        val initial = stringResource(R.string.queue_save_default, java.text.SimpleDateFormat("d MMM", java.util.Locale.forLanguageTag("id")).format(java.util.Date()))
-        PlaylistNameDialog(stringResource(R.string.queue_save), initial, onDismiss = { naming = false }, onSave = actions::saveQueue)
-    }
-    LazyColumn(Modifier.heightIn(max = 480.dp)) {
-        itemsIndexed(state.queue, key = { i, e -> "$i:${e.mediaId}" }) { i, entry ->
-            if (i > 0) RowDivider()
-            val isCurrent = i == state.currentIndex
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = Space.sm),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.md),
-            ) {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { actions.playQueueItem(i) }
-                        .semantics { if (isCurrent) stateDescription = "Sedang diputar" },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.md),
-                ) {
-                    Box(Modifier.size(48.dp)) {
-                        Artwork(entry.artworkUrl, Modifier.fillMaxSize(), RoundedCornerShape(if (isCurrent) Radius.sm else Radius.default))
-                        if (isCurrent) {
-                            Box(
-                                Modifier.fillMaxSize().background(MyoonColors.Surface.copy(alpha = 0.6f), RoundedCornerShape(Radius.sm)),
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(Symbols.Equalizer, null, tint = MyoonColors.Primary, modifier = Modifier.size(20.dp)) }
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        OneLine(entry.title, MyoonType.SongTitle, if (isCurrent) MyoonColors.Primary else MyoonColors.TextPrimary)
-                        OneLine(entry.artist, MyoonType.ArtistName, MyoonColors.TextSecondary)
-                    }
+            Sheet.Timer -> SheetFrame(state.sleepTimer?.let { stringResource(R.string.timer_active, it.label()) } ?: stringResource(R.string.timer), onClose = { sheet = null }) {
+                TimerList(state.sleepTimer) {
+                    actions.setSleepTimer(it)
+                    sheet = null
                 }
-                IconButton48(Symbols.Close, stringResource(R.string.queue_remove, entry.title), { actions.removeQueueItem(i) }, iconSize = 18.dp)
             }
         }
     }
@@ -494,7 +226,6 @@ private fun TimerList(active: SleepTimer?, onPick: (SleepTimerOption) -> Unit) {
     }
     Column {
         options.forEachIndexed { i, option ->
-            if (i > 0) RowDivider()
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -512,7 +243,7 @@ private fun TimerList(active: SleepTimer?, onPick: (SleepTimerOption) -> Unit) {
                     color = MyoonColors.TextPrimary,
                     modifier = Modifier.weight(1f),
                 )
-                if (active?.option == option) Icon(Symbols.Check, null, tint = MyoonColors.Primary, modifier = Modifier.size(20.dp))
+                if (active?.option == option) Icon(Symbols.Check, null, tint = MyoonColors.Primary, modifier = Modifier.size(IconSize.inline))
             }
         }
     }
@@ -521,23 +252,6 @@ private fun TimerList(active: SleepTimer?, onPick: (SleepTimerOption) -> Unit) {
 /** Shares the public YouTube Music link of the track (the text only, no audio). */
 private fun shareTrack(context: Context, entry: QueueEntry) {
     val url = entry.shareUrl ?: return
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${entry.title} · ${entry.artist}\n$url")
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${entry.shown.title} · ${entry.shown.artist}\n$url")
     context.startActivity(Intent.createChooser(send, context.getString(R.string.share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
-
-/** YouTube Music artwork URLs carry their size (`=w120-h120`); ask for a hero-sized one. */
-internal fun largeArtwork(url: String): String =
-    url.replace(Regex("=w\\d+-h\\d+"), "=w1080-h1080")
-
-/** Remaining time ("12:04") of a minute timer, ticking each second; "akhir lagu" otherwise. */
-@Composable
-private fun SleepTimer.label(): String {
-    val ends = endsAtElapsed ?: return stringResource(R.string.timer_end_of_track)
-    val remaining by produceState(ends - SystemClock.elapsedRealtime(), ends) {
-        while (true) {
-            value = ends - SystemClock.elapsedRealtime()
-            delay(1_000)
-        }
-    }
-    return formatDuration(remaining.coerceAtLeast(0))
 }

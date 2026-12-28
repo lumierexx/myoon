@@ -105,6 +105,12 @@ class StreamUrlCacheTest {
         }
         assertEquals(2, attempts)
         assertEquals(2, resolver.calls.get())
+
+        // "Coba lagi": a URL that was refused is not opened once more first.
+        val opened = mutableListOf<String>()
+        cache.withStream(id, isExpired = { it is Http403 }) { opened += it.url }
+        assertEquals(1, opened.size)
+        assertEquals(3, resolver.calls.get())
     }
 
     @Test

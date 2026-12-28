@@ -118,14 +118,14 @@ class DamagedDatabaseTest {
 
     /** Also a sum of lengths that each fit. */
     @Test
-    fun aTotalNeverOverflows() = opened(4, fill = { repeat(3) { song("s$it") } }) { db ->
+    fun aTotalNeverOverflows() = opened(5, fill = { repeat(3) { song("s$it") } }) { db ->
         db.openHelper.writableDatabase.execSQL("UPDATE tracks SET durationMs = ${Long.MAX_VALUE / 2}")
         assertTrue(LibraryRepository(db).playlists.first().single().totalMs >= 0)
     }
 
     @Test
-    fun anHonestCollectionIsNotTouched() = opened(4, fill = {
-        song("good", title = "Membasuh")
+    fun anHonestCollectionIsNotTouched() = opened(5, fill = {
+        song("good", title = "Merawat")
         song("local:12", art = "content://media/external/audio/media/12", length = 2_000_000_000)
         put("tracks", "id" to "a-_9", "title" to "t", "artist" to "")
         put("liked_tracks", "trackId" to "a-_9", "likedAt" to 5L)

@@ -7,10 +7,10 @@ import org.junit.Test
 class TitleTest {
     @Test
     fun artistPrefixIsRemovedOnlyWhenItIsTheUploader() {
-        assertEquals("Gala bunga matahari", YouTubeMusicProvider.cleanTitle("Sal Priadi - Gala bunga matahari", "Sal Priadi"))
-        assertEquals("Bertaut", YouTubeMusicProvider.cleanTitle("Bertaut", "Nadin Amizah"))
-        assertEquals("Hindia - Secukupnya", YouTubeMusicProvider.cleanTitle("Hindia - Secukupnya", "Sal Priadi"))
-        assertEquals("Sal Priadi -", YouTubeMusicProvider.cleanTitle("Sal Priadi -", "Sal Priadi"))
+        assertEquals("Pesta bunga melati", YouTubeMusicProvider.cleanTitle("Bayu Selatan - Pesta bunga melati", "Bayu Selatan"))
+        assertEquals("Terikat", YouTubeMusicProvider.cleanTitle("Terikat", "Nadin Amizah"))
+        assertEquals("Hindia - Seadanya", YouTubeMusicProvider.cleanTitle("Hindia - Seadanya", "Bayu Selatan"))
+        assertEquals("Bayu Selatan -", YouTubeMusicProvider.cleanTitle("Bayu Selatan -", "Bayu Selatan"))
     }
 
     @Test

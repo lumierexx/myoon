@@ -97,4 +97,12 @@ class DiscoverTest {
     }
 
     private fun abs(d: Double) = kotlin.math.abs(d)
+
+    @Test
+    fun featuredArtistsAfterANumberAreLeftOutButFeetStay() {
+        assertEquals("Bagian 2", Mixer.songTitle("Bagian 2 feat. Rara Sekar"))
+        assertEquals("Bagian 2", Mixer.songTitle("Bagian 2 ft. Rara Sekar"))
+        assertEquals("Lagu", Mixer.songTitle("Lagu ft Rara Sekar"))
+        assertEquals("6 ft Under", Mixer.songTitle("6 ft Under"))
+    }
 }

@@ -8,17 +8,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * "Obsidian & Silver Glass" tokens from the final Myōon design. Chrome stays
- * monochrome; colour only comes from artwork.
+ * Colour tokens. Three surface steps only (page, card, active element) and white controls;
+ * every other colour comes from the cover of the song that is playing.
  */
 object MyoonColors {
     val Surface = Color(0xFF080809)
-    val SurfaceSecondary = Color(0xFF121214)
+    val SurfaceSecondary = Color(0xFF141416)
     val SurfaceElevated = Color(0xFF242427)
-    val Primary = Color(0xFFBFC3C9)
+
+    /**
+     * The same two steps for things lying on a page: on [Surface] they come out as
+     * [SurfaceSecondary] and [SurfaceElevated], and where the cover's light falls they let it
+     * through, so a card is never darker than what is around it. Sheets and dialogs stay solid.
+     */
+    val Card = Color.White.copy(alpha = 0.05f)
+    val Active = Color.White.copy(alpha = 0.115f)
+    val Primary = Color(0xFFEDEEF1)
+
+    /** Stand-in light for grey covers and songs without one; also the cast in the glass. */
+    val Silver = Color(0xFFBFC3C9)
     val OnPrimary = Color(0xFF080809)
     val TextPrimary = Color(0xFFF4F4F5)
-    val TextSecondary = Color(0xFF99999F)
+    val TextSecondary = Color(0xFFA6A6AD)
     val TextTertiary = Color(0xFF68686E)
     val Outline = Color(0xFF1F1F23)
     val OutlineGlass = Color(0xFF2E2E33)
@@ -38,15 +49,20 @@ object Space {
     val x3l = 48.dp
 }
 
-/** Corner radii. */
+/** Icons: beside text or inside a row, and buttons that stand by themselves. Pemutar's own controls are larger. */
+object IconSize {
+    val inline = 20.dp
+    val button = 24.dp
+}
+
+/** Corner radii: one for covers, one for cards. Buttons and chips are pills. */
 object Radius {
-    val xs = 4.dp
+    /** Press highlight of rows and text lines, never a visible surface. */
     val sm = 8.dp
-    val default = 12.dp
-    val md = 14.dp
-    val lg = 16.dp
-    val xl = 20.dp
-    val x2l = 24.dp
+    val cover = 12.dp
+    val card = 24.dp
+    /** A capsule of 56 dp that keeps its shape when large text makes it higher. */
+    val capsule = 28.dp
 }
 
 private val MyoonScheme = darkColorScheme(

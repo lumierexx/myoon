@@ -34,11 +34,11 @@ class SeekMathTest {
     fun waveAndTrackMeetAtTheThumbWithoutOverlap() {
         listOf(0f, 0.001f, 0.37f, 0.999f, 1f, 1.2f, -0.1f).forEach { f ->
             val s = SeekMath.split(width, f)
-            assertEquals("wave ends where the track starts ($f)", s.waveEnd, s.lineStart)
+            assertEquals("wave ends where the track starts ($f)", s.playedEnd, s.lineStart)
             assertEquals(width, s.lineEnd)
-            assert(s.waveEnd in 0f..width)
+            assert(s.playedEnd in 0f..width)
         }
-        assertEquals(0f, SeekMath.split(width, 0f).waveEnd)       // start: no wave, full track
+        assertEquals(0f, SeekMath.split(width, 0f).playedEnd)       // start: no wave, full track
         assertEquals(width, SeekMath.split(width, 1f).lineStart)  // end: full wave, no track
     }
 }

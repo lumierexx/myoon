@@ -25,13 +25,18 @@ data class BackupPlaylist(val name: String, val createdAt: Long, val playedAt: L
 
 data class BackupPlay(val trackId: String, val playedAt: Long, val playCount: Int)
 
-/** Likes, playlists and history: what "Cadangkan data" writes and "Pulihkan data" merges. */
+/** "Jangan sarankan lagi": a song when it has an ID, otherwise all songs of [artist]. */
+data class BackupNotSuggested(val trackId: String?, val title: String?, val artist: String, val addedAt: Long)
+
+/** Likes, playlists, history and what is not to be suggested: what "Cadangkan data" writes and "Pulihkan data" merges. */
 data class BackupData(
     val exportedAt: Long,
     val tracks: List<BackupTrack>,
     val liked: List<BackupLiked>,
     val playlists: List<BackupPlaylist>,
     val history: List<BackupPlay>,
+    /** Not in files of older versions, which skip it when they read one. */
+    val notSuggested: List<BackupNotSuggested> = emptyList(),
 )
 
 /** The file is not a Myōon backup, or it is damaged. Nothing has been changed. */
@@ -100,6 +105,14 @@ object BackupCodec {
         put("history", JSONArray(data.history.map {
             JSONObject().put("trackId", it.trackId).put("playedAt", it.playedAt).put("playCount", it.playCount)
         }))
+        put("notSuggested", JSONArray(data.notSuggested.map { n ->
+            JSONObject().apply {
+                n.trackId?.let { put("trackId", it) }
+                n.title?.let { put("title", it) }
+                put("artist", n.artist)
+                put("addedAt", n.addedAt)
+            }
+        }))
     }.toString()
 
     fun decode(text: String): BackupData = decode(text.byteInputStream())
@@ -164,6 +177,7 @@ object BackupCodec {
             var liked: List<BackupLiked>? = null
             var playlists: List<BackupPlaylist>? = null
             var history: List<BackupPlay>? = null
+            var notSuggested: List<BackupNotSuggested> = emptyList()
             fields { key ->
                 when (key) {
                     "format" -> format = json.nextString()
@@ -173,12 +187,13 @@ object BackupCodec {
                     "liked" -> liked = items(MAX_ITEMS) { like() }
                     "playlists" -> playlists = items(MAX_PLAYLISTS) { playlist() }
                     "history" -> history = items(MAX_ITEMS) { play() }
+                    "notSuggested" -> notSuggested = items(MAX_ITEMS) { notSuggested() }
                     else -> skip()
                 }
             }
             if (format != FORMAT) throw BackupFormatException("not a Myōon backup")
             if (version !in 1..VERSION) throw BackupFormatException("unsupported version")
-            val data = BackupData(exportedAt, tracks!!, liked!!, playlists!!, history!!)
+            val data = BackupData(exportedAt, tracks!!, liked!!, playlists!!, history!!, notSuggested)
             val known = data.tracks.mapTo(HashSet()) { it.id }
             require(known.size == data.tracks.size)
             require(data.liked.all { it.trackId in known } && data.history.all { it.trackId in known })
@@ -254,6 +269,25 @@ object BackupCodec {
             }
             require(count >= 1)
             return BackupPlay(id!!, at!!, count)
+        }
+
+        private fun notSuggested(): BackupNotSuggested {
+            var id: String? = null
+            var title: String? = null
+            var artist: String? = null
+            var at: Long? = null
+            fields { key ->
+                when (key) {
+                    "trackId" -> id = json.nextString()
+                    "title" -> title = json.nextString().take(Limits.TEXT)
+                    "artist" -> artist = json.nextString().take(Limits.TEXT)
+                    "addedAt" -> at = json.nextLong()
+                    else -> skip()
+                }
+            }
+            val song = id
+            require(if (song == null) artist!!.isNotBlank() else ID.matches(song) && title != null)
+            return BackupNotSuggested(song, title, artist!!, at!!)
         }
 
         private inline fun fields(read: (String) -> Unit) {

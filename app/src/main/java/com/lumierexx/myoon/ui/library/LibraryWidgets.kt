@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.RectangleShape
+import com.lumierexx.myoon.ui.components.Leaving
+import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.LocalIndication
 import com.lumierexx.myoon.ui.components.pressScale
 import com.lumierexx.myoon.ui.components.rememberPressSource
@@ -11,7 +15,6 @@ import com.lumierexx.myoon.ui.components.PressScale
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -67,14 +72,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.ui.components.Artwork
 import com.lumierexx.myoon.ui.components.IconButton48
-import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.ui.components.Symbols
+import com.lumierexx.myoon.ui.theme.IconSize
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -89,6 +96,8 @@ interface TrackActions {
     fun addToPlaylist(track: Track)
     /** Opens the artist page of [name]. */
     fun openArtist(name: String) {}
+    /** "Jangan sarankan lagi": asks whether it is about [track] or its artist. */
+    fun notSuggest(track: Track) {}
 }
 
 /** Liked state and song actions, provided once by the app shell. */
@@ -108,8 +117,9 @@ fun trackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList())
         stringResource(R.string.action_add_to_playlist) to { env.actions.addToPlaylist(track) },
     ) + listOfNotNull(
         // Local files have no catalog artist page.
-        (stringResource(R.string.action_open_artist) to { env.actions.openArtist(Mixer.primaryArtist(track.artist)) })
+        (stringResource(R.string.action_open_artist) to { env.actions.openArtist(Mixer.primaryArtist(track.shown.artist)) })
             .takeIf { track.artist.isNotBlank() && !track.id.value.startsWith("local:") },
+        stringResource(R.string.not_suggest) to { env.actions.notSuggest(track) },
     ) + extra
 }
 
@@ -138,26 +148,54 @@ fun PlaylistCover(artworks: List<String>, modifier: Modifier, shape: Shape) {
         Column(Modifier.fillMaxSize().clip(shape)) {
             for (r in 0..1) {
                 Row(Modifier.weight(1f)) {
-                    for (c in 0..1) Artwork(artworks[r * 2 + c], Modifier.weight(1f).fillMaxSize(), RoundedCornerShape(0.dp))
+                    for (c in 0..1) Artwork(artworks[r * 2 + c], Modifier.weight(1f).fillMaxSize(), RectangleShape)
                 }
             }
         }
     }
 }
 
-/** Solid graphite bottom sheet (`rounded-t-2xl p-xl`), never glass. */
+/** What a sheet showed last, for the moment it takes to slide away. */
+private class LastSheet<T>(var what: T?, var content: @Composable (T) -> Unit)
+
+/**
+ * Solid graphite bottom sheet (`rounded-t-2xl p-xl`), never glass. Open while there is something to
+ * show; when [what] becomes null it slides away with what it showed last and takes no more taps.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyoonSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+fun <T : Any> MyoonSheet(what: T?, onDismiss: () -> Unit, content: @Composable (T) -> Unit) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val last = remember { LastSheet(what, content) }
+    if (what != null) {
+        last.what = what
+        last.content = content
+    }
+    val open by rememberUpdatedState(what != null)
+    var there by remember { mutableStateOf(what != null) }
+    LaunchedEffect(what != null) {
+        if (what != null) {
+            // Asked for again while it was leaving. A new one comes up by itself.
+            if (there) sheetState.show()
+            there = true
+        } else if (there) {
+            try {
+                sheetState.hide()
+            } finally {
+                if (!open) there = false
+            }
+        }
+    }
+    val shown = last.what
+    if (shown == null || (what == null && !there)) return
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (what != null) onDismiss() },
         sheetState = sheetState,
         containerColor = MyoonColors.SurfaceSecondary,
         scrimColor = MyoonColors.Surface.copy(alpha = 0.80f),
-        shape = RoundedCornerShape(topStart = Radius.x2l, topEnd = Radius.x2l),
+        shape = RoundedCornerShape(topStart = Radius.card, topEnd = Radius.card),
         dragHandle = null,
-    ) { content() }
+    ) { Box(if (what != null) Modifier else Leaving) { last.content(shown) } }
 }
 
 /** Sheet body: handle, title, close button, content (`p-xl gap-md`). */
@@ -166,7 +204,6 @@ fun SheetFrame(title: String, onClose: () -> Unit, content: @Composable () -> Un
     Column(
         Modifier
             .fillMaxWidth()
-            .border(1.dp, MyoonColors.Outline, RoundedCornerShape(topStart = Radius.x2l, topEnd = Radius.x2l))
             .padding(Space.xl)
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(Space.md),
@@ -174,7 +211,7 @@ fun SheetFrame(title: String, onClose: () -> Unit, content: @Composable () -> Un
         Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(MyoonColors.SurfaceElevated, CircleShape))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary, modifier = Modifier.weight(1f))
-            IconButton48(Symbols.Close, stringResource(R.string.close_sheet), onClose, iconSize = 22.dp)
+            IconButton48(Symbols.Close, stringResource(R.string.close_sheet), onClose, iconSize = IconSize.button)
         }
         content()
     }
@@ -192,7 +229,7 @@ fun SheetRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Strin
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(IconSize.inline))
         Text(label, style = MyoonType.BodyMd, color = MyoonColors.TextPrimary)
     }
 }
@@ -200,30 +237,28 @@ fun SheetRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: Strin
 /** "Tambahkan ke Playlist": local playlists with their size, then "Buat playlist baru". */
 @Composable
 fun AddToPlaylistSheet(
+    track: Track?,
     playlists: List<Playlist>,
-    onPick: (Playlist) -> Unit,
-    onCreate: (String) -> Unit,
+    onPick: (Playlist, Track) -> Unit,
+    onCreate: (String, Track) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var creating by rememberSaveable { mutableStateOf(false) }
-    if (creating) {
+    var creating by rememberSaveable(track == null) { mutableStateOf(false) }
+    if (creating && track != null) {
         PlaylistNameDialog(
             title = stringResource(R.string.playlist_create_title),
             initial = "",
             onDismiss = onDismiss,
-            onSave = onCreate,
+            onSave = { onCreate(it, track) },
         )
-        return
     }
-    MyoonSheet(onDismiss) {
+    MyoonSheet(track.takeIf { !creating }, onDismiss) { shown ->
         SheetFrame(stringResource(R.string.add_to_playlist_title), onDismiss) {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 itemsIndexed(playlists, key = { _, p -> p.id }) { i, p ->
-                    if (i > 0) RowDivider()
-                    SheetRow(Symbols.PlaylistAdd, stringResource(R.string.add_to_playlist_row, p.name, p.trackCount), { onPick(p) })
+                    SheetRow(Symbols.PlaylistAdd, stringResource(R.string.add_to_playlist_row, p.name, p.trackCount), { onPick(p, shown) })
                 }
                 item(key = "new") {
-                    if (playlists.isNotEmpty()) RowDivider()
                     SheetRow(Symbols.Add, stringResource(R.string.playlist_new), { creating = true })
                 }
             }
@@ -246,7 +281,7 @@ fun PlaylistNameDialog(title: String, initial: String, onDismiss: () -> Unit, on
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val a11y = stringResource(R.string.playlist_name_a11y)
-        val shape = RoundedCornerShape(Radius.default)
+        val shape = RoundedCornerShape(Radius.cover)
         BasicTextField(
             state = field,
             inputTransformation = InputTransformation.maxLength(MAX_NAME),
@@ -265,7 +300,6 @@ fun PlaylistNameDialog(title: String, initial: String, onDismiss: () -> Unit, on
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .background(MyoonColors.SurfaceElevated, shape)
-                        .border(1.dp, MyoonColors.Primary, shape)
                         .padding(horizontal = Space.md),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -296,7 +330,7 @@ fun ImportLinkDialog(working: Boolean, error: String?, onDismiss: () -> Unit, on
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val a11y = stringResource(R.string.import_field_a11y)
-        val shape = RoundedCornerShape(Radius.default)
+        val shape = RoundedCornerShape(Radius.cover)
         BasicTextField(
             state = field,
             enabled = !working,
@@ -315,7 +349,6 @@ fun ImportLinkDialog(working: Boolean, error: String?, onDismiss: () -> Unit, on
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .background(MyoonColors.SurfaceElevated, shape)
-                        .border(1.dp, if (error != null) MyoonColors.Error else MyoonColors.Primary, shape)
                         .padding(horizontal = Space.md),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -341,30 +374,44 @@ fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () ->
     }
 }
 
-/** `rounded-2xl bg-surface-secondary border p-xl gap-lg` dialog on an 80 % obsidian scrim. */
+/** The result of "Cadangkan data" or "Pulihkan data", over whatever page is open by then. */
+@Composable
+fun DataNoticeDialog(library: LibraryViewModel) {
+    val notice = library.dataNotice.collectAsStateWithLifecycle().value ?: return
+    MyoonDialog(notice.title, library::closeDataNotice, confirm = stringResource(R.string.action_close) to library::closeDataNotice, cancel = false) {
+        Text(notice.body, style = MyoonType.BodyMd, color = MyoonColors.TextSecondary)
+    }
+}
+
+/** Flat card dialog on an 80 % obsidian scrim. */
 @Composable
 internal fun MyoonDialog(
     title: String,
     onDismiss: () -> Unit,
     confirm: Pair<String, () -> Unit>,
     confirmEnabled: Boolean = true,
+    /** False when there is nothing to call off, only something to read. */
+    cancel: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        val shape = RoundedCornerShape(Radius.x2l)
+        val shape = RoundedCornerShape(Radius.card)
         Column(
             Modifier
                 .widthIn(max = 353.dp)
                 .fillMaxWidth()
                 .background(MyoonColors.SurfaceSecondary, shape)
-                .border(1.dp, MyoonColors.Outline, shape)
                 .padding(Space.xl),
             verticalArrangement = Arrangement.spacedBy(Space.lg),
         ) {
             Text(title, style = MyoonType.SectionHeading, color = MyoonColors.TextPrimary)
-            content()
+            // Scrolls when it does not fit (landscape, large text); the buttons stay visible.
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Space.lg),
+            ) { content() }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.End)) {
-                DialogButton(stringResource(R.string.action_cancel), onDismiss, primary = false)
+                if (cancel) DialogButton(stringResource(R.string.action_cancel), onDismiss, primary = false)
                 DialogButton(confirm.first, confirm.second, primary = true, enabled = confirmEnabled)
             }
         }
@@ -391,14 +438,13 @@ private fun DialogButton(text: String, onClick: () -> Unit, primary: Boolean, en
 /** 48 × 28 switch track with a 20 dp knob (Mode ringan). */
 @Composable
 fun SwitchTrack(on: Boolean) {
-    val track by animateColorAsState(if (on) MyoonColors.Primary else MyoonColors.SurfaceElevated, label = "track")
-    val knob by animateColorAsState(if (on) MyoonColors.OnPrimary else MyoonColors.Primary, label = "knob")
-    val shift by animateDpAsState(if (on) 20.dp else 0.dp, label = "shift")
+    val track by animateColorAsState(if (on) MyoonColors.Primary else MyoonColors.SurfaceElevated, Motion.small(), label = "track")
+    val knob by animateColorAsState(if (on) MyoonColors.OnPrimary else MyoonColors.Primary, Motion.small(), label = "knob")
+    val shift by animateDpAsState(if (on) 20.dp else 0.dp, Motion.small(), label = "shift")
     Box(
         Modifier
             .size(48.dp, 28.dp)
             .background(track, CircleShape)
-            .border(1.dp, MyoonColors.Outline, CircleShape)
             .padding(Space.xs),
         contentAlignment = Alignment.CenterStart,
     ) {

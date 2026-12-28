@@ -7,7 +7,7 @@ import android.speech.RecognizerIntent
 import android.view.KeyEvent
 
 /**
- * Reads the little Myōon wants from an intent another app made. Looking at one entry can
+ * Reads the few things Myōon wants from an intent another app made. Looking at one entry can
  * rebuild every object packed beside it (always, before Android 13), of any class that is found.
  * So only Android's own parcelable types are found here, and whatever goes wrong counts as "nothing sent".
  */
@@ -21,8 +21,12 @@ internal object OutsideIntent {
         }
     }
 
-    /** [intent] with its action and link only; the rest is left behind unread. */
-    fun cleaned(intent: Intent): Intent = Intent(intent.action, intent.data).setComponent(intent.component).setFlags(intent.flags)
+    /** [intent] with its action, link and shared text only; the rest is left behind unread. */
+    fun cleaned(intent: Intent): Intent = Intent(intent.action, intent.data).setComponent(intent.component).setFlags(intent.flags).apply {
+        if (action == Intent.ACTION_SEND) {
+            read(intent) { getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(MAX_TEXT) }?.let { putExtra(Intent.EXTRA_TEXT, it) }
+        }
+    }
 
     /** What a speech recognizer understood. */
     fun spoken(result: Intent?): String? = result?.let { data ->

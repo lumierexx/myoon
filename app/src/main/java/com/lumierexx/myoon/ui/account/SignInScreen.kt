@@ -52,6 +52,7 @@ import com.lumierexx.myoon.ui.components.PillButton
 import com.lumierexx.myoon.ui.components.PillStyle
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.androidxHeading
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
@@ -98,7 +99,7 @@ fun SignInScreen(
     var problem by remember { mutableStateOf<AccountProblem?>(null) }
     Column(Modifier.fillMaxSize().background(MyoonColors.Surface).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Space.page, vertical = Space.md), verticalAlignment = Alignment.CenterVertically) {
-            IconButton48(Symbols.Close, stringResource(R.string.account_sign_in_close), onClose, iconSize = 24.dp)
+            IconButton48(Symbols.Close, stringResource(R.string.account_sign_in_close), onClose, iconSize = IconSize.button)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     stringResource(R.string.account_sign_in),

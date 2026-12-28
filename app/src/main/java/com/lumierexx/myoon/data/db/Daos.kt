@@ -82,6 +82,9 @@ interface LibraryDao {
     )
     fun playlistTracks(playlistId: Long): Flow<List<TrackEntity>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM playlists WHERE id = :id)")
+    suspend fun hasPlaylist(id: Long): Boolean
+
     @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position")
     suspend fun playlistTrackIds(playlistId: Long): List<String>
 
@@ -260,6 +263,49 @@ interface LyricsDao {
     /** Keeps only the [keep] most recently fetched lyrics. */
     @Query("DELETE FROM lyrics WHERE trackId NOT IN (SELECT trackId FROM lyrics ORDER BY fetchedAt DESC LIMIT :keep)")
     suspend fun trim(keep: Int)
+
+    @Query("SELECT * FROM lyrics_choices WHERE trackId = :trackId")
+    suspend fun choice(trackId: String): LyricsChoiceEntity?
+
+    @Upsert
+    suspend fun putChoice(entity: LyricsChoiceEntity)
+}
+
+@Dao
+interface SoundPrintDao {
+    @Query("SELECT * FROM sound_prints WHERE trackId = :trackId")
+    suspend fun get(trackId: String): SoundPrintEntity?
+
+    @Upsert
+    suspend fun put(entity: SoundPrintEntity)
+
+    /** The song is played again: its row stays longer. */
+    @Query("UPDATE sound_prints SET updatedAt = :now WHERE trackId = :trackId")
+    suspend fun touch(trackId: String, now: Long)
+
+    /** Keeps the [keep] songs heard last. */
+    @Query("DELETE FROM sound_prints WHERE trackId NOT IN (SELECT trackId FROM sound_prints ORDER BY updatedAt DESC LIMIT :keep)")
+    suspend fun trim(keep: Int)
+
+    @Query("DELETE FROM sound_prints")
+    suspend fun clear()
+}
+
+@Dao
+interface NotSuggestedDao {
+    /** Newest first. */
+    @Query("SELECT * FROM not_suggested ORDER BY addedAt DESC, `key`")
+    fun all(): Flow<List<NotSuggestedEntity>>
+
+    @Query("SELECT * FROM not_suggested ORDER BY addedAt")
+    suspend fun list(): List<NotSuggestedEntity>
+
+    /** What is there already stays as it is, and counts as -1. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun put(rows: List<NotSuggestedEntity>): List<Long>
+
+    @Query("DELETE FROM not_suggested WHERE kind = :kind AND `key` = :key")
+    suspend fun remove(kind: String, key: String)
 }
 
 /** Reading everything for "Cadangkan data" and merging for "Pulihkan data". */

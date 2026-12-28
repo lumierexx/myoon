@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.core.discover
 
+import com.lumierexx.myoon.core.model.CatalogCollection
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackKind
 
@@ -30,6 +31,16 @@ object Artists {
             .sortedBy { if (it.kind == TrackKind.MusicVideo) 1 else 0 }
             .distinctBy { Mixer.songKey(it) }
             .take(limit)
+    }
+
+    fun sameName(a: String, b: String): Boolean = key(a).isNotEmpty() && key(a) == key(b)
+
+    /** Albums and singles credited to [name] (alone or with others), each title once. */
+    fun albumsOf(name: String, results: List<CatalogCollection>): List<CatalogCollection> {
+        val want = key(name).ifEmpty { return emptyList() }
+        return results
+            .filter { a -> key(a.owner) == want || a.owner.split(ARTIST_SPLIT).any { key(it) == want } }
+            .distinctBy { key(it.name).ifEmpty { it.name } }
     }
 
     private val ARTIST_SPLIT = Regex("\\s*(,|&|\\bx\\b|\\bfeat\\.?|\\bft\\.?|\\bdan\\b|\\band\\b|•)\\s*", RegexOption.IGNORE_CASE)

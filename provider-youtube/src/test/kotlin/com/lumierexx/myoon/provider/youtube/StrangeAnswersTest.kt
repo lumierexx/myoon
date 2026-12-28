@@ -71,6 +71,7 @@ class StrangeAnswersTest {
         val provider = YouTubeMusicProvider(client { nested.toResponseBody() })
         fun fails(call: suspend () -> Any?) = assertThrows(CatalogException::class.java) { runBlocking { call() } }
         for (scope in listOf(SearchScope.Songs, SearchScope.All)) fails { provider.search("x", scope) }
+        fails { provider.browse("x", SearchScope.Albums) }
         fails { provider.related(song) }
         fails { provider.playlist("PLabc") }
         assertThrows(StreamResolveException::class.java) { runBlocking { provider.resolve(song) } }

@@ -2,17 +2,14 @@
 package com.lumierexx.myoon.data.lyrics
 
 import com.lumierexx.myoon.core.lyrics.LyricsCandidate
+import com.lumierexx.myoon.data.answer
 import com.lumierexx.myoon.data.db.Limits
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
-import java.io.IOException
 
 /**
  * LRCLIB (lrclib.net): free lyrics without an account or key. Only song names and
@@ -36,30 +33,13 @@ class LrclibSource(
     override suspend fun search(title: String, artist: String): List<LyricsCandidate> {
         val url = base.newBuilder().addPathSegment("search")
             .addQueryParameter("track_name", title)
-            .addQueryParameter("artist_name", artist)
+            .apply { if (artist.isNotBlank()) addQueryParameter("artist_name", artist) }
             .build()
         return fetch(url, ::parseList).orEmpty()
     }
 
-    /** What [read] makes of the answer, null on 404; [IOException] for everything else that went wrong. */
-    private suspend fun <T> fetch(url: HttpUrl, read: (String) -> T): T? = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url).header("User-Agent", userAgent).build()
-        client.newCall(request).execute().use { r ->
-            when {
-                r.code == 404 -> null
-                !r.isSuccessful -> throw IOException("LRCLIB HTTP ${r.code}")
-                r.body.source().request(MAX_BYTES + 1) -> throw IOException("LRCLIB answer too large")
-                else -> try {
-                    read(r.body.string())
-                } catch (e: JSONException) {
-                    throw IOException("LRCLIB answer unreadable", e)
-                } catch (e: VirtualMachineError) {
-                    // Nested without end, or more than fits in memory.
-                    throw IOException("LRCLIB answer unreadable", e)
-                }
-            }
-        }
-    }
+    private suspend fun <T> fetch(url: HttpUrl, read: (String) -> T): T? =
+        client.answer(Request.Builder().url(url).header("User-Agent", userAgent).build(), MAX_BYTES, read)
 
     companion object {
         /** Real answers reach 2 MB: 20 records, each with its lyrics in three forms. */
@@ -75,6 +55,7 @@ class LrclibSource(
             instrumental = o.optBoolean("instrumental", false),
             plain = o.optStringOrNull("plainLyrics"),
             synced = o.optStringOrNull("syncedLyrics"),
+            words = if (o.optBoolean("hasWordSync", false)) o.optStringOrNull("lyricsfile") else null,
         )
 
         fun parseList(body: String): List<LyricsCandidate> {

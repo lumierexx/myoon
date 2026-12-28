@@ -15,13 +15,21 @@ import com.lumierexx.myoon.core.search.SearchMerge
 import com.lumierexx.myoon.core.search.SearchScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.NewPipe
+import com.lumierexx.myoon.core.model.CatalogArtist
+import com.lumierexx.myoon.core.model.CatalogCollection
+import com.lumierexx.myoon.core.model.CatalogItem
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
@@ -46,12 +54,14 @@ import org.schabi.newpipe.extractor.stream.StreamType
  * overflows the stack of the extractor's parsers.
  */
 class YouTubeMusicProvider(
-    client: OkHttpClient = defaultClient(),
+    private val client: OkHttpClient = defaultClient(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : CatalogProvider, StreamResolver {
 
     private val service = ServiceList.YouTube
+    private val downloader = OkHttpDownloader(client, clock)
+    @Volatile private var warmedAt = 0L
     private val known = object : LinkedHashMap<TrackId, Track>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TrackId, Track>) = size > 1_000
     }
@@ -67,8 +77,39 @@ class YouTubeMusicProvider(
     }
 
     init {
-        NewPipe.init(OkHttpDownloader(client), LOCALIZATION, COUNTRY)
+        NewPipe.init(downloader, LOCALIZATION, COUNTRY)
     }
+
+    override val refusing: Boolean get() = downloader.refused
+
+    override fun forgetRefusal() = downloader.forgetRefusal()
+
+    /** Everything [block] sends is for one question of the person's, or of Myōon's own. */
+    private suspend fun <T> ask(block: suspend CoroutineScope.() -> T): T = withContext(io + downloader.oneQuestion(), block)
+
+    /**
+     * Opens the connections a song needs (DNS, TLS) before one is tapped, so the first play
+     * after opening the app does not wait for them. Sends no song, account or device data;
+     * failures are ignored. At most once per [WARM_MS], the time idle connections are kept.
+     */
+    suspend fun warmUp() {
+        val now = clock()
+        if (now - warmedAt < WARM_MS) return
+        warmedAt = now
+        withContext(io) {
+            WARM_HOSTS.map { host ->
+                async {
+                    runCatching {
+                        client.newCall(okhttp3.Request.Builder().url("https://$host/generate_204").build()).execute().close()
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    /** The song's page without related videos and comments: all that playing or checking it needs. */
+    private fun fetchSong(id: TrackId): StreamExtractor =
+        service.getStreamExtractor(watchUrl(id)).also { downloader.withoutNext { it.fetchPage() } }
 
     override suspend fun search(query: String): List<Track> = search(query, SearchScope.Songs)
 
@@ -77,7 +118,7 @@ class YouTubeMusicProvider(
      * All: songs and regular YouTube video results side by side, merged by [SearchMerge]
      * (remixes, slowed versions, DJ edits and covers often exist only as uploads).
      */
-    override suspend fun search(query: String, scope: SearchScope): List<Track> = withContext(io) {
+    override suspend fun search(query: String, scope: SearchScope): List<Track> = ask {
         try {
             when (scope) {
                 SearchScope.Songs -> fetch(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) { TrackKind.Song }
@@ -91,12 +132,42 @@ class YouTubeMusicProvider(
                     if (s.isFailure && u.isFailure) throw s.exceptionOrNull()!!
                     SearchMerge.merge(s.getOrDefault(emptyList()), u.getOrDefault(emptyList()), query)
                 }
+                SearchScope.Albums, SearchScope.Artists, SearchScope.Playlists -> emptyList()
             }.also(::remember)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             throw CatalogException(failureReason(e), "Search failed: ${e.message}", e)
         }
+    }
+
+    override suspend fun browse(query: String, scope: SearchScope): List<CatalogItem> = ask {
+        val filter = when (scope) {
+            SearchScope.Albums -> YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS
+            SearchScope.Artists -> YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS
+            SearchScope.Playlists -> YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS
+            else -> return@ask emptyList()
+        }
+        try {
+            val extractor = service.getSearchExtractor(query, listOf(filter), "")
+            extractor.fetchPage()
+            extractor.initialPage.items.mapNotNull { toItem(it, isAlbum = scope == SearchScope.Albums) }
+                .distinctBy { if (it is CatalogCollection) it.id else it.name.lowercase() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            throw CatalogException(failureReason(e), "Search failed: ${e.message}", e)
+        }
+    }
+
+    private fun toItem(item: InfoItem, isAlbum: Boolean): CatalogItem? = when (item) {
+        is PlaylistInfoItem -> LIST_ID.find(item.url)?.groupValues?.get(1)?.let { id ->
+            // Some playlists carry a link where the maker's name should be.
+            val owner = item.uploaderName.orEmpty().takeUnless { it.startsWith("http") }.orEmpty()
+            CatalogCollection(id, item.name, owner, bestImage(item.thumbnails), isAlbum)
+        }
+        is ChannelInfoItem -> CatalogArtist(item.name.removeSuffix(TOPIC_SUFFIX), bestImage(item.thumbnails))
+        else -> null
     }
 
     /** First page of one search filter, as tracks of the kind [kind] gives each item. */
@@ -106,11 +177,13 @@ class YouTubeMusicProvider(
         return extractor.initialPage.items
             .filterIsInstance<StreamInfoItem>()
             .mapNotNull { toTrack(it, kind(it)) }
+            .distinctBy { it.id }
     }
 
-    override suspend fun suggestions(query: String): List<String> = withContext(io) {
+    override suspend fun suggestions(query: String): List<String> = ask {
+        if (refusing) return@ask emptyList()
         try {
-            service.suggestionExtractor.suggestionList(query).take(MAX_SUGGESTIONS)
+            service.suggestionExtractor.suggestionList(query).distinct().take(MAX_SUGGESTIONS)
         } catch (e: Throwable) {
             emptyList()
         }
@@ -118,10 +191,9 @@ class YouTubeMusicProvider(
 
     override suspend fun track(id: TrackId): Track? {
         synchronized(known) { known[id] }?.let { return it }
-        return withContext(io) {
+        return ask {
             try {
-                val extractor = service.getStreamExtractor(watchUrl(id))
-                extractor.fetchPage()
+                val extractor = fetchSong(id)
                 Track(
                     id = id,
                     title = extractor.name,
@@ -142,7 +214,7 @@ class YouTubeMusicProvider(
      */
     override suspend fun related(id: TrackId): List<Track> {
         synchronized(relatedCache) { relatedCache[id] }?.let { return it }
-        return withContext(io) {
+        return ask {
             try {
                 val extractor = service.getPlaylistExtractor("https://www.youtube.com/watch?v=${id.value}&list=$MUSIC_RADIO${id.value}")
                 extractor.fetchPage()
@@ -161,17 +233,15 @@ class YouTubeMusicProvider(
     }
 
     /**
-     * Whether [id] is music: its category is "Music" or it comes from an auto-generated
-     * "- Topic" song channel. Free for songs resolved in this session; otherwise one page fetch.
+     * Whether [id] is music, from its category or an auto-generated "- Topic" song channel
+     * (see [musicFrom]). Free for songs resolved in this session; otherwise one page fetch.
      * Null when the page cannot be read.
      */
     override suspend fun isMusic(id: TrackId): Boolean? {
         synchronized(musicVerdicts) { musicVerdicts[id] }?.let { return it }
-        return withContext(io) {
+        return ask {
             runCatching {
-                val extractor = service.getStreamExtractor(watchUrl(id))
-                extractor.fetchPage()
-                noteCategory(id, extractor)
+                noteCategory(id, fetchSong(id))
             }.getOrNull()
         }
     }
@@ -179,13 +249,7 @@ class YouTubeMusicProvider(
     private fun noteCategory(id: TrackId, extractor: StreamExtractor): Boolean? {
         val category = runCatching { extractor.category }.getOrNull().orEmpty()
         val topic = runCatching { extractor.uploaderName }.getOrNull().orEmpty().endsWith(TOPIC_SUFFIX)
-        // DJ remixes and covers are often filed under Entertainment or People & Blogs: only
-        // categories that are clearly something else count as "not music".
-        val music = when {
-            topic || category.equals(MUSIC_CATEGORY, ignoreCase = true) -> true
-            NON_MUSIC_CATEGORIES.any { it.equals(category, ignoreCase = true) } -> false
-            else -> return null
-        }
+        val music = musicFrom(category, topic) ?: return null
         synchronized(musicVerdicts) { musicVerdicts[id] = music }
         return music
     }
@@ -194,7 +258,7 @@ class YouTubeMusicProvider(
      * A public or unlisted playlist, page by page, without login. Songs that cannot be
      * played (private or removed videos, no length, repeats) are counted as skipped.
      */
-    override suspend fun playlist(listId: String): RemotePlaylist = withContext(io) {
+    override suspend fun playlist(listId: String): RemotePlaylist = ask {
         try {
             val extractor = service.getPlaylistExtractor("https://www.youtube.com/playlist?list=$listId")
             extractor.fetchPage()
@@ -214,7 +278,14 @@ class YouTubeMusicProvider(
             }
             val kept = tracks.values.take(MAX_PLAYLIST_SONGS)
             remember(kept)
-            RemotePlaylist(name, kept, skipped + (tracks.size - kept.size))
+            RemotePlaylist(
+                name = name.replace(ALBUM_PREFIX, ""),
+                tracks = kept,
+                skipped = skipped + (tracks.size - kept.size),
+                // Albums have no maker in the page header.
+                owner = runCatching { extractor.uploaderName }.getOrNull().orEmpty().removeSuffix(TOPIC_SUFFIX),
+                artworkUrl = runCatching { bestImage(extractor.thumbnails) }.getOrNull(),
+            )
         } catch (e: Throwable) {
             // Bot checks and login stay as they are; "not available" means private or removed here.
             val reason = failureReason(e).let { if (it == StreamResolveException.Reason.UNAVAILABLE) StreamResolveException.Reason.NOT_FOUND else it }
@@ -222,11 +293,10 @@ class YouTubeMusicProvider(
         }
     }
 
-    override suspend fun resolve(id: TrackId): ResolvedStream = withContext(io) {
+    override suspend fun resolve(id: TrackId): ResolvedStream = ask {
         var loudness: Float? = null
         val audio = try {
-            val extractor = service.getStreamExtractor(watchUrl(id))
-            extractor.fetchPage()
+            val extractor = fetchSong(id)
             noteCategory(id, extractor)
             loudness = loudnessOf(extractor)
             extractor.audioStreams
@@ -235,15 +305,19 @@ class YouTubeMusicProvider(
         }
         val best = pickAudio(audio)
             ?: throw StreamResolveException(StreamResolveException.Reason.UNAVAILABLE, "No direct audio stream for $id")
-        ResolvedStream(
-            trackId = id,
-            url = best.content,
-            expiresAtMs = expiryOf(best.content),
-            mimeType = best.format?.mimeType,
-            headers = streamHeaders(best.content),
-            loudnessDb = loudness,
-        )
+        val light = pickLightAudio(audio)?.takeIf { it !== best }?.let { streamOf(id, it) }
+        val stream = streamOf(id, best)
+        // The two are kept together, so the address that ends first counts.
+        stream.copy(loudnessDb = loudness, light = light, expiresAtMs = listOfNotNull(stream.expiresAtMs, light?.expiresAtMs).minOrNull())
     }
+
+    private fun streamOf(id: TrackId, audio: AudioStream) = ResolvedStream(
+        trackId = id,
+        url = audio.content,
+        expiresAtMs = expiryOf(audio.content),
+        mimeType = audio.format?.mimeType,
+        headers = streamHeaders(audio.content),
+    )
 
     /**
      * `playerConfig.audioConfig.loudnessDb` of the player response the extractor already
@@ -297,6 +371,11 @@ class YouTubeMusicProvider(
         private const val TOPIC_SUFFIX = " - Topic"
         private const val MAX_SUGGESTIONS = 6
         private const val FALLBACK_TTL_MS = 60 * 60 * 1000L
+        /** Below the usual 128 and 160; YouTube's lighter ones are around 70 and 50. */
+        private const val LIGHT_KBPS = 96
+        /** "Album – Title" on the page of an album. */
+        private val ALBUM_PREFIX = Regex("^Album [–-] ")
+        private val LIST_ID = Regex("[?&]list=([A-Za-z0-9_-]+)")
         private val EXPIRE = Regex("[?&]expire=(\\d+)")
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
@@ -307,14 +386,28 @@ class YouTubeMusicProvider(
         /** Songs only: skips shorts, mixes and hour-long compilations among related videos. */
         /** YouTube Music radio of one song. */
         private const val MUSIC_RADIO = "RDAMVM"
-        private const val MUSIC_CATEGORY = "Music"
+        /** Just under OkHttp's five minutes for idle connections. */
+        private const val WARM_MS = 4 * 60 * 1000L
+        private val WARM_HOSTS = listOf("www.youtube.com", "youtubei.googleapis.com")
         private val NON_MUSIC_CATEGORIES = listOf(
             "Gaming", "News & Politics", "Education", "Howto & Style", "Science & Technology", "Sports",
             "Autos & Vehicles", "Pets & Animals", "Travel & Events", "Nonprofits & Activism",
         )
+
+        /**
+         * DJ remixes and covers are often filed under Entertainment or People & Blogs, so only
+         * categories that are clearly something else are "not music". Null (ask again later)
+         * only when the page gave no category.
+         */
+        internal fun musicFrom(category: String, topicChannel: Boolean): Boolean? = when {
+            topicChannel -> true
+            category.isBlank() -> null
+            else -> NON_MUSIC_CATEGORIES.none { it.equals(category, ignoreCase = true) }
+        }
+
         private val LIVE_TYPES = setOf(StreamType.LIVE_STREAM, StreamType.AUDIO_LIVE_STREAM, StreamType.POST_LIVE_STREAM, StreamType.POST_LIVE_AUDIO_STREAM)
 
-        /** "Sal Priadi - Gala bunga matahari" by Sal Priadi → "Gala bunga matahari". */
+        /** "Bayu Selatan - Pesta bunga melati" by Bayu Selatan → "Pesta bunga melati". */
         private const val MAX_PLAYLIST_PAGES = 20
         private const val MAX_PLAYLIST_SONGS = 1_000
 
@@ -330,16 +423,20 @@ class YouTubeMusicProvider(
 
         internal fun watchUrl(id: TrackId) = "https://www.youtube.com/watch?v=${id.value}"
 
-        /** Highest-bitrate direct (progressive HTTP) audio; manifests are skipped. */
-        internal fun pickAudio(streams: List<AudioStream>): AudioStream? =
-            streams
-                .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-                // Original-language track first when a video has dubbed audio.
-                .sortedWith(
-                    compareByDescending<AudioStream> { it.audioTrackType.let { t -> t == null || t == AudioTrackType.ORIGINAL } }
-                        .thenByDescending { it.averageBitrate },
-                )
-                .firstOrNull()
+        /** Direct (progressive HTTP) audio, manifests are skipped. Dubbed audio only when there is nothing else. */
+        private fun directAudio(streams: List<AudioStream>): List<AudioStream> {
+            val direct = streams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+            return direct.filter { it.audioTrackType.let { t -> t == null || t == AudioTrackType.ORIGINAL } }.ifEmpty { direct }
+        }
+
+        /** The highest bitrate. */
+        internal fun pickAudio(streams: List<AudioStream>): AudioStream? = directAudio(streams).maxByOrNull { it.averageBitrate }
+
+        /** For "Hemat data": the best up to [LIGHT_KBPS] or, when all are above it, the lowest. Unknown bitrates do not count. */
+        internal fun pickLightAudio(streams: List<AudioStream>): AudioStream? {
+            val known = directAudio(streams).filter { it.averageBitrate > 0 }
+            return known.filter { it.averageBitrate <= LIGHT_KBPS }.maxByOrNull { it.averageBitrate } ?: known.minByOrNull { it.averageBitrate }
+        }
 
         /**
          * Loudness against the reference in dB (positive = louder). Older responses carry

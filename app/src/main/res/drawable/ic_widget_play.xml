@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="@color/widget_button"
+        android:pathData="M0,24a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
+    <group
+        android:scaleX="1.0833"
+        android:scaleY="1.0833"
+        android:translateX="11"
+        android:translateY="11">
+        <path
+            android:fillColor="@color/widget_on_button"
+            android:pathData="M8,5v14l11,-7z" />
+    </group>
+</vector>

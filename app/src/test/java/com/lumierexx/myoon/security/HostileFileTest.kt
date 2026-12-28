@@ -19,7 +19,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadows.ShadowToast
 
 /** "Pulihkan data" with files made to break it: refused with a message, and the collection stays as it was. */
 @RunWith(AndroidJUnit4::class)
@@ -65,14 +64,14 @@ class HostileFileTest {
         val uri = Uri.parse("content://files/backup.json")
         val source = Source(parts.toList(), broken)
         shadowOf(app.contentResolver).registerInputStream(uri, source)
-        ShadowToast.reset()
-        LibraryViewModel(app).restoreFrom(uri)
+        val library = LibraryViewModel(app)
+        library.restoreFrom(uri)
         val until = System.nanoTime() + 60_000_000_000
-        while (ShadowToast.getTextOfLatestToast() == null && System.nanoTime() < until) {
+        while (library.dataNotice.value == null && System.nanoTime() < until) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(5)
         }
-        return ShadowToast.getTextOfLatestToast().orEmpty() to source.read
+        return library.dataNotice.value?.body.orEmpty() to source.read
     }
 
     private fun refused(vararg parts: Pair<String, Int>): Long {
@@ -96,6 +95,19 @@ class HostileFileTest {
         assertTrue("read $read", read < 8_000_000)
     }
 
+    /** What a newer Myōon may have added is skipped, but not without an end: neither one long text nor many short ones. */
+    @Test
+    fun aFileThatIsTooLargeIsNotReadToItsEnd() {
+        val rest = """"format":"myoon-backup","version":1,"tracks":[],"liked":[],"playlists":[],"history":[]}"""
+        val text = refused("{\"x\":\"" to 1, "a".repeat(1_000) to 30_000, "\",$rest" to 1)
+        assertTrue("one text: read $text", text < 5_000_000)
+        val many = refused("{" to 1, "\"x\":1,".repeat(100) to 50_000, rest to 1)
+        assertTrue("many: read $many", many < 22_000_000)
+        // It is the size that is refused.
+        val (message, _) = restore("{" to 1, "\"x\":1,".repeat(100) to 500, rest to 1)
+        assertTrue(message, message != app.getString(R.string.restore_bad_file) && message.isNotEmpty())
+    }
+
     @Test
     fun aFileDamagedAtItsEndChangesNothing() {
         val rest = """{"trackId":"a","likedAt":1}],"playlists":[{"name":"Malam","createdAt":1,"tracks":["a"]}],"history":[{"trackId":"a","playedAt":1,"playCount":"""
@@ -103,7 +115,7 @@ class HostileFileTest {
         refused("$start${rest}1},{\"trackId\":\"b\",\"playedAt\":1,\"playCount\":1}]}" to 1)
         refused("$start${rest}1}]" to 1)
         // The same file, whole.
-        assertEquals(app.getString(R.string.restore_done, 1, 0, 1, 1), restore("$start${rest}1}]}" to 1).first)
+        assertEquals(app.getString(R.string.restore_done_body, 1, 0, 1, 1), restore("$start${rest}1}]}" to 1).first)
         assertEquals(listOf("mine", "a"), own().liked.map { it.trackId }.sortedDescending())
     }
 

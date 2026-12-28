@@ -26,6 +26,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.IMediaController
 import androidx.media3.session.IMediaSessionService
 import androidx.media3.session.MediaController
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.PlaybackPendingIntentBuilder
@@ -33,6 +34,7 @@ import androidx.media3.session.SessionToken
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.util.concurrent.ListenableFuture
+import com.lumierexx.myoon.playback.PlayButtonReceiver
 import com.lumierexx.myoon.playback.PlaybackService
 import com.lumierexx.myoon.playback.SessionContract
 import com.lumierexx.myoon.playback.toMediaItem
@@ -125,9 +127,9 @@ class ForeignControlTest {
         /** Both kinds of connection request, with an object beside what is expected. */
         fun sendsAnObject() {
             val sent = Bundle().apply { putSerializable("x", Planted()) }
-            offer(MediaSessionService.SERVICE_INTERFACE)
+            offer(MediaLibraryService.SERVICE_INTERFACE)
             bindService(
-                Intent(MediaSessionService.SERVICE_INTERFACE).setClassName(context.packageName, PlaybackService::class.java.name),
+                Intent(MediaLibraryService.SERVICE_INTERFACE).setClassName(context.packageName, PlaybackService::class.java.name),
                 object : ServiceConnection {
                     override fun onServiceConnected(name: ComponentName, binder: IBinder) =
                         IMediaSessionService.Stub.asInterface(binder).connect(Silent(), sent)
@@ -143,7 +145,7 @@ class ForeignControlTest {
 
         /** Null when the player does not answer. */
         fun controller(): MediaController? {
-            for (action in listOf(MediaSessionService.SERVICE_INTERFACE)) offer(action)
+            for (action in listOf(MediaLibraryService.SERVICE_INTERFACE, MediaSessionService.SERVICE_INTERFACE)) offer(action)
             val connecting = MediaController.Builder(this, SessionToken(this, ComponentName(context, PlaybackService::class.java))).buildAsync()
             settle()
             return if (connecting.isDone) runCatching { connecting.get() }.getOrNull() else null
@@ -215,6 +217,25 @@ class ForeignControlTest {
         }
     }
 
+    @Test
+    @Config(sdk = [31, 36])
+    fun theMediaPanelStillFindsTheLastSong() {
+        // The queue is back, not playing yet: as after a restart.
+        player.stop()
+        shadowOf(context).grantPermissions(4321, 10_100, CONTROL)
+        val panel = checkNotNull(App("com.android.systemui", 10_100).browser())
+        assertNotNull(panel.sessionToken)
+        val offered = ArrayList<String>()
+        panel.subscribe(panel.root, object : MediaBrowser.SubscriptionCallback() {
+            override fun onChildrenLoaded(parentId: String, children: List<MediaBrowser.MediaItem>) {
+                children.mapTo(offered) { it.description.title.toString() }
+            }
+        })
+        // From the database.
+        repeat(250) { if (offered.isEmpty()) { settle(); Thread.sleep(20) } }
+        assertEquals(listOf("Nada Uji Satu"), offered)
+    }
+
     /** Some phones control music from an app of their own that Android does not name to Myōon. */
     @Test
     fun whoeverAndroidGaveTheTokenKeepsTheButtons() {
@@ -227,7 +248,7 @@ class ForeignControlTest {
 
     @Test
     fun myoonsOwnScreenKeepsEverything() {
-        for (action in listOf(MediaSessionService.SERVICE_INTERFACE)) {
+        for (action in listOf(MediaLibraryService.SERVICE_INTERFACE, MediaSessionService.SERVICE_INTERFACE)) {
             val bound = Intent(action).setClass(context, PlaybackService::class.java)
             shadowOf(context).setComponentNameAndServiceForBindServiceForIntent(bound, bound.component!!, service.onBind(bound)!!)
         }
@@ -266,7 +287,7 @@ class ForeignControlTest {
     @Test
     fun whatAStrangerPutsInAStartCommandIsNotBuilt() {
         Planted.built = 0
-        for (start in listOf(Intent(), Intent(MediaSessionService.SERVICE_INTERFACE), key(KeyEvent.KEYCODE_MEDIA_PLAY))) {
+        for (start in listOf(Intent(), Intent(MediaLibraryService.SERVICE_INTERFACE), key(KeyEvent.KEYCODE_MEDIA_PLAY))) {
             start.setClass(context, PlaybackService::class.java).putExtra("x", Planted())
             started(start.fromAnotherApp())
             started(start.fromAnotherApp(unknown = true))
@@ -278,7 +299,7 @@ class ForeignControlTest {
     @Test
     @Config(sdk = [31, 36])
     fun aForegroundStartOfAStrangerIsAnsweredAndOver() {
-        val start = Intent(MediaSessionService.SERVICE_INTERFACE)
+        val start = Intent(MediaLibraryService.SERVICE_INTERFACE)
         // Android refuses after an ordinary start in the background: nothing breaks.
         shadowOf(service).setThrowInStartForeground(IllegalStateException())
         started(start)
@@ -333,6 +354,14 @@ class ForeignControlTest {
         later.destroy()
     }
 
+    /** From the widget, or from a headset while Myōon is closed. */
+    @Test
+    fun thePlayButtonOutsideTheAppWorks() {
+        PlayButtonReceiver().onReceive(context, key(KeyEvent.KEYCODE_MEDIA_PLAY).setClass(context, PlayButtonReceiver::class.java))
+        started(shadowOf(context).nextStartedService)
+        assertTrue(player.playWhenReady)
+    }
+
     /** After the phone was restarted, and until something plays, Android 10 and 11 know the service only by its name. */
     @Test
     @Config(sdk = [30])
@@ -360,14 +389,24 @@ class ForeignControlTest {
         assertFalse(player.playWhenReady)
     }
 
-    /** Android sends a headset's button straight to the service, with an intent the session prepared. */
+    /** Android 8 to 11 send a headset's button straight to the service, with an intent the session prepared. */
     @Test
-    @Config(sdk = [26, 30, 31, 36])
-    fun theHeadsetButtonWorks() {
+    @Config(sdk = [26, 30])
+    fun theHeadsetButtonOfAnOlderAndroidWorks() {
         val prepared = PlaybackPendingIntentBuilder.createMediaButtonIntent(context, Player.COMMAND_PLAY_PAUSE, null, session.id, PlaybackService::class.java)
         val button = PendingIntent.getForegroundService(context, 0, prepared, PendingIntent.FLAG_NO_CREATE)
         started(Intent(shadowOf(button).savedIntent).putExtras(key(KeyEvent.KEYCODE_MEDIA_PLAY)))
         assertTrue(player.playWhenReady)
+    }
+
+    @Test
+    fun onlyAndroidAndMyoonReachTheButtonReceiver() {
+        val receiver = ComponentName(context, PlayButtonReceiver::class.java)
+        assertFalse(context.packageManager.getReceiverInfo(receiver, 0).exported)
+        // Media3 finds it still, and so offers to continue the last song.
+        val found = context.packageManager.queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(context.packageName), 0)
+        assertEquals(listOf(receiver.className), found.map { it.activityInfo.name })
+        assertEquals(true, session.implementation().run { javaClass.methodNamed("canResumePlaybackOnStart").invoke(this) })
     }
 
     // ------------------------------------------------------------ media keys

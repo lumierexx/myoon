@@ -21,11 +21,17 @@ class RoutingProvider(
     private val resolver: StreamResolver,
 ) : CatalogProvider, StreamResolver {
 
+    override val refusing: Boolean get() = catalog.refusing
+
+    override fun forgetRefusal() = catalog.forgetRefusal()
+
     private fun isTest(id: TrackId) = testAudio != null && id.value.startsWith(TestAudioProvider.ID_PREFIX)
 
     override suspend fun search(query: String): List<Track> = catalog.search(query)
 
     override suspend fun search(query: String, scope: SearchScope): List<Track> = catalog.search(query, scope)
+
+    override suspend fun browse(query: String, scope: SearchScope) = catalog.browse(query, scope)
 
     override suspend fun suggestions(query: String): List<String> = catalog.suggestions(query)
 

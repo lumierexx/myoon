@@ -14,11 +14,16 @@ import com.lumierexx.myoon.core.provider.AccountPlaylist
 import com.lumierexx.myoon.core.provider.AccountProblem
 import com.lumierexx.myoon.core.provider.AccountHome
 import com.lumierexx.myoon.core.provider.AccountShelf
+import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import kotlinx.coroutines.withContext
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -95,7 +100,8 @@ class YouTubeMusicAccount(
         val sapisid = cookieValue(cookies, "SAPISID") ?: cookieValue(cookies, "__Secure-3PAPISID")
             ?: throw AccountException(AccountProblem.SignedOut, "No session")
         val version = runCatching { clientVersion() }.getOrElse {
-            throw AccountException(AccountProblem.Network, "Client version unavailable", it)
+            val refused = failureReason(it) in listOf(Reason.REFUSED, Reason.BOT_CHECK)
+            throw AccountException(if (refused) AccountProblem.Refused else AccountProblem.Network, "Client version unavailable", it)
         }
         body.put("context", context(version))
         val request = Request.Builder()
@@ -112,15 +118,16 @@ class YouTubeMusicAccount(
             .post(JsonWriter.string(body).toRequestBody(JSON))
             .build()
         val response = try {
-            http.newCall(request).execute()
+            http.newCall(request).await()
         } catch (e: IOException) {
             throw AccountException(AccountProblem.Network, "Request failed: ${e.javaClass.simpleName}", e)
         }
         response.use { r ->
             when (r.code) {
                 in 200..299 -> Unit
-                401, 403 -> throw AccountException(AccountProblem.Expired, "HTTP ${r.code}")
-                429 -> throw AccountException(AccountProblem.Refused, "HTTP 429")
+                401 -> throw AccountException(AccountProblem.Expired, "HTTP 401")
+                // 403 is also what a whole internet connection gets that asked for too much: the session stays.
+                403, 429 -> throw AccountException(AccountProblem.Refused, "HTTP ${r.code}")
                 in 300..399 -> throw AccountException(AccountProblem.Expired, "Redirected (HTTP ${r.code})")
                 else -> throw AccountException(AccountProblem.Unknown, "HTTP ${r.code}")
             }
@@ -132,6 +139,17 @@ class YouTubeMusicAccount(
                 throw AccountException(AccountProblem.Unknown, "Unreadable response", e)
             }
         }
+    }
+
+    /** Like execute(), but a cancelled caller (a closed sign-in page) stops the request. */
+    private suspend fun Call.await(): okhttp3.Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(e)
+
+            override fun onResponse(call: Call, response: okhttp3.Response) =
+                cont.resume(response) { _, unused, _ -> unused.close() }
+        })
     }
 
     /** Refuses any request that carries cookies or a SAPISID hash to a host other than music.youtube.com. */
@@ -149,6 +167,7 @@ class YouTubeMusicAccount(
         const val HOST = "music.youtube.com"
         private const val ORIGIN = "https://$HOST"
         private const val MAX_PAGES = 10
+        private val PLAYLIST_PARTS = listOf("musicPlaylistShelfRenderer", "musicPlaylistShelfContinuation", "appendContinuationItemsAction")
         private const val MAX_TRACKS = 1000
         private const val MAX_SHELVES = 3
         private val JSON = "application/json".toMediaType()
@@ -216,7 +235,12 @@ class YouTubeMusicAccount(
                 AccountShelf(title, tracks).takeIf { tracks.size >= 3 }
             }.take(MAX_SHELVES)
 
-        internal fun continuation(json: JsonObject): String? {
+        /**
+         * Token of the next page of the playlist's own songs. Taken only from the song list
+         * when the page has one: the suggestions below it have a token of their own.
+         */
+        internal fun continuation(page: JsonObject): String? {
+            val json = PLAYLIST_PARTS.firstNotNullOfOrNull { findAll(page, it).firstOrNull() } ?: page
             findAll(json, "continuationCommand").firstNotNullOfOrNull { it.getString("token") }?.let { return it }
             return findAll(json, "nextContinuationData").firstNotNullOfOrNull { it.getString("continuation") }
         }

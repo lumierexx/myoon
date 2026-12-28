@@ -8,19 +8,16 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
+import com.lumierexx.myoon.ui.theme.IconSize
 import kotlin.math.roundToInt
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.mutableFloatStateOf
@@ -68,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
@@ -87,9 +85,6 @@ import kotlinx.coroutines.launch
  * phase, so dragging does not recompose the dock. TalkBack still selects the items
  * themselves; animations follow the system animation scale.
  */
-/** Tab labels: semi-bold, a size up from meta text, as in the reference photos. */
-private val TabLabel = MyoonType.LabelMd.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
-
 /** Unselected items: light grey, readable on the dark dock glass. */
 private val TabIdle = Color(0xFFB4B4BA)
 
@@ -139,7 +134,7 @@ fun NavPill(
 
     fun slotOf(i: Int) = i * cellPx
     fun indexAt(px: Float) = ((px - inset) / cellPx).toInt().coerceIn(0, tabs.lastIndex)
-    val settle = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+    val settle = Motion.follow<Float>()
 
     // Finger position the lifted lens follows (px, like x).
     var dragTarget by remember { mutableFloatStateOf(0f) }
@@ -150,12 +145,12 @@ fun NavPill(
         if (cellPx <= 0f || dragging) return@LaunchedEffect
         launch { lift.animateTo(0f, settle) }
         if (selectedIndex < 0) {
-            shown.animateTo(0f, tween(150))
+            shown.animateTo(0f, Motion.small())
         } else if (shown.value == 0f) {
             x.snapTo(slotOf(selectedIndex))
-            shown.animateTo(1f, tween(150))
+            shown.animateTo(1f, Motion.small())
         } else {
-            launch { shown.animateTo(1f, tween(120)) }
+            launch { shown.animateTo(1f, Motion.small()) }
             x.animateTo(slotOf(selectedIndex), settle)
         }
     }
@@ -198,7 +193,7 @@ fun NavPill(
                     drawRoundRect(Color.Black.copy(alpha = 0.14f), topLeft, box, r, alpha = a * l)
                     drawRoundRect(
                         Brush.linearGradient(
-                            listOf(Color.White.copy(alpha = 0.13f), MyoonColors.Primary.copy(alpha = 0.04f), Color.White.copy(alpha = 0.08f)),
+                            listOf(Color.White.copy(alpha = 0.13f), MyoonColors.Silver.copy(alpha = 0.04f), Color.White.copy(alpha = 0.08f)),
                             start = topLeft,
                             end = topLeft + Offset(w, hh),
                         ),
@@ -225,7 +220,7 @@ fun NavPill(
         ) {
             tabs.forEachIndexed { i, tab ->
                 val active = if (dragging) i in covered else tab == selected
-                val fg by animateColorAsState(if (active) MyoonColors.TextPrimary else TabIdle, tween(180), label = "tabFg")
+                val fg by animateColorAsState(if (active) MyoonColors.TextPrimary else TabIdle, Motion.small(), label = "tabFg")
                 Column(
                     Modifier
                         .weight(1f)
@@ -237,15 +232,15 @@ fun NavPill(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Space.xs, Alignment.CenterVertically),
                 ) {
-                    Icon(if (active) tab.activeIcon else tab.icon, null, tint = fg, modifier = Modifier.size(24.dp))
+                    Icon(if (active) tab.activeIcon else tab.icon, null, tint = fg, modifier = Modifier.size(IconSize.button))
                     // Shrinks only when the label would not fit (narrow phone with large font).
                     BasicText(
                         stringResource(tab.label),
-                        style = TabLabel,
+                        style = MyoonType.TabLabel,
                         color = { fg },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = TabLabel.fontSize, stepSize = 0.5.sp),
+                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MyoonType.TabLabel.fontSize, stepSize = 0.5.sp),
                     )
                 }
             }
@@ -324,7 +319,7 @@ fun NavPill(
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 followJob = scope.launch {
                                     if (shown.value == 0f) x.snapTo(dragTarget)
-                                    launch { shown.animateTo(1f, tween(120)) }
+                                    launch { shown.animateTo(1f, Motion.small()) }
                                     launch { lift.animateTo(1f, settle) }
                                     // Follows the finger every frame, eased so the first jump to it glides.
                                     while (isActive) {

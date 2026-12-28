@@ -103,6 +103,20 @@ data class LyricsEntity(
     val fetchedAt: Long,
 )
 
+/**
+ * Lyrics the listener chose for a song, or moved ([shiftMs]) until they fit what is heard. Not a cache like
+ * [LyricsEntity]: nothing found later takes their place, and they are never dropped. Added in schema 7.
+ */
+@Entity(tableName = "lyrics_choices")
+data class LyricsChoiceEntity(
+    @PrimaryKey val trackId: String,
+    /** As in [LyricsEntity], or "file" for the song's own .lrc file. */
+    val kind: String,
+    val body: String,
+    val shiftMs: Long,
+    val setAt: Long,
+)
+
 /** Whether a song is music (its catalog category), checked once per song. History keeps every item. */
 @Entity(tableName = "music_check")
 data class MusicCheckEntity(
@@ -110,6 +124,38 @@ data class MusicCheckEntity(
     val music: Boolean,
     val checkedAt: Long,
 )
+
+/**
+ * How loud a song is over time (core `SoundPrint`), noted down on this phone while it played.
+ * Only for drawing the seek bar: losing a row costs nothing. Added in schema 5.
+ */
+@Entity(tableName = "sound_prints")
+class SoundPrintEntity(
+    @PrimaryKey val trackId: String,
+    val levels: ByteArray,
+    val updatedAt: Long,
+)
+
+/**
+ * "Jangan sarankan lagi": a song or an artist that Beranda and Auto-DJ leave out. Kept with its name, so it can
+ * be shown and matched without the catalog. Added in schema 6.
+ */
+@Entity(tableName = "not_suggested", primaryKeys = ["kind", "key"])
+data class NotSuggestedEntity(
+    /** [SONG] or [ARTIST]. */
+    val kind: String,
+    /** The song's ID, or the artist's name in the form names are compared in. */
+    val key: String,
+    /** The song's title; null for an artist. */
+    val title: String?,
+    val artist: String,
+    val addedAt: Long,
+) {
+    companion object {
+        const val SONG = "song"
+        const val ARTIST = "artist"
+    }
+}
 
 /** Recent searches. [key] is the lower-cased query, so "Tulus" and "tulus" are one entry. */
 @Entity(tableName = "search_history", indices = [Index("searchedAt")])

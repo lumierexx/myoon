@@ -48,6 +48,7 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
         /** Band levels currently set (mB), for the headroom. */
         var levels: List<Int> = emptyList()
         var effectsFailed = false
+        var boostFailed = false
         var lastLog: String? = null
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = apply(this)
@@ -55,7 +56,7 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
         // The effect engine can refuse a session that has no audio yet (error -3, seen on
         // the crossfade's ending player): try again once the player really plays.
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying && effectsFailed) {
+            if (isPlaying && (effectsFailed || boostFailed)) {
                 releaseEffects(this)
                 apply(this)
             }
@@ -155,7 +156,10 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
             return
         }
         val e = a.enhancer ?: runCatching { LoudnessEnhancer(a.player.audioSessionId) }
-            .onFailure { Log.w(TAG, "loudness enhancer unavailable: ${it.kind()}") }
+            .onFailure {
+                Log.w(TAG, "loudness enhancer unavailable: ${it.kind()}")
+                a.boostFailed = true
+            }
             .getOrNull()
             ?.also { a.enhancer = it }
             ?: return
@@ -171,6 +175,7 @@ class SoundFx(private val normalize: () -> Boolean, private val eq: () -> EqSett
         a.equalizer = null
         a.bass = null
         a.effectsFailed = false
+        a.boostFailed = false
     }
 
     private companion object {

@@ -2,17 +2,14 @@
 package com.lumierexx.myoon.provider.youtube
 
 import com.grack.nanojson.JsonObject
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.schabi.newpipe.extractor.ServiceList
 
 /** Where the extractor keeps the player response, and whether it holds loudness. MYOON_NETWORK_TESTS=1 and MYOON_VIDEO_ID. */
 class LoudnessLiveTest {
     @Test
-    fun showLoudness() {
-        assumeTrue(System.getenv("MYOON_NETWORK_TESTS") == "1")
-        val id = System.getenv("MYOON_VIDEO_ID") ?: return
-        YouTubeMusicProvider()
+    fun showLoudness() = Live.ask {
+        val id = System.getenv("MYOON_VIDEO_ID") ?: return@ask
         val ex = ServiceList.YouTube.getStreamExtractor(YouTubeMusicProvider.watchUrl(com.lumierexx.myoon.core.model.TrackId(id)))
         ex.fetchPage()
         ex.javaClass.declaredFields.filter { it.type == JsonObject::class.java }.forEach { f ->

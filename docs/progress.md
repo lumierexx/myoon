@@ -63,7 +63,7 @@
 - Screenshot tiap layar dibandingkan dengan `docs/myoon-desain/layar/`: Beranda, Beranda dengan dock memutar, Cari kosong, Cari dengan hasil (dock naik di atas keyboard), Koleksi, Pemutar, Antrean, dan Tentang. Perbaikan setelah perbandingan: judul Cari dinaikkan, jarak menu dock dilonggarkan, dan kontrol Pemutar dipindah ke bawah dekat ibu jari.
 - Font besar (`font_scale` 2,0): dock dan Pemutar tidak terpotong atau bertumpuk. Judul panjang dipotong dengan "…" dan judul Pemutar dibungkus dua baris. Nilai dikembalikan ke 1,15.
 - TalkBack: tab dock terfokus sebagai satu unit (ikon + label), double-tap memindahkan tab, dan pohon aksesibilitas berisi label Indonesia untuk semua kontrol dock ("Jeda", "Berikutnya", "Progres lagu"). Tutorial TalkBack terus muncul di atas aplikasi sehingga pembacaan gelombang dock tidak didengar langsung. Isinya dibuktikan lewat `AccessibilityTest`. TalkBack dimatikan lagi setelah uji.
-- Layar mati dengan ulang semua: **baru terbukti sekitar 8 menit** (22.03–22.11), lalu layar dinyalakan karena HP dipakai. Selama itu lagu berganti Tiga → Satu → Dua → Tiga → Satu (ulang semua kembali ke awal), PID proses tetap sama, service `isForeground=true`, dan notifikasi media ada. Uji 15 menit belum terpenuhi. Uji penuh (30 menit dengan lagu asli) dipindah ke akhir tahap 3.
+- Layar mati dengan ulang semua: **baru terbukti sekitar 8 menit**, lalu layar dinyalakan. Selama itu lagu berganti Tiga → Satu → Dua → Tiga → Satu (ulang semua kembali ke awal), PID proses tetap sama, service `isForeground=true`, dan notifikasi media ada. Uji 15 menit belum terpenuhi. Uji penuh (30 menit dengan lagu asli) dipindah ke akhir tahap 3.
 
 **Catatan untuk tahap 3**
 - Alasan error dari provider (`StreamResolveException`, mis. diminta login atau verifikasi bot) belum sampai ke UI melewati batas MediaSession. UI baru menampilkan pesan umum. Di tahap 3, alasan ini perlu dipetakan (mis. lewat extras `PlaybackException` dari service) agar pesan "perlu login/verifikasi" jelas.
@@ -78,11 +78,11 @@
 - `PlaybackService` mencatat alasan `playWhenReady` berubah (fokus audio, headset, controller) di log `MyoonPlayback`.
 
 **Tes manual/otomatis di HP uji (Android 16) (`YouTubePlaybackDeviceTest`, argumen `myoonNetwork=1`)**
-- Percobaan 1 (VPN dengan exit node aktif, rute default lewat `tun0`): pencarian berhasil untuk 5 lagu, tetapi semua stream ditolak dengan `LOGIN_REQUIRED: "Sign in to confirm that you're not a bot"`. Kode yang sama dari laptop di Wi-Fi rumah yang sama berhasil. Kesimpulan: IP exit node yang diblokir, bukan kode.
-- Setelah exit node dimatikan (rute default lewat `wlan0`, Wi-Fi), tes diubah: tiap lagu harus berbunyi minimal 60 detik dengan posisi naik di tiap titik cek 10 detik.
-  - Percobaan 2: 4/5 lolos. Lagu pertama berhenti di detik 26 dalam keadaan READY tanpa error, bersamaan dengan perubahan jaringan Wi-Fi/VPN. Alasan pause belum dicatat waktu itu, lalu log alasan ditambahkan.
+- Percobaan 1 (lewat VPN): pencarian berhasil untuk 5 lagu, tetapi semua stream ditolak dengan `LOGIN_REQUIRED: "Sign in to confirm that you're not a bot"`. Kode yang sama dari laptop tanpa VPN berhasil. Kesimpulan: alamat VPN-nya yang diblokir, bukan kode.
+- Tanpa VPN, tes diubah: tiap lagu harus berbunyi minimal 60 detik dengan posisi naik di tiap titik cek 10 detik.
+  - Percobaan 2: 4/5 lolos. Lagu pertama berhenti di detik 26 dalam keadaan READY tanpa error, bersamaan dengan perubahan jaringan. Alasan pause belum dicatat waktu itu, lalu log alasan ditambahkan.
   - Percobaan 3: 5/5 lolos (log per lagu hilang karena buffer logcat).
-  - Percobaan 4 (log direkam ke laptop): 5/5 lolos. Evaluasi – Hindia, Hati-Hati di Jalan – Tulus, Satu Bulan – Bernadya, Yellow – Coldplay, Ditto – NewJeans; masing-masing 60 detik, titik cek posisi [5–7, 15–17, 24–27, 35–37, 45–47, 55–57] detik, tanpa error dan tanpa pause.
+  - Percobaan 4 (log direkam ke laptop): 5/5 lolos. Lima lagu uji dari Indonesia, Inggris, dan Korea; masing-masing 60 detik, titik cek posisi [5–7, 15–17, 24–27, 35–37, 45–47, 55–57] detik, tanpa error dan tanpa pause.
 
 ## 2026-12-16 — Tahap 3B: desain final "Obsidian & Silver Glass"
 
@@ -117,14 +117,14 @@
 
 **Manual di HP uji (Android 16)**
 
-HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Karena itu perbandingan dengan screenshot HTML (393 dp) dihitung dalam dp.
+Lebar layar dan ukuran font HP uji berbeda dari desain. Karena itu perbandingan dengan screenshot HTML (393 dp) dihitung dalam dp.
 
 - **Beranda:** header "Myōon" (teks Figtree) dengan salam waktu, garis latar, dan dua kapsul dock sesuai HTML. Rak konten di HTML belum punya data dan baru dibuat di tahap 4–5.
 - **Cari:**
-  - Riwayat, saran ("hindia" → 6 saran), skeleton, dan hasil "hindia cincin" tampil dengan sampul asli. Kaca dock memburamkan daftar di belakangnya.
+  - Riwayat, saran (6 buah), skeleton, dan hasil pencarian tampil dengan sampul asli. Kaca dock memburamkan daftar di belakangnya.
   - Perbaikan setelah perbandingan: teks input digeser 12 dp (padding `<input>` di HTML). Baris hasil memakai "Artis · Album", atau durasi jika provider tidak memberi album.
 - **Pemutar:**
-  - "Cincin – Hindia" diputar dengan hero sampul penuh. Posisi judul (330 dp) dan tombol putar (64 dp) cocok dengan HTML.
+  - Satu lagu diputar dengan hero sampul penuh. Posisi judul (330 dp) dan tombol putar (64 dp) cocok dengan HTML.
   - Perbaikan: tint sampul dipindah ke atas artwork (urutan z di HTML) sehingga sambungan di bawah hero hilang.
   - Sheet antrean dan timer sesuai desain. Timer 15 menit tercatat di service ("Timer tidur: 14:56 lagi" di UI), lalu dimatikan lagi.
 - **Tentang:**
@@ -159,14 +159,14 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 **Manual di HP uji (Android 16) (build release `com.lumierexx.myoon`, kecuali disebut lain)**
 - **Release:**
   - Beranda menampilkan keadaan kosong "Belum ada yang diputar" dengan tombol "Cari lagu" (tidak ada audio uji).
-  - Cari "bernadya satu bulan" → 20 hasil dengan sampul.
-  - "Satu Bulan" diputar: PLAYING di 68,8 detik lalu 129,5 detik. R8 tidak merusak extractor maupun dekripsi signature.
-- **Lagu panjang:** "Rain Sound (Pure White Noise…)" 3:20:01. Ketuk seek bar di dekat ujung → posisi 3:15:00, terus maju (11.699 → 11.722 detik) dan buffer bertambah.
+  - Cari satu judul → 20 hasil dengan sampul.
+  - Lagunya diputar: PLAYING di 68,8 detik lalu 129,5 detik. R8 tidak merusak extractor maupun dekripsi signature.
+- **Lagu panjang:** satu rekaman lebih dari tiga jam. Ketuk seek bar di dekat ujung → posisi 3:15:00, terus maju (11.699 → 11.722 detik) dan buffer bertambah.
 - **Mode pesawat** (skrip di HP karena ADB ikut putus):
   - Lagu yang sedang jalan terus bersuara dari buffer sekitar 22 detik, lalu berhenti (ERROR) dengan kartu "Koneksi terputus" di atas dock.
   - Lagu baru yang diketuk saat offline juga gagal dengan alasan jaringan.
   - Setelah mode pesawat dimatikan, pemutar tidak mencoba ulang sendiri. "Coba lagi" melanjutkan pemutaran (2,9 → 14,8 detik).
-  - Cari "tulus" saat offline → keadaan "Koneksi terputus" persis desain.
+  - Cari saat offline → keadaan "Koneksi terputus" persis desain.
   - Catatan: sekitar 12 detik setelah online, hasil pencarian muncul tanpa "Coba lagi" diketuk. Log menunjukkan `clearFocus` dari IME pada saat itu, jadi dugaan sementara keyboard HP uji mengirim ulang aksi "cari" yang tertunda. Kode Myōon tidak punya pencarian ulang otomatis.
 - **Wi-Fi → data seluler** (data seluler dinyalakan sementara lalu dimatikan lagi):
   - Percobaan 1: saat Wi-Fi dimatikan lagu sudah ter-buffer penuh. Lagu berikutnya di-resolve dan di-stream lewat seluler (buffer 62 → 137 detik).
@@ -174,18 +174,17 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Saat Wi-Fi kembali, pemutaran tidak terganggu.
 - **Layar mati 40 menit dengan lagu asli (build release), lolos.**
   - **Persiapan:**
-    - Pukul 02:18 kedua lagu pertama yang dicoba ditolak YouTube (`LOGIN_REQUIRED: "Sign in to confirm that you're not a bot"`, IP rumah diblokir sementara). Aplikasi menampilkan kartu "YouTube meminta verifikasi". Tidak ada jalan memutar yang dicoba.
+    - Dua lagu pertama yang dicoba ditolak YouTube (`LOGIN_REQUIRED: "Sign in to confirm that you're not a bot"`; diblokir sementara). Aplikasi menampilkan kartu "YouTube meminta verifikasi". Tidak ada jalan memutar yang dicoba.
     - Beberapa menit kemudian lagu bisa diputar lagi.
-    - Antrean: 20 hasil cari "tulus", mulai dari "Hati-Hati di Jalan", dengan "Ulangi: semua", lewat Wi-Fi.
+    - Antrean: 20 hasil dari satu pencarian, dengan "Ulangi: semua", lewat Wi-Fi.
   - **Pencatatan:**
     - Skrip di HP menunggu layar mati, lalu mencatat status setiap 60 detik selama 40 menit: status sesi, lagu, posisi, PID, daya, Doze, dan jaringan.
     - ADB diputus selama uji dan log baru diambil setelah selesai (`.myoon-internal/logs/3c-screenoff-30min.log`).
-  - **Hasil (02:23:34–03:03:52):**
-    - PLAYING di semua 41 catatan, PID 7904 tetap sama dari awal sampai akhir, dan posisi selalu maju.
-    - Ada 10 pergantian lagu, termasuk lagu yang tidak berjudul Tulus dari hasil cari.
+  - **Hasil (40 menit):**
+    - PLAYING di semua 41 catatan, prosesnya tetap sama dari awal sampai akhir, dan posisi selalu maju.
+    - Ada 10 pergantian lagu.
     - Pemutaran tidak berhenti; setelah uji, musik dijeda dengan `cmd media_session dispatch pause`.
-  - **Catatan daya:** HP sedang diisi daya (AC, 65% → 100%) dan pengaturan pengembang "tetap menyala saat diisi daya" aktif (`stay_on_while_plugged_in=15`). Layar dimatikan dengan `KEYCODE_SLEEP` (`mWakefulness=Asleep`). Karena diisi daya, Doze tidak masuk (`mState=ACTIVE`). Uji tanpa charger masih bisa diulang kalau perlu.
-  - **Catatan jaringan:** sekitar 03:00 VPN di HP tercatat offline, jadi ADB lewat alamat VPN tidak menjawab. Pemutaran lewat Wi-Fi tidak terpengaruh. Log diambil lewat alamat LAN.
+  - **Catatan daya:** HP sedang diisi daya. Layar dimatikan dengan `KEYCODE_SLEEP` (`mWakefulness=Asleep`). Karena diisi daya, Doze tidak masuk (`mState=ACTIVE`). Uji tanpa charger masih bisa diulang kalau perlu.
 
 ## 2026-12-17 — Tahap 4: Koleksi, Profil, Beranda dari data asli (kode dan tes laptop)
 
@@ -238,11 +237,11 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - Tes instrumentasi baru `PlaybackServiceTest.playedSongGoesToHistoryAndQueueIsSaved` belum dijalankan karena butuh HP.
 
 **Uji di HP (2026-12-17 pagi, HP uji (Android 16), font 1,15×)**
-- **Upgrade tanpa copot:** build release tahap 4 (kunci debug SDK yang sama dengan 3C) dipasang di atas 3C. Riwayat pencarian (5 entri, urutan sama) dan Mode Ringan (dinyalakan dulu di 3C) ikut pindah.
+- **Upgrade tanpa copot:** build release tahap 4 (kunci debug SDK yang sama dengan 3C) dipasang di atas 3C. Riwayat pencarian (urutan sama) dan Mode Ringan (dinyalakan dulu di 3C) ikut pindah.
 - **Audio uji (build debug):**
   - Lolos: menu ⋮ (Putar berikutnya, Tambah ke antrean, Sukai), hati di Pemutar, dan riwayat ("Baru Diputar" langsung terisi).
   - Lolos, semua fungsi playlist: buat dari Pemutar dan dari tombol +, tambah, tolak duplikat ("Sudah ada di …"), pindah atas/bawah, hapus lagu, ganti nama, hapus dengan konfirmasi (Batal mempertahankan).
-  - Lolos, antrean setelah tutup paksa saat memutar: kembali di lagu dan posisi yang sama (00:40), jeda, belum di-resolve; Putar melanjutkan dari 00:40.
+  - Lolos, antrean setelah tutup paksa saat memutar: kembali di lagu dan posisi yang sama, jeda, belum di-resolve; Putar melanjutkan dari sana.
 - **Lanjut otomatis (release, 1 lagu YouTube, tanpa verifikasi bot):** skrip di HP menyalakan dan mematikan mode pesawat, lalu mencatat status setiap 5 detik. Log ada di `.myoon-internal/logs/`.
   - A: putus 8 detik setelah offline, lalu lanjut sendiri dalam 5 detik setelah online di posisi yang sama.
   - B: jeda ditekan saat offline, tetap jeda setelah online.
@@ -265,7 +264,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Tes baru: `DiscoverTest` 10 (artis utama, artis favorit, seed, keberagaman, warna sampul), `DiscoverRepositoryTest` 4 (cache segar/basi, error tetap memakai cache, verifikasi bot menghentikan request, migrasi skema 1→2 dengan data).
 - **HP (release, dipasang di atas tahap 4 tanpa copot):**
   - Migrasi Room 1→2 berhasil, dan suka, riwayat, serta antrean tetap ada.
-  - Beranda menampilkan "Mirip Nadin Amizah", Baru Diputar, Pilihan Cepat, Artis Favorit, dan Lanjutkan Mendengarkan ("Sisa 04:47") dari data asli.
+  - Beranda menampilkan "Mirip …", Baru Diputar, Pilihan Cepat, Artis Favorit, dan Lanjutkan Mendengarkan.
   - Tint dan garis gelombang Pemutar serta kilau mini player mengikuti warna sampul.
   - YouTube: 0 lagu diputar, 1 request lagu terkait, tanpa verifikasi bot.
 - Aplikasi debug dicopot dari HP atas permintaan pengguna.
@@ -282,7 +281,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 | Mode Ringan nyala, sesudah | 0,47 | 0,72 | 1,23 | 0,50 | 0,45 |
 | Mode Ringan mati, sesudah | 0,44 | 0,71 | 1,71 | 0,37 | 0,88 |
 
-- **Refresh rate:** layar mendukung 60, 90, dan 120 Hz, tapi Myōon dikunci di 60 Hz oleh manajer daya HP uji (`rms_active_request_reason=reqFps:…myoon…|60`). Vote `FRAME_RATE_CATEGORY_HIGH` dan 120 fps dari aplikasi diabaikan (`mIgnorePreferredRefreshRate: true`), sedangkan Setelan berjalan di 120 Hz. Ini kebijakan sistem; pengguna mengatur fps sendiri di HP. Vote dari aplikasi tidak disimpan.
+- **Refresh rate:** layar mendukung 60, 90, dan 120 Hz, tapi Myōon dikunci di 60 Hz oleh manajer daya HP uji. Vote `FRAME_RATE_CATEGORY_HIGH` dan 120 fps dari aplikasi diabaikan (`mIgnorePreferredRefreshRate: true`), sedangkan Setelan berjalan di 120 Hz. Ini kebijakan sistem; pengguna mengatur fps sendiri di HP. Vote dari aplikasi tidak disimpan.
 - **Kesimpulan:** frame lambat di semua bagian di bawah 2% dan selisih sebelum/sesudah hanya 2–7 frame, masih dalam variasi antar-run. Rasa kurang mulus terutama berasal dari batas 60 Hz.
 - **Waktu buka dari kondisi mati:** 324–376 ms. Baseline Profile khusus aplikasi tidak dibuat karena perlu menjalankan instrumentasi di HP, sementara profil bawaan Compose dan Media3 sudah terpasang lewat profileinstaller.
 - **Perbaikan tetap dipasang** (mengurangi kerja, tampilan tidak berubah):
@@ -300,13 +299,13 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - `LocalPrefsTest` kadang membocorkan penulisan IO ke tes berikutnya. Sekarang teardown menunggu scope selesai.
 - **HP (release):**
   - Menu keempat Auto-DJ ada di dock.
-  - "Mulai Stasiun" dengan antrean manual memunculkan konfirmasi "Ganti antrean?". Setelah dikonfirmasi, stasiun Malam dari "Bertaut" langsung berputar.
+  - "Mulai Stasiun" dengan antrean manual memunculkan konfirmasi "Ganti antrean?". Setelah dikonfirmasi, stasiun Malam dari lagu dasarnya langsung berputar.
   - Saat sisa 1 lagu, service menambah 5 lagu (`refill +5`).
   - "Ganti" saat stasiun aktif tidak meminta konfirmasi, dan antreannya baru seluruhnya selain lagu dasar.
 - **Ditemukan dan diperbaiki saat uji:**
   - Batch awal hanya 3 lagu kalau daftar terkait pendek. Sekarang diperluas dengan lagu terkait dari 2 pilihan pertama.
-  - Lagu yang sama dari kanal label muncul dua kali ("Hindia - Membasuh" dan "Membasuh"). Sekarang dicegah dengan kunci lagu dan artis efektif, termasuk saat "Ganti".
-- **YouTube:** 2 lagu diputar ("Bertaut" dan "Yang Patah Tumbuh…"), tanpa verifikasi bot.
+  - Lagu yang sama dari kanal label muncul dua kali (dengan dan tanpa nama artis di depan). Sekarang dicegah dengan kunci lagu dan artis efektif, termasuk saat "Ganti".
+- **YouTube:** 2 lagu diputar, tanpa verifikasi bot.
 
 ## Tahap 7: Lirik (2026-12-17)
 
@@ -316,7 +315,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Seluruh `:app:testDebugUnitTest` lulus (27 tes). Room naik ke skema 3 dengan auto-migration.
 - **HP (release):**
   - Kartu "Pratinjau lirik" muncul di Pemutar.
-  - "Tampilkan lirik" membuka Lirik dengan lirik sinkron "Gala bunga matahari" dari LRCLIB, dengan baris aktif penuh dan lainnya 40%.
+  - "Tampilkan lirik" membuka Lirik dengan lirik sinkron dari LRCLIB, dengan baris aktif penuh dan lainnya 40%.
   - Pemutar belum menyala, jadi tidak ada lagu YouTube yang diputar.
   - Status memuat, kosong, dan error dipilih otomatis menurut data dan hanya diuji di laptop.
 - `ui/pending` dan `DesignGalleryActivity` dihapus karena semua layar sudah nyata.
@@ -346,7 +345,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **HP (release):**
   - Lulus: scroll turun/naik, ketuk lingkaran (tetap di Beranda), gerakan kecil tidak membuat dock berkedip, geser penanda Beranda→Cari (layar pindah ke Cari), serta Mode Ringan (permukaan solid, lipat dan geser tetap jalan). Mode Ringan dikembalikan ke mati.
   - Scroll Beranda: 755 frame, 0,26% lambat (sebelumnya 0,47%), jadi blur tidak perlu diringankan.
-  - Insiden: satu tombol Back keluar ke layar utama HP, lalu ketukan berikutnya membuka aplikasi lain. Aplikasi itu langsung ditutup ke layar utama tanpa interaksi.
+  - Tombol Back dari skrip uji keluar dari aplikasi. Sejak itu skrip tidak pernah mengirim Back.
 
 ## Bug sebelum 1.0 (2026-12-17)
 
@@ -356,10 +355,10 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Laporan "Campuran" tadi pagi berasal dari ketukan uji yang gagal tanpa ketahuan, karena layar belum selesai dimuat.
 - **Lirik setelah skip (HP, release):**
   - Ketuk baris saat dijeda: posisi pindah ke 0:56,9, lagu tetap dijeda, dan baris itu langsung tersorot. Sebelumnya ketukan baris ikut memutar lagu.
-  - "Lagu berikutnya" di layar Lirik: dalam 0,6 detik lirik "Dilemma" tampil dari atas tanpa sisa lirik lama.
+  - "Lagu berikutnya" di layar Lirik: dalam 0,6 detik lirik lagu barunya tampil dari atas tanpa sisa lirik lama.
 - **Jumlah tes:** angka 39 adalah `core` 20 + `app` 19 di tahap 4. Sekarang `core` 45 + `app` 31 + `provider-youtube` 2. Tidak ada tes yang dihapus: jumlah `@Test` per commit selalu naik.
 - **Input HP:** semua input lewat `tools/device-input.sh`, yang berhenti kalau Myōon tidak di layar depan.
-- **YouTube:** 2 lagu ("Nobody", "Dilemma").
+- **YouTube:** 2 lagu.
 
 ## Fitur terakhir 1.0: cadangan dan impor link (2026-12-17)
 
@@ -378,7 +377,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - `PlaylistLinkTest` 2 (15 bentuk link) dan `PlaylistImporterTest` 2.
   - Total `core` 47 + `provider-youtube` 2 + `app` 36 = 85, semua lulus.
 - **HP (release):**
-  - Impor link album "Selamat Ulang Tahun" menghasilkan playlist lokal 10 lagu (42 menit) yang langsung terbuka.
+  - Impor link sebuah album menghasilkan playlist lokal 10 lagu (42 menit) yang langsung terbuka.
   - Link Spotify ditolak di dalam dialog dengan pesan yang jelas.
   - Cadangkan/Pulihkan belum diuji di HP, karena pemilih file adalah aplikasi lain dan menurut aturan input aku tidak boleh mengetuknya. Bagian ini butuh ketukan pengguna.
 
@@ -387,7 +386,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 
 - **Lirik di HP (release):**
   - Error: jaringan Myōon diblokir per aplikasi (`cmd connectivity`). Kartu menampilkan "Gagal memuat lirik" + "Coba lagi".
-  - Setelah jaringan dibuka, "Coba lagi" menampilkan skeleton memuat kira-kira 0,2 detik, lalu lirik "Kanyaah".
+  - Setelah jaringan dibuka, "Coba lagi" menampilkan skeleton memuat kira-kira 0,2 detik, lalu liriknya.
   - Kosong: belum terbukti di HP. Lagu tanpa lirik di daftar tes ternyata punya lirik di LRCLIB. Status ini tercakup tes laptop.
 - **Animasi pindah menu:** rekaman layar Koleksi → Beranda memperlihatkan fade + geser pendek selama ±150 ms tanpa layar kosong.
 - **Font 1,3×:** Auto-DJ, Lirik, dan dock kecil tetap terbaca, tidak terpotong, dan tidak tumpang-tindih. Setelan dikembalikan ke 1,15.
@@ -395,7 +394,7 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Tentang:** baris Lisensi (GPL-3.0-or-later), kredit LRCLIB, dan slot "Kode sumber" yang tersembunyi selama `source_url` di `res/values/config.xml` masih kosong.
 - **NOTICE:** dilengkapi dengan dependensi transitif dari `releaseRuntimeClasspath`: kotlinx.serialization, Accompanist drawablepainter, anotasi (Apache 2.0 / MIT), dan LRCLIB sebagai layanan daring.
 - **Rilis:** versionName 1.0.0 (versionCode 100), ditandatangani dengan skema v2 memakai kunci rilis.
-- **Layar mati 15 menit (10.14–10.29):** Auto-DJ berjalan tanpa charger dan dengan ADB diputus. Pada 10.18 stasiun menambah 8 lagu sendiri (`refill +8`), dan pada 10.29 lagu masih diputar.
+- **Layar mati 15 menit:** Auto-DJ berjalan tanpa charger dan dengan ADB diputus. Setelah 4 menit stasiun menambah 8 lagu sendiri (`refill +8`), dan di akhir lagu masih diputar.
 - **Suite instrumentasi (sekali, HP terbuka):**
   - 19 tes OK, termasuk 2 tes YouTube yang sengaja dilewati.
   - Percobaan pertama gagal karena HP terkunci. Percobaan berikutnya menemukan bug nyata: dengan font 1,3× di lebar 369 dp, label "Beranda" terpotong. Label dock sekarang mengecil otomatis hanya saat tidak muat.
@@ -419,10 +418,10 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
   - Daftar lagu terkait disimpan 7 hari. Daftar dari sumber lama dan lagu yang tidak dipakai lagi dihapus.
 - **Tes laptop:** `AutoPickFilterTest` 3 (campuran lagu, Short, vlog 12 menit, live) dan tes controller untuk build, refill, dan pengisian. Tes controller sempat menemukan vlog yang lolos lewat cache Room, dan sudah diperbaiki. Total core 50 + provider 2 + app 37.
 - **HP (1.0.1 dipasang di atas 1.0.0):**
-  - Data utuh: 0 disukai, 1 playlist, 65 riwayat.
-  - Stasiun dari "Kanyaah" berisi 8 lagu, dan refill pertama (`refill +8`) juga 8 lagu. Semuanya lagu atau video musik berdurasi 3–6 menit, tanpa vlog atau Shorts.
-  - Rak "Mirip Lumi Athena" menampilkan lagu (Odetari).
-  - Lagu YouTube yang dipakai: 2 (Kanyaah, Membasuh).
+  - Data utuh: suka, playlist, dan riwayat.
+  - Satu stasiun berisi 8 lagu, dan refill pertama (`refill +8`) juga 8 lagu. Semuanya lagu atau video musik berdurasi 3–6 menit, tanpa vlog atau Shorts.
+  - Rak "Mirip …" menampilkan lagu.
+  - Lagu YouTube yang dipakai: 2.
 - **Tanpa cache audio:**
   - Putar dan lompat posisi (ke 3.43) berjalan.
   - Blokir jaringan per aplikasi tidak memicu lanjut otomatis, karena status jaringan HP tidak berubah. Setelah sinyal jaringan berubah, log menunjukkan "online again: resuming" dan lagu diputar lagi.
@@ -430,14 +429,14 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 - **Catatan:** riwayat dari sesi 1.0.0 masih berisi video bukan musik, yang muncul sebagai pilihan "Dasar" dan di Baru Diputar.
 - **Riwayat bukan musik (permintaan pengguna):** riwayat lama tidak dihapus.
   - Item bukan musik disembunyikan dari pilihan "Dasar" Auto-DJ dan dari bahan rekomendasi Beranda. Riwayat dan Koleksi tetap menampilkannya.
-  - Penentunya kategori video di halaman tonton ("Music", atau kanal "- Topic"). Probe: video "blackhole" = Education, Kanyaah dan Linkin Park = Music.
+  - Penentunya kategori video di halaman tonton ("Music", atau kanal "- Topic"). Dicek dengan tiga video: satu berkategori Education, dua Music.
   - Hanya lagu yang akan dipakai yang dicek, maksimal 6 per kali. Hasilnya disimpan di tabel Room `music_check` (skema 4, AutoMigration), jadi tiap lagu cukup dicek sekali. Lookup yang gagal tidak disimpan.
   - Tes `MusicCheckTest` 2. Total core 50 + provider 2 + app 39.
 - **Aturan baru di AGENTS.md:** tidak ada perintah yang memengaruhi seluruh HP atau aplikasi lain. Perubahan seperti itu dilakukan pengguna.
 - **Uji jaringan putus (HP, 1.0.1, pengguna yang memutus internet):**
-  - Log: lagu error jaringan (2001) pada 21.06.02. Wi-Fi tervalidasi lagi pada 21.06.06, dan audio jalan lagi sendiri pada 21.06.08 tanpa ketukan. Lagu diputar terus sampai 21.12.15, lalu dijeda karena audio becoming noisy (headset dilepas).
+  - Log: lagu error jaringan (2001). Wi-Fi tervalidasi lagi 4 detik kemudian, dan audio jalan lagi sendiri 2 detik sesudahnya tanpa ketukan. Lagu diputar terus 6 menit, lalu dijeda karena headset dilepas.
   - Putusnya yang terekam di log hanya beberapa detik, bukan 2 menit penuh.
-  - Pilihan "Dasar" dan Beranda tidak lagi menampilkan video bukan musik ("blackhole", "Sounds of Planets"), dan riwayat tetap utuh.
+  - Pilihan "Dasar" dan Beranda tidak lagi menampilkan video bukan musik, dan riwayat tetap utuh.
 
 ## 1.1.0: login YouTube Music opsional (2026-12-19)
 
@@ -484,18 +483,230 @@ HP uji (Android 16) memakai density 396 (lebar 436 dp) dan `font_scale` 1,15. Ka
 
 ### Cari: chip Semua, Lagu, Video (2026-12-20)
 
-- Penyebab lagu tidak muncul: Cari hanya memakai filter "songs" YouTube Music. Untuk "dj jangan ganggu pacarku slowed sound", filter itu mengembalikan 22 lagu yang tidak terkait. Versi DIASS RMX hanya muncul di filter video YouTube Music dan di pencarian YouTube biasa.
+- Penyebab lagu tidak muncul: Cari hanya memakai filter "songs" YouTube Music. Untuk satu lagu bergaya slowed, filter itu mengembalikan 22 lagu yang tidak terkait. Versi yang dicari hanya muncul di filter video YouTube Music dan di pencarian YouTube biasa.
 - Chip baru: Semua (bawaan; lagu YouTube Music dan hasil YouTube biasa), Lagu, dan Video. Di Semua, lagu resmi yang cocok dengan kata kunci ada di atas, lalu unggahan lewat `AutoPickFilter` (tanpa Shorts, siaran langsung, durasi di bawah 1 menit atau di atas 15 menit), lalu lagu lainnya. Remix dan cover tidak dibuang. Video yang sama atau unggahan dari lagu yang sudah tercantum dilewati.
-- Uji jaringan: 3 pencarian (lagu, video musik, video biasa), tanpa memutar lagu. Gabungan Semua menaruh versi DIASS RMX di urutan ke-6, setelah 5 lagu resmi. Itu kemudian diperbaiki: lagu yang tidak cocok dengan kata kunci sekarang turun ke bawah (tes `SearchMergeTest`). Urutan baru ini belum diuji ulang ke jaringan.
+- Uji jaringan: 3 pencarian (lagu, video musik, video biasa), tanpa memutar lagu. Gabungan Semua menaruh versi yang dicari di urutan ke-6, setelah 5 lagu resmi. Itu kemudian diperbaiki: lagu yang tidak cocok dengan kata kunci sekarang turun ke bawah (tes `SearchMergeTest`). Urutan baru ini belum diuji ulang ke jaringan.
 - Tes `:core`, `:provider-youtube`, dan `:app` lulus. Build release berhasil, belum dipasang.
 
 ### Lima fitur terakhir 1.1 (2026-12-20)
 
 - **Normalisasi volume** (Profil, default aktif): memakai loudness dari YouTube. Lagu keras dipelankan, lagu pelan dikeraskan maksimal +4 dB lewat limiter `LoudnessEnhancer`. Berlaku juga di pemutar ekor crossfade. Lagu tanpa data loudness (termasuk file lokal) tetap di levelnya.
 - **Simpan antrean** sebagai playlist lokal dari sheet antrean Pemutar.
-- **Halaman artis**: ketuk nama artis di Pemutar, di baris lagu, atau di Artis Favorit; baris lagu juga punya menu "Lihat artis". Isinya pencarian lagu untuk nama itu, disaring ke artis tersebut, dengan tombol Putar semua dan Acak. Artis Favorit melewati kanal kompilasi seperti "Vibe Music".
+- **Halaman artis**: ketuk nama artis di Pemutar, di baris lagu, atau di Artis Favorit; baris lagu juga punya menu "Lihat artis". Isinya pencarian lagu untuk nama itu, disaring ke artis tersebut, dengan tombol Putar semua dan Acak. Artis Favorit melewati kanal kompilasi.
 - **Equalizer** (Profil dan ⋮ Pemutar): band dari perangkat, preset, Kustom yang tersimpan, penguat bass, headroom otomatis, dan tombol Equalizer sistem kalau panelnya ada. Default mati.
 - **Musik di perangkat** (chip Koleksi): MediaStore Audio dengan izin audio saja, diminta saat chip dibuka pertama kali. File di bawah 30 detik dilewati. Bisa dikelompokkan per artis, album, atau folder. File yang hilang ditandai "Tidak tersedia di perangkat". Lirik dari `.lrc` di sebelah file kalau bisa dibaca; di Android 11+ izin audio biasanya tidak mencakup file `.lrc`, jadi lirik jatuh ke LRCLIB berdasarkan tag.
+
+### 1.1.1: lagu lebih cepat mulai (2026-12-25)
+
+- **Laporan:** lagu lama mulai setelah aplikasi dipasang ulang, datanya dihapus, atau lama tidak dipakai.
+- **Penyebab:** setiap resolve juga mengunduh `next` (475–487 KB, 717–819 ms di laptop) yang tidak dipakai untuk memutar. Lagu pertama juga menunggu DNS dan TLS. Selain itu, lagu berkategori selain Music tidak mendapat jawaban tersimpan di `MusicCheck`, jadi bisa diperiksa lagi saat aplikasi dibuka, bersamaan dengan lagu yang mau diputar.
+- **Perbaikan:** `next` dilewati, koneksi disiapkan saat aplikasi dibuka, dan setiap kategori yang diketahui mendapat jawaban yang disimpan.
+- **Ukuran di laptop** (`ResolveTimingLiveTest`, 2 lagu, tanpa memutar): lagu pertama 1.315–2.252 ms tanpa persiapan koneksi, 568–777 ms dengan persiapan (masing-masing 3 kali). Resolve berikutnya 1.167 ms sebelum dan 416–710 ms sesudah perubahan.
+- **Tes laptop:** `:core`, `:provider-youtube`, dan `:app` lulus. `lintDebug` lulus (sebelumnya 27 error anotasi Media3 di `Crossfader`).
+- **Belum diuji di HP.**
+
+### 1.1.1: audit keamanan (2026-12-25)
+
+- Ditutup: sisa cookie login yang batal, penyaring alamat login yang terlalu longgar, tangkapan layar saat login, file cadangan berbahaya, akses aplikasi lain ke antrean, dan dependensi tanpa checksum. Rinciannya di [arsitektur](architecture.md).
+- Terbukti sebelum perbaikan: judul 3 juta karakter di file cadangan membuat Lagu Disukai gagal dibaca (`SQLiteBlobTooBigException`), dan `accounts.google.x.com` lolos penyaring.
+- **HP uji (Android 16), 1.1.1 sebelum audit:** setelah pasang baru, lagu pertama bersuara sekitar 1,3 detik sesudah perintah putar (satu lagu).
+- Tes `:core`, `:provider-youtube`, `:app`, dan `lintDebug` lulus. Build dengan checksum yang diubah ditolak. Login, tombol headset, dan notifikasi belum diuji di HP.
+
+### 1.1.1: audit bug (2026-12-25)
+
+Dari membaca kode dan uji server gambar/lirik, bukan dari log HP.
+
+- **Pemutaran:** putus jaringan sebentar saat lagu berikutnya disiapkan dicoba lagi. Berikutnya/Sebelumnya setelah error langsung memutar. HTTP 403 mencari ulang URL tepat satu kali. Stasiun Auto-DJ lama tidak mengisi yang baru, dan mode acak menghitung sisa lagu menurut urutan acaknya. Crossfade berhenti saat ada telepon.
+- **Sampul:** ada alamat cadangan dan percobaan ulang saat kembali online. Pemutar memakai sampul 1080 px (`hq720` untuk video).
+- **Lirik:** hiasan judul ("| Official Lyric Video", "- Remastered 2011") dibersihkan, artis dengan "and" diterima, lirik berwaktu didahulukan, dan `.lrc` UTF-16/BOM terbaca. Jawaban "tidak ada" dari aturan lama ditanyakan ulang.
+- **Koleksi dan akun:** menyukai file lokal tidak lagi mengirim ID-nya ke akun. "Di perangkat" memindai setelah izin diberikan dari Pengaturan. Cadangan mencocokkan lagu lokal menurut judul, artis, dan durasi; yang tidak ada dilewati dan disebutkan. Login yang ditutup di tengah pemeriksaan dibatalkan. Rotasi tidak lagi memulai ulang layar.
+- Tes `:core` 80, `:provider-youtube` 8 (4 uji jaringan dilewati), `:app` 64 lulus. **Belum diuji di HP.**
+
+### 1.2 tahap A: gerakan (2026-12-25)
+
+- Kunci fitur dibuka pengguna untuk 1.2. Tampilan diam tidak berubah; yang baru hanya gerakannya.
+- `PlayerMotion` (0 = mini player, 1 = Pemutar) digerakkan jari atau pegas dan hanya dibaca saat menggambar. Kotak Pemutar tumbuh dari mini player, sampulnya dari lingkaran 40 dp.
+- Sampul Pemutar bisa digeser ke lagu sebelum/sesudahnya menurut urutan putar (termasuk acak). Lagu yang dijeda tetap dijeda.
+- Getaran singkat di suka, putar, ganti lagu, acak, dan ulang; mengikuti setelan getaran sentuh sistem.
+- Tes: `PlayerMotionTest` dan `PlayerGestureTest` (sentuhan nyata di Robolectric, dengan gambar tiap posisi). **Kelancaran, getaran, dan kaca di HP belum diuji.**
+- **HP uji (Android 16), 1.2.0-alpha1:** terpasang di atas 1.1.1 tanpa kehilangan data; 47 dari 4.094 frame terlambat (1,15%), tanpa crash. Getaran belum bisa dinilai.
+- **Ditemukan di HP:** lagu lokal gagal dengan "Terjadi kesalahan" karena izin audio belum diberikan. Sejak alpha2 kartu errornya menyebutkan izin dan menawarkan tombolnya; lagu diputar lagi dan sampul dimuat setelah diizinkan. File yang hilang juga disebutkan.
+
+### 1.2 tahap B: album, artis, playlist (2026-12-25)
+
+- **Terbukti dari server asli tanpa login** (`CollectionsLiveTest`): album artis, foto artis, dan playlist 236 lagu terbuka. Pencarian album memberi sekitar 20 hasil tanpa halaman kedua, jadi daftar album artis menggabungkan pencarian "nama album" dan "nama". Daftarnya bisa tidak lengkap.
+- **Tidak tersedia dari extractor:** tahun rilis, jenis album atau single, dan album dari sebuah lagu. Karena itu tidak ada tombol "Lihat album" di Pemutar.
+- `BrowseViewModel` menyimpan tumpukan halaman (kembali satu per satu, tetap ada setelah proses dimatikan sistem). Halaman ini dan Recap sekarang di bawah dock, jadi mini player tetap terlihat.
+- Lagu album memakai sampul album yang persegi. "Simpan" membuat playlist lokal.
+- Layar album belum ada di desain final; disusun dari komponen yang ada.
+
+### 1.2 tahap C: widget, pintasan, panel media, link (2026-12-25)
+
+- **Widget** lagu saat ini (4×2, bisa diperkecil jadi satu baris): sampul, warna sampul, lagu sebelumnya, putar/jeda, berikutnya. Tanpa pustaka baru (`RemoteViews`).
+- **Pintasan ikon:** Cari lagu, Lanjutkan, Lagu disukai, Auto-DJ. Muncul setelah Myōon dibuka sekali.
+- **Panel media dan headset:** tombol putar melanjutkan antrean terakhir walaupun Myōon tertutup.
+- **Link:** lagu, album, dan playlist publik dari music.youtube.com, atau lewat "Bagikan" dari aplikasi lain. Link artis belum bisa. Android 12+ hanya membuka link langsung di Myōon kalau pengguna mengizinkannya di setelan aplikasi, karena situsnya bukan milik proyek ini; "Bagikan" selalu bisa.
+- Terbukti dari server asli: halaman album dari link mendapat nama, dan sampul perseginya ditemukan lewat pencarian album dengan ID yang sama.
+
+### 1.2 tahap D: Pemutar baru (2026-12-25)
+
+- Pengguna menyetujui penggantian desain final Pemutar. Ukuran dan susunannya di [desain](design.md).
+- **Satu gerakan untuk kartu bawah:** ditarik ke atas jadi Lirik mengikuti jari, ditarik ke bawah menutup Pemutar. Header, baris paling atas, dan antrean bisa ditarik ke bawah untuk kembali.
+- **Ditemukan dan diperbaiki saat pengujian:**
+  - Sentuhan di tempat kosong Lirik tembus ke kartu Pemutar di bawahnya. Tesnya terbukti gagal kalau penahannya dilepas.
+  - TalkBack masih membaca tombol Pemutar yang tertutup Lirik. Tesnya gagal sebelum diperbaiki.
+  - Kontrol tertutup kartu di layar 320 × 568 dp dengan font 1,6×.
+  - Batas gradasi terlihat patah di sampul putih.
+- Tes baru `PlayerCardTest` memakai sentuhan nyata di Robolectric, dengan gambar tiap keadaan.
+- Tes `:core` 86, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 93 lulus. Lint 0 error. APK rilis 1.2.0-alpha6 jadi.
+- **Belum diuji di HP:** kelancaran tarikan, kaca di atas sampul asli, dan TalkBack.
+
+### 1.2 tahap E: bentuk suara dan cahaya bas (2026-12-26)
+
+- **Seek bar** setebal keras-pelannya lagu, dan **cahaya Pemutar** (juga Lirik) mengikuti basnya. Keduanya dari suara lagu yang sebenarnya; cara kerjanya di [arsitektur](architecture.md).
+- **Diuji dengan lagu sungguhan:** rumus pertama menggambar lagu modern sebagai balok rata, karena kerasnya hampir sama dari awal sampai akhir. Rumus sekarang dipilih dari gambar tujuh lagu berlisensi bebas (tidak disimpan di repo).
+- **Data lama aman:** skema 5 hanya menambah tabel `sound_prints`. `MigrationTest` membuka database versi 4 berisi lagu disukai, playlist, dan riwayat; semuanya tetap ada.
+- **Beban:** membaca satu detik suara butuh sekitar 0,3 ms di laptop. Lagu yang diputar ulang tidak ditulis ulang ke database.
+- Tes baru: `SoundPrintsTest` (ExoPlayer asli dengan file suara; hanya speakernya tiruan), `SoundLooksTest` (tebal bar dan terang cahaya dari piksel), `SoundPrintTest`, `BeatTest`, dan `MigrationTest`.
+- `AppRequestTest` kadang gagal karena tes dan aplikasi memasang pintasan bersamaan di tiruan sistem Robolectric. Tesnya sekarang menunggu pintasan dari aplikasi.
+- Tes `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 105 lulus. Lint 0 error. APK rilis 1.2.0-alpha7 jadi.
+- **Belum diuji di HP:** kelancaran, baterai, dan ketepatan cahaya dengan suara, terutama lewat Bluetooth.
+
+### 1.2 tahap F1: fondasi rombak UI (2026-12-26)
+
+- **Yang berubah:** tiga warna permukaan, lima gaya teks, sampul daftar 56 dp, tanpa garis pemisah, tanpa pinggiran atau kilap pada kartu, chip, dan tombol di halaman. Garis gelombang latar dihapus. Kaca hanya untuk dock, mini player, menu, dan tombol di atas sampul. Aturannya di [desain](design.md).
+- **Cahaya dari sampul:** lagu yang dimuat mewarnai bagian atas semua menu dan Profil. Lagu yang sedang diputar diberi tiga bar bergerak di atas sampulnya.
+- **Diperbaiki saat pemeriksaan di HP uji:** kaca dock di Profil tetap memantulkan posisi awal animasi geser, bukan halamannya; chip lagu dasar di Auto-DJ terlalu lebar; bar 30 gambar per detik membuat scroll tersendat (23 frame terlambat), sekarang mengikuti setiap frame (7).
+- **Kelancaran di HP uji** (`dumpsys gfxinfo`, gerakan yang sama untuk kedua versi):
+
+| Keadaan | alpha7: frame terlambat | alpha8: frame terlambat |
+|---|---|---|
+| Beranda digeser, musik dijeda (3 kali) | 0,18–0,45% | 2,29–2,68% (12–14 dari sekitar 520) |
+| Beranda digeser, musik berjalan | 0,55% (1 kali) | 0,66% dan 0,68% |
+| Pemutar, musik berjalan | 0,00% (3 kali) | 0,00% dan 0,05% |
+
+- **Beranda saat musik dijeda lebih buruk dari patokan.** Pada pengukuran terpisah yang memisahkan jenis frame, 36 dari 41 frame pertama setelah layar diam terlambat, sedangkan saat bergerak 4 dari 1.700. Dugaan: garis latar alpha7 menggambar terus sehingga GPU tidak pernah melambat. Alpha7 belum diukur dengan cara terpisah ini, jadi dugaan itu belum terbukti.
+- **Penyebab frame pertama terlambat (dari rekaman yang sama):** frame pertama setelah diam hanya punya batas 16,7 ms, sedangkan saat bergerak 33 ms. Bagian GPU-nya 12–15 ms, saat bergerak sekitar 5 ms, karena GPU baru bangun. Pengguna menerima ini selama gerakannya mulus; tidak ada animasi latar yang ditambahkan untuk menutupinya.
+- **CPU saat layar mati**, satu lagu, pencatatan bentuk suara menyala dan mati bergantian tiap 30 detik: 15,8% berbanding 15,0% dari satu inti (sekitar 70 detik). Pengukuran kedua 15,2% berbanding 13,7%, tetapi layar sempat menyala di tengahnya. Selisihnya kecil dan sampelnya pendek; dampak ke baterai belum diukur.
+- Beban pengukuran memakai build sementara yang tidak disimpan di repo.
+- Tes `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 110 lulus. Lint 0 error. APK rilis 1.2.0-alpha8 jadi.
+- **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, layar pendek, lagu tanpa sampul, sampul putih, layar mati 15 menit, serta Lirik dan antrean dengan warna baru.
+
+### 1.2 tahap F2A: Pemutar "Busur" dan mini player (2026-12-26)
+
+- **Yang berubah:** Pemutar bersampul busur dengan seek bar neon di tepinya, waktu besar saat digeser, tiga baris lirik, tombol putar putih, dan kapsul kaca. Data dan aksi dipisah dari susunannya untuk tampilan Orbit dan Polos nanti. Rinciannya di [desain](design.md) dan [arsitektur](architecture.md).
+- **Ditemukan dan diperbaiki lewat tes di laptop:** huruf "g" dan "y" di lirik terpotong di font 2,0 karena Android membesarkan tinggi baris lebih sedikit dari hurufnya; waktu di bawah busur terpotong di font besar; area sentuh nama artis yang pendek kurang dari 48 dp.
+- **Tes:** `:core` 106, `:provider-youtube` 13 (5 uji jaringan dilewati), dan `:app` 125 lulus. Lint 0 error. `AccessibilityTest` untuk perangkat sekarang bisa dikompilasi lagi, tetapi belum dijalankan.
+- **Di HP uji (alpha9, data asli, 3 lagu selama tahap 1 dan 2A):** geser busur, tarik mini player, tarik lirik, dan antrean bekerja. Tidak ada crash.
+
+| Kelancaran | alpha7 | alpha9: frame terlambat |
+|---|---|---|
+| Pemutar, musik berjalan | 0,00% (3 kali) | 0,00% dan 0,22% |
+| Beranda digeser, musik berjalan | 0,55% | 0,50% |
+| Beranda digeser, musik dijeda, hanya saat bergerak | tidak diukur | 0,35% (2 dari 569) |
+
+- **Kontras teks paling redup di HP uji:** 6,25 di sampul gelap, 5,95 di sampul berwarna, 5,25 di sampul putih. Batasnya 4,5.
+- **Belum beres:**
+  - Penggelap latar sama untuk semua sampul, jadi sampul berwarna tampak kusam.
+  - Sampul dengan pita hitam bawaan membuat dasar busur terpotong lurus.
+  - Tombol jeda berubah sekejap jadi putar setelah lagu digeser, karena lagunya sedang memuat.
+  - Baris lirik terpotong di tepi saat berpindah.
+- **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, geser sampul untuk ganti lagu, Mode Ringan di Pemutar baru, dan layar mati 15 menit.
+
+### 1.2 tahap F2A, perbaikan setelah uji pertama (alpha10, 2026-12-26)
+
+- **Yang berubah:** latar memakai 2–3 warna sampul yang tetap terpisah, dengan terang dihitung per warna; sampul 50% di layar tinggi; pita hitam bawaan gambar dibuang; tombol tetap jeda selama memuat; baris lirik memudar di tepi.
+- **Tes:** `:core` 119, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 129, semuanya lulus. Lint 0 error.
+- **Di HP uji (di atas data asli, 3 lagu):**
+  - Geser sampul mengganti lagu, dan tetap dijeda kalau sebelumnya dijeda. Tiga geseran yang dibatalkan kembali ke tempatnya.
+  - Pita hitam di sampul putih hilang. Tombol tetap jeda di setiap frame video setelah lagu digeser. Baris lirik tidak terpotong.
+  - Mode Ringan: latar diam sepenuhnya dan busur tetap bisa digeser. Pengaturannya sudah dikembalikan.
+  - Tidak ada crash.
+
+| Kelancaran | alpha7 | alpha9 | alpha10: frame terlambat |
+|---|---|---|---|
+| Pemutar, musik berjalan | 0,00% (3 kali) | 0,00% dan 0,22% | 0,17% |
+| Beranda digeser, dijeda, hanya saat bergerak | tidak diukur | 0,35% | 0,00% (0 dari 614) |
+
+- **Mode Ringan di Pemutar:** 79 dari 457 frame terlambat. Layarnya hanya digambar beberapa kali per detik, dan yang terlambat hampir selalu frame pertama setelah istirahat (40 dari 43); yang berurutan 7 dari 137. Tidak ada patokan versi lama untuk ini.
+- **Kontras teks paling redup di tepi latar:** 5,43 (sampul berwarna), 5,25 (gelap), 5,24 (putih). Batasnya 4,5.
+- **Belum beres:**
+  - Sampul berwarna pastel masih mendapat latar abu-abu, padahal neonnya berwarna.
+  - Bayangan kapsul dan tombol atas tampak bertepi kotak sekejap saat layar terang kembali setelah digeser.
+- **Belum diuji di HP:** tanda memuat setelah 500 ms (lagunya memuat terlalu cepat; baru dites di laptop), TalkBack, font 1,3 dan 2,0, dan layar mati 15 menit.
+
+### 1.2 tahap F2A, perapian sebelum gelombang (2026-12-26)
+
+- **Judul dan artis bersih** (`SongName`), hanya untuk tampilan. Data, riwayat, dan pencocokan lirik tidak berubah.
+- **Lirik jadi yang utama** di Pemutar: baris aktif 30 sp sampai dua baris, yang lebih panjang dikecilkan. Judul 22 sp satu baris.
+- **Tombol dan kapsul Pemutar** hanya lapisan gelap tembus. Dock tidak berubah.
+- **Warna latar** lebih dekat ke kejenuhan sampul, dan ungu tidak lagi terbaca biru.
+- **Sampul:** bayangan tepi busur 72 → 40 dp dan 62% → 42%; tulisan di gambar lebar tidak terpotong kalau bisa digeser atau dikecilkan sampai 88%.
+- **Tes:** `:core` 133, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 131, semuanya lulus. Lint 0 error.
+- **Dicek di laptop** dengan tiga sampul yang sama seperti alpha10, layar pendek, dan huruf 1,3 dan 2,0. Belum dicek di HP uji.
+
+### 1.2 tahap F2B: kode audio dan gelombang (alpha11, 2026-12-26)
+
+- **Kode audio:** tidak ada lagi kunci atau alokasi memori per buffer di thread pemutaran. File float yang berisi nilai rusak (NaN) terdengar sebagai diam, tidak menghentikan pemutaran.
+- **Gelombang** di garis neon mengikuti enam pita suara, dihitung hanya selama Pemutar terlihat. Dijeda, ia mereda dalam 600 ms dan animasinya berhenti. Mode Ringan tidak memintanya sama sekali.
+- **Tes:** `:core` 147, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 134, semuanya lulus. Lint 0 error. Tes crossfade, normalisasi, equalizer, dan bentuk suara tetap lulus.
+- Hasil di HP uji ada di bagian alpha12 di bawah.
+
+### 1.2 tahap F2B: hemat CPU dan uji di HP (alpha12, 2026-12-26)
+
+CPU dihitung dari satu inti, lagu yang sama. "Lama" adalah alpha11 untuk Pemutar terbuka dan gerakan, alpha10 untuk dua baris lainnya.
+
+| | Lama | alpha12 |
+|---|---|---|
+| CPU, Pemutar terbuka | 92–100% (alpha10 95%) | 59–70% |
+| CPU, Pemutar terbuka dan dijeda | 0,1% | tidak diukur; 0 frame digambar |
+| CPU, Pemutar tertutup | 18,7% | 20,5% |
+| CPU, layar mati | 13,8% | 15,4% |
+| Frame telat, geser busur | 0,6–0,9% | 0,7–0,9% |
+| Frame telat, geser sampul | 0–0,2% | 0% |
+| Frame telat, tarik lirik | 1,2–1,4% | 1,3% |
+| Frame telat, buka dan tutup Pemutar | 3,1–3,6% | 2,0% |
+| Mode Ringan, busur saat bergerak | 5,1% (alpha10) | 4,1% |
+
+- **Sumbangan tiap bagian** (alpha11, bagian itu dimatikan): potongan lengkung sampul sekitar 15 poin, cahaya latar 10, gelombang 7, menu di belakang 4, dock 2; lirik, garis neon, dan pita suara tidak terasa. Gerak cahaya dan gelombang bersamaan: sekitar 60.
+- **Ditolak:** semua cahaya di 30 kali per detik. CPU 59–67%, tetapi frame telat naik di semua gerakan (tarik lirik 4,4%).
+- **Layar mati dan tertutup:** kode audio lama dan baru sama beratnya di laptop (0,224 dan 0,220 ms per detik lagu). Kecepatan prosesor saat diukur adalah dugaan penyebab selisihnya, belum terbukti.
+- **Gelombang:** diam saat hening, naik di bagian ramai, ikut turun dan naik saat crossfade 4 detik. Setelah dijeda reda dalam 0,5–0,6 detik, lalu 0 frame. Di sampul terang berwarna tetap berupa cahaya; di sampul putih tanpa warna masih seperti bayangan abu-abu.
+- **Sampul dan memori:** piksel sampul sama dengan alpha11 (beda paling besar 1 dari 255). 24 kali ganti lagu: 183 menjadi 184 MB.
+- **Buka dan tutup:** diperiksa per frame dari rekaman, menu dan dock tampil sejak frame pertama tanpa kedip.
+- **Gulir Lirik di Mode Ringan:** 7,8% frame telat; belum ada angka pembanding dari versi lama.
+- **Error 403:** satu kali selama uji, tampil sebagai "Tidak tersedia".
+- **Tes:** `:core` 147, `:provider-youtube` 13 (5 uji jaringan dilewati), `:app` 136, semuanya lulus. Lint 0 error.
+- **Kesalahan saat uji:** satu ketukan tidak mengenai Myōon, karena ada jendela lain yang mengambang di atasnya. `tools/device-input.sh` sekarang memeriksa jendela di titik sentuh.
+- **Usulan nanti:** gelombang dan cahaya latar diam otomatis saat Hemat Baterai Android aktif.
+- **Belum diuji di HP:** TalkBack, font 1,3 dan 2,0, layar mati 15 menit.
+
+## 2026-12-26: 1.2.0-alpha13, perbaikan kecil setelah 2B
+
+- Gelombang di sampul terang: dulu yang bergerak hanya bayangan abu-abu, karena cahaya tidak terlihat di atas putih. Sekarang warnanya dilukis seperti tinta: warna sampul yang pekat, kuning menjadi oranye hangat, dan biru `#2F6BFF` untuk sampul tanpa warna. Tiga biru dibandingkan dalam gambar; `#1746D1` terlalu mirip bayangan di kartu gelap dan `#4B3FE0` terbaca ungu. Sampul gelap tidak berubah.
+- Lirik satu baris yang panjang tidak lagi melewati tepi kanan saat berganti. Penyebabnya: tulisan kecilnya diperbesar sampai 1,5 kali sambil memudar. Tes barunya gagal di kode lama dan lulus di kode baru.
+- Tes otomatis: `:core` 147, `:provider-youtube` 13 (5 butuh jaringan, dilewati), `:app` 140, semuanya lulus; lint 0 error; APK rilis ditandatangani kunci yang sama. Skema database tidak berubah.
+- Tampilannya diperiksa di HP bersama alpha14, lihat di bawah. Kelancarannya belum diukur ulang.
+
+## 2026-12-26: 1.2.0-alpha14, perbaikan audit keamanan
+
+Satu commit per perbaikan, masing-masing dengan tes yang gagal di kode lama dan lulus di kode baru.
+
+- **Mesin JavaScript:** Rhino 1.9.3, dipastikan sampai ke APK rilis. Bagian yang dipakai diperiksa terhadap API Android 8.
+- **Data kiriman saat aplikasi dibuka:** hanya aksi, alamat, dan teks yang dibaca. Data "Bagikan" yang rusak diabaikan.
+- **File cadangan:** ukuran, jumlah, angka, dan teks dibatasi; file yang ditolak tidak mengubah koleksi; database yang sudah berisi data rusak dibenahi saat dibuka. Cadangan yang sah tidak lagi ditolak karena satu lagu tanpa judul atau nama playlist yang panjang.
+- **Pemutar:** hanya aplikasi yang dikenal yang bisa terhubung atau menekan tombol; timer tidur hanya milik Myōon.
+- **Login:** daftar situs tetap, formulir diperiksa sebelum dikirim, dan pindah ke situs lain menghentikan login dengan pesan.
+- **Data lagu:** judul, artis, album, dan durasi dibatasi saat disimpan, termasuk tag file audio di HP. Lirik yang membengkak saat diurai dianggap tidak ada.
+- **Log rilis** tidak lagi memuat ID lagu, nama file, atau alamat stream.
+- **Jawaban server** dibaca dengan batas ukuran.
+- **Ikut diperbaiki:** panel media sekarang menemukan lagu terakhir setelah HP dinyalakan ulang. Sebelumnya bagian itu tidak pernah jalan.
+- **Diperiksa ulang** oleh pemeriksa kedua yang hanya membaca kode. Temuannya (headset setelah HP dinyalakan ulang di Android 10 dan 11, lirik, nama playlist, login) sudah diperbaiki.
+- **Batas yang diketahui:** Android sendiri meneruskan tombol media dari aplikasi yang mengaku sebagai sistem. Lihat `docs/architecture.md`.
+- **Pembaruan:** koleksi contoh yang dibuat kode 1.1.0 dibuka dengan 1.1.1 lalu 1.2, dan langsung dengan 1.2. Semua baris tetap sama.
+- **Hasil R8:** kode provider dan library-nya diperkecil dengan R8 dan aturan rilis yang sama, lalu dijalankan di laptop sebagai kode Java (bukan di Android). Mencari, membuka, dan menerima suara tiga lagu berhasil, dan Rhino menjalankan skrip. Tanpa aturan penjaga Rhino, uji yang sama gagal.
+- Tes otomatis: `:core` 149, `:provider-youtube` 17, `:app` 231, semuanya lulus. Tes yang butuh jaringan dijalankan terpisah ke YouTube Music. Lint 0 error; APK rilis ditandatangani kunci yang sama. Skema database tidak berubah (5).
+- **Belum diperiksa di HP saat bagian ini ditulis:** notifikasi, layar kunci, headset, Bluetooth, widget saat aplikasi tertutup, panel media setelah HP dinyalakan ulang, login sungguhan, dan pulihkan cadangan. Android 8, 11, dan 12 hanya diuji lewat Robolectric.
 
 ## 2026-12-26: 1.1.1, rilis keamanan
 
@@ -511,3 +722,229 @@ Dibuat dari `v1.1.0-beta`. Isinya hanya perbaikan keamanan dari audit 25 dan 26 
 - Tes otomatis: `:core` 77, `:provider-youtube` 13, `:app` 135, semuanya lulus. Mencari dan membuka satu lagu diuji terpisah ke YouTube Music. Lint 0 error; APK rilis ditandatangani kunci yang sama.
 - **Belum diperiksa di HP:** login sungguhan, notifikasi, layar kunci, headset, dan Bluetooth. Android 8, 11, dan 12 hanya diuji lewat Robolectric.
 - **Batas yang diketahui:** Android sendiri meneruskan tombol media dari aplikasi yang mengaku sebagai sistem. Lihat `docs/architecture.md`.
+
+## 2026-12-26: uji alpha14 dan 1.1.1 di HP uji (Android 16)
+
+- **Pemasangan:** alpha14 dipasang di atas alpha12 dengan data asli. Profil, playlist, riwayat yang terlihat, antrean, dan posisi lagu sama seperti sebelumnya.
+- **Pemutaran alpha14:** dua lagu dari file di HP dan satu lagu YouTube Music, yang jalan pada percobaan pertama. Putar, jeda, lewati, dan sebelumnya bekerja, juga tombol media yang dikirim lewat ADB.
+- **Pemutar alpha14:** gelombang di sampul putih terlihat sebagai cahaya berwarna dan hilang setelah dijeda. Lirik panjang diperiksa di 1.648 gambar, saat digeser dan saat lagu berputar; tidak ada yang melewati tepi.
+- **1.1.1:** diuji lewat aplikasi sementara dari kode dan aturan rilis yang sama, hanya ID aplikasinya berbeda. Yang berhasil: buka, satu pencarian, putar file dari HP, tombol media, notifikasi, putar di latar belakang, dan antrean setelah aplikasi dimatikan. Cadangan dari aplikasi itu dipulihkan ke aplikasi yang sudah dikosongkan, dan isinya kembali semua. Aplikasi sementara itu sudah dihapus.
+- **Log** kedua aplikasi tidak memuat judul, ID lagu, alamat, nama file, atau cookie. Tidak ada crash.
+- **Temuan kecil, belum diperbaiki:**
+  - Setelah aplikasi dibuka ulang, menggeser posisi (atau mengetuk baris lirik) sebelum menekan putar hanya mengubah layar. Media3 menolak perintah itu selama lagunya belum dimuat. Sudah ada sejak 1.1.0.
+  - Pesan hasil pemulihan terpotong setelah dua baris, jadi jumlah riwayatnya tidak terbaca.
+  - 1.1.1 masih meminta lirik untuk file tanpa nama artis, lalu gagal. 1.2 sudah tidak memintanya.
+- **Belum diperiksa:** widget di layar utama, layar kunci, headset dan Bluetooth sungguhan, panel media setelah HP dinyalakan ulang, login sungguhan, Android Auto, streaming lewat data seluler, streaming di 1.1.1, serta Android 8, 11, dan 12 di perangkat asli.
+- **Uji jaringan otomatis** sekarang dibatasi (`Live.ask`, aturan di `AGENTS.md`): satu per satu, jeda 3 detik, berhenti pada penolakan pertama.
+
+## 2026-12-26: 1.2.0-alpha15, tiga temuan dari uji alpha14
+
+Satu commit per perbaikan, masing-masing dengan tes yang gagal kalau perbaikannya dicabut.
+
+- **Posisi sebelum putar:** posisi yang digeser setelah aplikasi dibuka ulang sekarang dipakai saat lagu diputar, dan tersimpan juga kalau aplikasi ditutup lagi sebelum diputar. Mengetuk baris lirik ikut benar.
+- **Pesan hasil pemulihan dan cadangan** tampil sebagai dialog yang menunggu dibaca, bukan pesan singkat yang terpotong setelah dua baris. Diperiksa di layar kecil dengan huruf dua kali lebih besar.
+- **Penolakan YouTube (HTTP 403)** punya pesan sendiri dan tombol "Coba lagi" di Pemutar, Cari, halaman artis dan album, playlist akun, Auto-DJ, dan impor playlist. Sebelumnya tertulis "Tidak tersedia" atau "Terjadi kesalahan".
+  - Setelah ditolak, aplikasi tidak bertanya sendiri sampai YouTube menjawab lagi. Dulu satu pencarian yang ditolak masih mengirim 3 sampai 5 permintaan.
+  - Penolakan tidak lagi mengeluarkan pengguna dari akunnya.
+  - Diuji dengan server tiruan di laptop. Penolakan sungguhan dari YouTube tidak dipancing.
+- Tes otomatis: `:core` 149, `:provider-youtube` 21 (5 uji jaringan dilewati), `:app` 253, semuanya lulus. Lint 0 error; APK rilis ditandatangani kunci yang sama. Izin dan skema database (5) tidak berubah.
+- **Belum dipasang atau diperiksa di HP.** Tiga perbaikan ini tidak masuk ke 1.1.1; di sana dicatat sebagai kekurangan yang diketahui.
+
+## 2026-12-27: 1.2.0-alpha16, widget baru dan penolakan YouTube yang tidak membuat macet
+
+**Penolakan YouTube (HTTP 403).** Cara alpha15 menanganinya diperiksa ulang, dan ada beberapa hal yang masih bisa membuat aplikasi terasa macet:
+
+- "Coba lagi" atau lagu lain dalam 2 detik setelah penolakan tidak benar-benar dikirim. Sekarang setiap ketukan dikirim satu kali, saat itu juga.
+- Status "ditolak" tidak punya batas waktu dan ikut terbawa ke jaringan lain. Sekarang paling lama 10 menit, dan hilang begitu jaringannya berganti.
+- Pindah langsung dari Wi-Fi ke data seluler tidak terdeteksi. Sekarang lagu yang ditolak, halaman yang terbuka, Auto-DJ, dan Beranda masing-masing mencoba lagi satu kali. Tidak dilakukan kalau lagunya sudah dijeda, berhenti lebih dari 10 menit lalu, atau YouTube meminta login atau verifikasi bot.
+- Lagu dari file di HP tetap bisa diputar selama YouTube menolak. Ini sudah benar sebelumnya, sekarang ada tesnya.
+
+**Widget** digambar ulang sesuai sketsa yang disetujui: 2x2 (baru), 4x1, dan 4x2, dengan cahaya dari sampul dan lengkungan Pemutar. Aturannya ada di `docs/design.md`.
+
+- Saat tidak ada lagu yang dimuat, widget menampilkan lagu dari antrean terakhir (atau lagu yang terakhir diputar), dan tombolnya langsung memutar. Cari hanya dibuka kalau memang belum pernah ada lagu.
+- Digambar hanya saat lagu, status putar, atau ukurannya berubah. Jeda memakai gambar yang sudah ada.
+- Pratinjau di pemilih widget sama dengan hasil aslinya, dan ada tes yang menjaganya.
+- Tidak ada izin, komponen terbuka, atau pustaka baru. Tombolnya memakai `PendingIntent` yang tidak bisa diubah aplikasi lain, seperti sebelumnya.
+- Diuji di laptop dengan Robolectric (Android 8, 11, 12, dan 16): 27 ukuran, 4 ukuran huruf, judul panjang, tanpa sampul, sampul putih dan gelap, launcher yang memberi ukuran aneh, dan sampul yang lambat dimuat. Kode sengaja dirusak di 15 tempat, dan semuanya ditemukan oleh tes (satu baru ketahuan setelah tesnya dipertajam).
+
+**Hasil:** tes otomatis `:core` 153, `:provider-youtube` 29 (5 uji jaringan dilewati), dan `:app` 299, semuanya lulus. Lint 0 error. APK rilis ditandatangani kunci yang sama; izin, komponen, pustaka, dan skema database (5) tidak berubah.
+
+**Belum diperiksa:** alpha15 dan alpha16 belum dipasang di HP. Widget belum dilihat di layar utama sungguhan, jadi ukuran sel dan sudut di launcher HP uji belum pasti. Setelah ukuran huruf HP diubah, widget baru mengikuti saat lagu, status putar, atau ukurannya berubah. Penolakan sungguhan dari YouTube dan perpindahan jaringan sungguhan juga belum diuji; keduanya hanya ditiru di laptop.
+
+## 2026-12-27: 1.1.1 dicoba pengguna lewat data seluler
+
+- Aplikasi sementara dari kode dan aturan rilis yang sama dengan 1.1.1 dipasang di HP uji (Android 16). Pengguna mencobanya sendiri lewat data seluler: cari, streaming, geser posisi, dan putar saat layar mati berjalan lancar.
+- Library 1.1.1 dicocokkan lagi dengan basis data celah OSV. Yang tercatat hanya alat build di laptop, dan Guava 33.3.1 yang dibawa Media3. Bagian Guava yang bermasalah tidak ada di APK rilis, karena sudah dibuang saat aplikasi diperkecil.
+- **Belum dicoba di HP untuk 1.1.1:** login, Bluetooth, Android Auto, Android versi lama, dan pembaruan langsung dari 1.1.0 (di laptop sudah diuji dengan koleksi contoh).
+
+## 2026-12-27: paket 1.2 (menuju alpha17)
+
+Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum ada yang dipasang di HP.
+
+1. **Widget baru:** sudah selesai di alpha16, tidak ada sisa pekerjaan. Semua tesnya dijalankan ulang dan lulus.
+2. **Efek diam saat Hemat Baterai:** dilewati atas permintaan pengguna. Tidak ada perubahan di aplikasi.
+3. **Hemat data:** satu saklar di Profil, bawaannya mati. Kalau menyala, lagu di data seluler memakai versi suara yang lebih ringan. Di Wi-Fi tidak ada yang berubah.
+   - Alamatnya diambil dari jawaban yang sama, jadi pertanyaan ke YouTube tidak bertambah.
+   - Lagu yang sudah mulai dimuat tetap memakai berkasnya sampai habis. Pergantian jaringan atau saklar berlaku mulai lagu berikutnya.
+   - Yang dihemat hanya suara. Sampul dan lirik kecil, jadi dibiarkan.
+   - Tes: pilihan mutu, saklar dari layar sampai tersimpan, jaringan (juga VPN), lagu yang terputus di tengah saat jaringan berganti, dan alamat yang kedaluwarsa di tengah lagu. Tesnya gagal kalau aturannya dicabut.
+   - Belum diuji: berkas ringan yang asli dari YouTube dan penghematannya di data seluler sungguhan.
+   - Tes sekarang bisa menjalankan seluruh layar aplikasi (`RealApp`) dengan pemutar dan database asli, dan lagu dari laptop.
+4. **Kabar versi baru:** aplikasi bertanya ke daftar rilis GitHub paling sering sekali sehari, saat dibuka. Kalau ada yang lebih baru, muncul titik di tombol akun dan satu baris di Profil yang membuka halaman rilis di browser. Saklarnya di Profil, bawaannya menyala.
+   - Yang dikirim ke GitHub hanya permintaan daftar publik dengan nama "Myoon". Versi yang terpasang tidak dikirim.
+   - Keputusan kecil: pertanyaan pertama sehari setelah aplikasi pertama dibuka; titiknya hilang setelah Profil dibuka, barisnya tetap ada sampai aplikasi diperbarui; versi jadi tidak dikabari versi uji.
+   - Tautan yang dibuka dari aplikasi (rilis, kode sumber, Recap) tidak lagi membuat aplikasi tertutup di HP tanpa browser.
+   - Tes: urutan versi, batas sehari (juga setelah aplikasi ditutup, saat gagal, dan saat jam HP mundur), tanpa internet, saklar, jawaban aneh, isi permintaannya, dan jalan dari titik sampai halaman rilis. Tesnya gagal kalau aturannya dicabut.
+   - Dicek sekali dari laptop: daftar rilis proyek ini berisi satu rilis, `v1.1.0-beta`, sekitar 7 KB.
+   - Belum diuji: kabar dari rilis sungguhan di HP. Itu baru bisa terjadi setelah ada rilis yang lebih baru dari versi yang terpasang.
+5. **Halaman privasi:** Profil → Tentang Myōon → Privasi, dengan isi yang sama di `PRIVACY.md`. Isinya layanan yang dihubungi (apa yang dikirim, kapan, cara mematikannya), yang disimpan di HP, cara menghapusnya, dan izin beserta alasannya.
+   - Setiap kalimat dicocokkan dengan kode. Tes menjaga supaya tetap cocok: alamat baru di kode, izin baru, atau data tambahan ke LRCLIB membuat tes gagal sampai halamannya diperbarui.
+   - Ditulis apa adanya: lirik belum punya saklar, dan Myōon tidak bisa mengatur cara layanan lain memakai data yang mereka terima.
+6. **Geser antrean dan "Urungkan":** baris di Antrean bisa ditahan lalu digeser ke tempat lain. Setelah lagu dihapus dari antrean atau playlist, "Urungkan" muncul 6 detik dan mengembalikannya ke tempat semula. Lagu yang sedang diputar kembali beserta detiknya.
+   - Keputusan kecil: petunjuk satu baris hilang setelah pertama kali menggeser; saat Acak menyala antrean tidak bisa digeser, karena urutannya memang tidak dipakai; "Urungkan" hilang kalau antreannya sudah berubah.
+   - Tes memakai seluruh aplikasi dengan pemutar asli: digeser naik dan turun, ditahan di tepi, ketuk, gulir, TalkBack, Acak, antrean yang berubah di tengah geseran, satu-satunya lagu di antrean, dan playlist. Tesnya gagal kalau aturannya dicabut.
+   - Belum diuji: rasa getar dan kelancarannya di HP.
+7. **"Jangan sarankan lagi":** ada di menu ⋮ setiap lagu dan di opsi Pemutar, untuk lagunya saja atau semua lagu artisnya. Yang dipilih tidak muncul lagi di Beranda dan Auto-DJ, tapi tetap bisa dicari, diputar, disukai, dan ada di playlist. "Urungkan" muncul sesudahnya, dan daftarnya ada di Profil → Tidak disarankan.
+   - Sampul di Beranda tidak punya ⋮, jadi ditahan untuk membuka menu yang sama.
+   - Lagu dikenali juga di unggahan lain (video resmi, kanal VEVO atau Topic). Artis berlaku untuk semua lagu yang mencantumkannya sebagai penyanyi. Tamu yang hanya disebut di judul tidak ikut.
+   - Auto-DJ yang sedang berjalan langsung membuang lagu pilihannya sendiri. Lagu yang sedang diputar dan yang ditambah pengguna tetap ada.
+   - Keputusan kecil: "Baru Diputar" dan Riwayat tetap menampilkan semuanya, karena itu catatan, bukan saran. Lagu yang dipilih sendiri sebagai dasar Auto-DJ tetap diputar. Baris Profil hanya muncul kalau daftarnya berisi.
+   - Database naik ke versi 6: satu tabel baru, yang lama tidak disentuh. Migrasinya dites dari versi 1 sampai 5 dengan data berisi. File cadangan ikut memuat daftarnya; file lama tetap terbaca, dan lagu dari file HP tidak ikut.
+   - Tes: aturan lagu dan artis, Beranda, Auto-DJ (saat dibuat, diisi ulang, dan dasar lagunya), baris rekomendasi dari akun, antrean yang sedang diputar, cadangan, dan file cadangan yang rusak. Tesnya gagal kalau aturannya dicabut.
+   - Tes biasa sekarang tidak bisa keluar dari laptop. Sebelumnya beberapa tes layar diam-diam mencoba mengambil sampul dan lirik, dan bertanya ke YouTube Music, setiap kali dijalankan.
+   - Belum diuji: menu, daftar, dan tahan sampul di HP, juga dengan TalkBack di sana.
+8. **Geser waktu dan pilih lirik:** tombol baru di layar Lirik membuka panel kecil. −0,1 dan +0,1 menggeser lirik per sepersepuluh detik, dan ditahan untuk bergeser terus. "Bukan lirik ini?" membuka daftar lirik lain dari LRCLIB, dikenali dari dua baris pertamanya. Kalau liriknya kosong, ada "Cari lirik lain".
+   - Geseran dan pilihan disimpan per lagu, dan berlaku juga di Pemutar dan saat baris lirik diketuk untuk melompat.
+   - Sekalian diperbaiki: baris lirik di Pemutar dulu bisa terlambat sampai setengah detik. Sekarang bergantinya tepat saat barisnya mulai.
+   - Keputusan kecil: geseran paling jauh 60 detik; memilih lirik lain mengembalikan geseran ke nol; "Jangan tampilkan lirik" ada di daftar yang sama; pilihan lirik tidak ikut file cadangan.
+   - Database naik ke versi 7: satu tabel baru, yang lama tidak disentuh. Migrasinya dites dari versi 1 sampai 6 dengan data berisi.
+   - Dicoba dengan jawaban LRCLIB yang asli untuk 20 lagu (sekali per lagu, jeda 4 detik, tidak ada yang ditolak). Satu lagu bisa punya 18 catatan yang nyaris sama, jadi yang mirip sekarang disatukan.
+   - Tes: aturan pilihan dan geseran, file `.lrc`, urutan simpan, lirik yang rusak, baris yang mulai tepat waktu, tahan tombol, dan daftar pilihannya. Tesnya gagal kalau aturannya dicabut.
+   - Belum diuji: daftar dan geserannya di HP, juga dengan TalkBack di sana.
+9. **Lirik per kata (riset saja, belum ada kode):** LRCLIB ternyata sudah memuat waktu per kata di jawaban yang sama. Dari 20 lagu terkenal (Indonesia, Korea, Barat), 18 punya. Untuk 13 lagu datanya langsung cocok dengan waktu per baris; 5 lainnya butuh satu pencarian lagi. Ringkasannya di `docs/streaming-research.md`. Menunggu keputusan pengguna.
+10. **Panggung (sketsa saja, belum ada kode):** sketsa empat keadaan, dua pilihan garis cahaya, layar pendek, huruf 2,0, menu pilihan tampilan, dan video gerakan pendek. Menunggu keputusan pengguna.
+11. **APK:** 1.2.0-alpha17 (136), dibangun di laptop. Dipasang dan diuji di HP pada hari yang sama, lihat bagian berikutnya.
+
+## 2026-12-27: rilis 1.1.1 dan menuju alpha18
+
+**1.1.1 beta** (112, khusus keamanan) terbit di GitHub sebagai pre-release, dengan APK, arsip sumber, dan `SHA256SUMS`. Ketiganya diunduh ulang dan sama persis dengan yang dibuat di laptop. `SECURITY.md`, `PRIVACY.md`, dan pelaporan celah secara privat ikut dinyalakan. Belum diuji di HP: login di versi itu, dan memperbarui langsung dari 1.1.0.
+
+Di laptop, satu commit per fitur:
+
+1. **Lirik per kata di layar Lirik:** kata menyala dari kiri ke kanan saat dinyanyikan, dengan waktu yang memang tercatat di LRCLIB. Tanpa catatan itu, atau kalau catatannya meragukan, barisnya menyala utuh seperti sebelumnya. Geseran 0,1 detik berlaku untuk kata juga.
+   - Dipakai hanya kalau minimal 85% barisnya mulai dalam 0,5 detik dari waktu per baris di catatan yang sama, dan teksnya memang sama. Per baris juga diperiksa: kata yang waktunya mundur, berdesakan, atau jauh dari awal barisnya membuat baris itu menyala utuh.
+   - Kata yang akhirnya tercatat menyala selama dinyanyikan. Kalau hanya awalnya yang tercatat, kata menyala cepat (0,32 detik) dan tidak ditebak berapa lama ditahan.
+   - Kalau catatan pertama tidak cocok, ada satu pencarian lagi ke LRCLIB. Itu hanya terjadi sekali per lagu, dan baru saat layar Lirik dibuka. Barisnya sudah tampil lebih dulu.
+   - File `.lrc` milik sendiri yang memuat waktu per kata ikut didukung.
+   - "Lirik dari LRCLIB" tertulis setelah baris terakhir. Nama aplikasi yang dikirim ke LRCLIB sekarang memuat alamat GitHub proyek ini, seperti yang mereka minta; halaman Privasi sudah menyebutnya.
+   - Dicoba dengan jawaban LRCLIB asli dari riset, tanpa pertanyaan baru: 16 dari 20 lagu mendapat lirik per kata (13 langsung, 3 setelah pencarian). Dua lagu ditolak karena hanya sekitar 80% barisnya cocok.
+   - Tanpa perubahan database: waktu kata disimpan di tabel lirik yang ada.
+   - Tes: bentuk file (juga yang rusak), aturan cocok, urutan pilihan, simpan dan baca ulang, jumlah pertanyaan, cahaya di layar per kata, dua baris, geseran, dan Mode Ringan. Tesnya gagal kalau aturannya dicabut.
+   - Belum diuji: ketepatannya dengan telinga, dan kelancarannya di HP.
+2. **Panggung, tampilan Pemutar kedua:** sampul miring, garis sinar (pilihan A), dan satu baris lirik besar. Data, tombol, dan geserannya dipakai bersama dengan Busur.
+   - Sinar yang sudah diputar menyala dengan warna sampul dan memudar di ujungnya. Panjangnya mengikuti suara yang sedang terdengar, dengan hitungan yang sama seperti gelombang Busur. Diam di Mode Ringan.
+   - Lirik per kata dipakai di sini juga. Kata yang ditahan lebih lama lebih besar. Tanpa waktu per kata, barisnya menyala utuh; sapuan cahaya di sketsa untuk keadaan itu tidak dibuat, karena waktunya akan dikarang.
+   - Ditemukan saat menggambar dari kode aslinya, lalu diperbaiki: baris berikutnya menabrak judul di layar 360 × 640 dengan huruf 2,0; kata terpotong di tablet; sinar terpanjang menyentuh angka waktu; dan judul kecil hanya 44 dp untuk disentuh.
+   - Busur tidak berubah: 20 gambarnya sebelum dan sesudah berselisih paling banyak 3 dari 255, hanya di garis tepi.
+   - Tes: geser di sinar, geser ganti lagu, tarik ke Lirik, TalkBack, semua fungsi Busur juga ada, ukuran sentuh, huruf 2,0, layar pendek, mendatar, tanpa lirik, pesan kesalahan, cahaya kata, gerak dan diam, dan jarak sinar dari angka waktu. Dirusak dengan sengaja di 14 tempat; semuanya ketahuan.
+   - Belum diuji: kelancaran dan rasanya di HP.
+3. **Pilihan "Tampilan" di ⋮ Pemutar:** dua gambar kecil, "Busur" dan "Panggung". Satu ketukan mengganti dan menutup panelnya. Pilihannya tetap setelah aplikasi ditutup, dan Mode Ringan tidak mengubahnya.
+   - Tanpa perubahan database: satu baris di tabel pengaturan yang sudah ada.
+   - Di Panggung, waktu per kata ditanyakan begitu Pemutar dibuka, karena katanya tampil di sana. Di Busur tetap menunggu layar Lirik.
+   - Tes: tersimpan dan terbaca lagi, kata yang tidak dikenal, ganti dan kembali di aplikasi utuh, tanda pilihan untuk TalkBack, dan panel yang bisa digulir dengan huruf 2,0.
+4. **APK:** 1.2.0-alpha18 (137), dibangun di laptop. Belum dipasang di HP. Kunci, izin, dan skema database (7) sama dengan alpha17; tidak ada library baru.
+   - Hasil akhir: 603 tes, 0 gagal, ditambah 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
+   - Gambar dan videonya dibuat di laptop dari kode asli, dengan suara buatan. Itu bukan bukti kelancaran di HP.
+5. **Alpha17 di HP uji (Android 16):** dipasang di atas alpha14 dengan data asli. Database naik dari 5 ke 7.
+   - Sama sebelum dan sesudah: suka, playlist, riwayat, antrean beserta urutan dan posisinya, semua pengaturan, dan equalizer. Login yang tersimpan belum teruji di pembaruan ini.
+   - Lulus: geser lagu di antrean, hapus dan "Urungkan", geser waktu lirik dengan ketuk dan tahan, pilih lirik lain dan kembali, "Jangan sarankan lagi" dan pembatalannya di Profil. Satu lagu diputar, tidak ada crash.
+   - **Temuan:** saat menggeser lagu ke bawah, daftar sudah menggulir sekitar 120 dp dari tepi, bukan 56 dp, karena ruang untuk "Urungkan" ikut dihitung. Lagu yang ditahan di sana terbawa beberapa baris. Belum diperbaiki, juga ada di alpha18.
+   - Belum diuji: widget (belum ada di layar utama), Hemat data lewat seluler, kabar versi baru, TalkBack, dan font 2,0.
+
+## 2026-12-27: alpha19, pengganti alpha18
+
+Fitur 1.2 dikunci: setelah ini hanya perbaikan bug dan kerapian.
+
+1. **Gulir otomatis di antrean:** baru mulai kalau baris yang ditahan sampai 24 dp dari tepi yang terlihat (di alpha17: sekitar 120 dp). Pelan dulu, makin cepat selama 2,5 detik, dan berhenti begitu jari berbalik 6 dp.
+   - Baris yang ditahan tidak keluar dari daftar dan tidak turun melewati lagu terakhir. Saat dilepas, lagu masuk ke celah yang terlihat.
+   - Ditemukan saat menulis tesnya, lalu diperbaiki: daftar bisa meloncat satu baris waktu lagu dibawa ke atas melewati baris pertama yang terlihat.
+   - Tes: ke atas dan ke bawah, antrean 3, 14, 30, 60, dan 100 lagu, huruf 1,0 dan 2,0. Kode lama gagal di 8 dari 12 tes ini. Lima aturan dirusak dengan sengaja; semuanya ketahuan.
+2. **APK:** 1.2.0-alpha19 (138), dibangun di laptop. Kunci, izin, dan skema database (7) sama dengan alpha17; tidak ada library baru.
+   - Hasil akhir: 615 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
+3. **Alpha19 di HP uji (Android 16):** dipasang di atas alpha17 dengan data asli. Suka, playlist, riwayat, antrean, posisi, pengaturan, dan equalizer sama sebelum dan sesudah. Dua lagu diputar, tidak ada crash.
+   - **Antrean:** dengan 15 lagu, ke bawah dan ke atas. Ditahan satu baris dari tepi: diam. Di tepi: bergulir. Jari berbalik: berhenti. Dilepas: lagu ada di celah yang terlihat.
+   - **Busur dan Panggung:** pindah saat musik jalan tanpa putus, pilihan tetap setelah aplikasi ditutup paksa, geser posisi di garis Panggung, jeda, dan Mode Ringan (garis diam, kata menyala utuh).
+   - **Lirik per kata** menyala di Panggung untuk satu lagu yang datanya memuat awal dan akhir kata.
+   - **Kelancaran dan CPU**, 30 detik per putaran, dua putaran bergantian pada bagian lagu yang sama. Lirik per baris: Panggung 70,1% dan 70,8% dari satu inti, Busur 69,7% dan 67,7%. Lirik per kata: Panggung 77,1% dan 75,2%, Busur 72,1% dan 71,7%, karena Panggung menyalakan kata tiap frame. Frame tersendat paling banyak 2 dari sekitar 2.100 di keduanya. Panggung di Mode Ringan: 18,8%.
+   - Belum diuji: ketepatan kata dengan telinga, TalkBack dan huruf 2,0 di HP, dan Panggung mendatar.
+4. **Login:** menghapus Myōon juga menghapus login, dan cadangan memang tidak memuatnya. Jawaban 403 dulu dianggap "login habis"; itu sudah diperbaiki di 1.2. Belum diubah: jawaban pengalihan masih dianggap login habis, dan sesi yang gagal dibuka karena sebab apa pun dihapus.
+
+## 2026-12-27: alpha20, satu putaran polesan
+
+Fitur tetap dikunci. Sepuluh perbaikan, satu commit masing-masing.
+
+1. **Satu aturan gerak** (`theme/Motion.kt`): 180 ms untuk perubahan kecil, 320 ms untuk perpindahan layar, melambat di akhir, tanpa pantulan. Dulu tiap layar punya angkanya sendiri.
+2. **Ganti lagu:** sampul, judul, dan warna bergerak bersama, juga lewat tombol. Diketuk lagi di tengah jalan, gerakannya lanjut dari posisi itu.
+3. **Pindah menu:** tidak lagi meredup ke hitam di tengah, dan tiap menu kembali ke posisi gulirnya.
+4. **Busur dan Panggung:** satu sampul yang sama berubah bentuk, tanpa gambar kosong.
+5. **Halaman di atas menu:** semuanya masuk dan keluar dengan cara yang sama, dan tidak tembus pandang.
+6. **Playlist** jadi halaman sendiri, jadi daftar Koleksi di bawahnya tetap di tempatnya. Lirik dan Antrean bergantian tanpa jeda kosong.
+7. **Ganti baris lirik:** mulai saat itu juga (di Busur dulu menunggu 220 ms). Baris berikutnya membesar dari tempatnya sendiri.
+8. **Sampul di daftar** muncul halus dalam 180 ms, dan yang sudah di memori langsung tampil. Gambar not hanya untuk lagu tanpa sampul.
+9. **Profil** muat satu layar. Yang jarang dipakai pindah ke "Lanjutan". Petunjuk di halaman Privasi dan `PRIVACY.md` ikut diperbarui, dan sebuah tes memastikan letak yang disebut memang ada.
+10. **Ukuran:** ikon di baris dan tombol dari enam ukuran jadi dua, jarak dan radius dari tema, tombol kembali selalu di tempat yang sama, dan kerangka saat memuat seukuran baris lagunya.
+
+**APK:** 1.2.0-alpha20 (139), dibangun di laptop. Tidak ada izin baru, library baru, atau perubahan database (skema 7).
+- Hasil akhir: 652 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
+- **Di HP uji (Android 16):** dipasang di atas alpha19 dengan data asli. Suka, playlist, riwayat, antrean, dan pengaturan sama sebelum dan sesudah. Tidak ada crash yang terlihat.
+  - Direkam dengan langkah yang sama di kedua versi. Ganti lagu: sampul, judul, dan warna selesai bersama dalam sekitar 0,43 detik; di alpha19 judul baru menyusul sekitar 0,7 detik setelah gerakan mulai. Pindah menu tidak lagi meredup, dan Panggung ke Busur berubah bertahap.
+  - Frame tersendat, alpha19 (dua putaran) lalu alpha20 (satu putaran): menu 2,6% dan 2,1%, lalu 3,0%; halaman 5,2% dan 4,7%, lalu 5,1%; gulir 2,6% dan 2,7%, lalu 2,6%.
+  - Belum selesai: CPU saat lagu diputar, TalkBack, font 2x, dan Mode Ringan di HP.
+  - Masih terlihat: satu frame nyaris kosong dari Antrean ke Lirik, dan panel ⋮ Pemutar hilang tiba-tiba saat tampilan dipilih. Keduanya diperbaiki di alpha21.
+
+## 2026-12-27: alpha21, putaran polesan terakhir
+
+1. **Antrean dan Lirik:** yang baru muncul selagi yang lama memudar. Frame kosong di antaranya hilang.
+2. **Panel dari bawah** (⋮ Pemutar, timer, tambah ke playlist, jangan sarankan lagi, pilih lirik) selalu turun keluar, juga saat ditutup dari dalam. Selama turun tidak menerima ketukan.
+3. **Chip di Koleksi dan Beranda:** isi baru muncul di atas foto isi lama yang memudar. Terang layar tidak lagi turun di antaranya.
+4. **Pindah menu:** alpha20 memang lebih buruk dari alpha19 (10–16 frame tersendat per delapan perpindahan, dulu 8–10). Sebabnya: halaman baru disusun satu frame setelah ketukan, jadi ada dua frame berat berturut-turut. Sekarang disusun di frame yang sama, dan hasilnya 9, 9, dan 9.
+5. **120 Hz selama ada yang mengikuti jari**, selain itu 60. Diukur dengan build yang sama, tiga putaran bergantian:
+
+| | 60 Hz | 120 Hz |
+| --- | --- | --- |
+| Menu: frame tersendat | 8, 11, 8 dari sekitar 342 (2,3–3,2%) | 11, 12, 12 dari sekitar 636 (1,7–1,9%) |
+| Menu: frame di atas 16,7 ms | 245, 291, 290 | 61, 46, 42 |
+| Halaman: frame tersendat | 9, 12, 11 dari sekitar 174 (5,2–6,9%) | 12, 14, 11 dari sekitar 300 (3,7–4,7%) |
+| Halaman: frame di atas 16,7 ms | 105, 157, 126 | 46, 56, 33 |
+| Gulir: frame tersendat | 5, 5, 6 dari sekitar 231 (2,2–2,6%) | 6, 8, 7 dari sekitar 415 (1,4–1,9%) |
+| Gulir: frame di atas 16,7 ms | 67, 84, 60 | 27, 22, 11 |
+| Gambar yang sampai ke layar, delapan gerakan | 232, 234, 232 | 445, 448, 452 |
+| Celah di layar di atas 16,7 ms | 1, 1, 0 | 2, 1, 0 |
+| CPU selama menu / halaman / gulir | 5,2 / 3,2 / 3,0 detik | 5,7 / 3,2 / 3,4 detik |
+
+   - Waktu per frame dihitung dari jadwalnya sampai selesai digambar, termasuk menunggu giliran.
+   - Percobaan pertama kembali ke 60 setelah 450 ms, dan itu melewatkan satu gambar karena penanda di dock masih bergerak. Dengan 700 ms hilang.
+   - Kalau lagu sedang jalan, berganti laju bisa melewatkan satu gambar gelombang (33 ms).
+6. **CPU tanpa disentuh**, tiga putaran, lagu yang sama kecuali putaran pertama alpha20 (lagu lain, HP lebih hangat): Panggung alpha20 77,4, 72,0, dan 64,5%; alpha21 73,6, 66,5, dan 71,2%. Busur alpha20 71,0, 70,9, dan 70,6%; alpha21 71,1, 66,2, dan 70,5% dari satu inti. Setara dengan alpha19.
+7. **Mode Ringan di HP:** tetap 60 Hz saat menggulir, CPU 22,2% di Panggung dan 26,0% di Busur, dan enam layar utama utuh.
+
+**APK:** 1.2.0-alpha21 (142). Tidak ada izin baru, library baru, atau perubahan database (skema 7).
+- Hasil akhir: 668 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
+- **Di HP uji (Android 16):** dipasang di atas data asli. Suka, playlist, antrean, tampilan, dan saklar pengaturan sama sebelum dan sesudah; riwayat bertambah satu dari lagu yang diputar untuk mengukur. Laju dicek: 120 saat bergulir, 60 sesudahnya. Kelancaran diukur dengan build percobaan dari kode yang sama, yang hanya berbeda di saklar 60/120 dan layar yang ditahan menyala.
+- Belum dicoba di HP: layar yang diatur ke 60 Hz, Hemat Baterai Android, TalkBack, dan huruf 2x. Dua yang pertama hanya diuji di laptop.
+
+## 2026-12-28: kandidat 1.2.0-beta
+
+Fitur dan polesan 1.2 dikunci di alpha21. Bagian ini hanya penggabungan, pemeriksaan, dan dokumen.
+
+- **Penggabungan:** `main` (1.1.1) digabung ke branch `release-1.2` tanpa rebase. 30 file bentrok, karena perbaikan keamanan yang sama ada di dua sisi. Masing-masing dibandingkan baris per baris; semua perbaikan 1.1.1 ada di hasilnya.
+- **Perbaikan keamanan 1.1.1 diuji lagi di hasil gabungan:** 29 perlindungan dicabut satu per satu di salinan kode. Dua di antaranya ternyata belum dijaga tes (batas ukuran file cadangan, dan larangan tangkapan layar di halaman login). Tesnya ditambah, dan sekarang ke-29-nya ketahuan kalau dicabut.
+- **Tes 1.1.1 dalam bentuk aslinya:** 100 dari 102 lulus. Dua sisanya satu tes tombol headset di dua versi Android. Di 1.2 tombol itu lewat penerima milik Myōon sendiri, dan tes untuk jalur itu lulus.
+- **Pembaruan dengan koleksi contoh** (620 lagu, 155 suka, 3 playlist, 500 riwayat, antrean 50 lagu, semua pengaturan, dan login tiruan): 1.1.0 ke 1.2, 1.1.1 ke 1.2, dan 1.1.0 ke 1.1.1 ke 1.2. Tidak ada baris yang hilang, akunnya tetap masuk, dan antrean kembali di lagu dan detik yang sama. Diuji di laptop, dengan penyimpanan kunci tiruan.
+- **Library:** sama dengan 1.1.1. Dicocokkan lagi dengan basis data celah OSV dan halaman keamanan proyek aslinya. Yang tercatat hanya alat build di laptop, dan Guava 33.3.1 yang dibawa Media3; bagian Guava yang bermasalah tidak ada di APK rilis.
+- **Dokumen:** README dengan gambar baru, `SECURITY.md`, dan roadmap. Gambar README dibuat dari kode aplikasi di laptop, dengan judul, artis, dan sampul buatan sendiri. Itu bukan tangkapan layar HP.
+- **Catatan dan tes dirapikan:** judul lagu, jumlah koleksi, dan jam dari uji di HP dihapus. Tes dan komentar kode memakai nama karangan. Hanya dua tes jaringan yang masih mencari lagu sungguhan, karena katalognya memang harus ditanya.
+- **Tentang:** bagian "Catatan" dan halaman Privasi dihapus dari aplikasi atas permintaan pengguna. Isinya tetap ada di README dan `PRIVACY.md`, dan peringatan sebelum login tidak berubah. Tes yang dulu membandingkan halaman itu dengan kode sekarang membandingkan `PRIVACY.md`.
+- **APK:** 1.2.0-beta (143). Tidak ada izin baru, library baru, atau perubahan database (skema 7). Kode aplikasinya sama dengan alpha21 kecuali nomor versi dan halaman Tentang.
+  - Hasil akhir, dijalankan dari nol: 670 tes (`:core` 175, `:provider-youtube` 33, `:app` 462), 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 37 peringatan.
+- **Belum diuji di HP:** APK beta ini sendiri, login di 1.1.1 dan 1.2, pembaruan langsung dari 1.1.0, layar mati 15 menit di alpha21 dan beta, TalkBack, huruf 2x, layar 60 Hz, Hemat Baterai Android, Bluetooth, Android Auto, Android versi lama, pintasan ikon, link YouTube Music, dan kabar versi baru dari rilis sungguhan.

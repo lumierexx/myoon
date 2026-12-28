@@ -4,6 +4,7 @@ package com.lumierexx.myoon.data
 import androidx.room.withTransaction
 import com.lumierexx.myoon.core.discover.Played
 import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.data.db.LikedEntity
 import com.lumierexx.myoon.data.db.Limits
 import com.lumierexx.myoon.data.db.MyoonDatabase
@@ -36,6 +37,9 @@ class LibraryRepository(
     private val dao = db.library()
 
     // ---------------------------------------------------------------- liked
+
+    /** A song this phone already knows (library, history, queue), without the catalog. */
+    suspend fun knownTrack(id: TrackId): Track? = dao.track(id.value)?.toTrack()
 
     val likedTracks: Flow<List<Track>> = dao.likedTracks().map { it.map(TrackEntity::toTrack) }
     val likedIds: Flow<Set<String>> = dao.likedIds().map { it.toSet() }
@@ -96,9 +100,25 @@ class LibraryRepository(
         dao.insertPlaylistTrack(PlaylistTrackEntity(playlistId, track.id.value, position)) != -1L
     }
 
-    suspend fun removeFromPlaylist(playlistId: Long, trackId: String) = db.withTransaction {
+    /** Answers where the song stood (0-based); null when it was not in the playlist. */
+    suspend fun removeFromPlaylist(playlistId: Long, trackId: String): Int? = db.withTransaction {
+        val ids = dao.playlistTrackIds(playlistId)
+        val at = ids.indexOf(trackId)
+        if (at < 0) return@withTransaction null
         dao.deletePlaylistTrack(playlistId, trackId)
-        dao.reorder(playlistId, dao.playlistTrackIds(playlistId))
+        dao.reorder(playlistId, ids - trackId)
+        at
+    }
+
+    /** Puts a removed song back at [position]. False when the playlist is gone or has the song again. */
+    suspend fun putBackInPlaylist(playlistId: Long, track: Track, position: Int): Boolean = db.withTransaction {
+        if (!dao.hasPlaylist(playlistId)) return@withTransaction false
+        val ids = dao.playlistTrackIds(playlistId)
+        if (track.id.value in ids) return@withTransaction false
+        dao.upsertTracks(listOf(track.toEntity()))
+        dao.insertPlaylistTrack(PlaylistTrackEntity(playlistId, track.id.value, ids.size))
+        dao.reorder(playlistId, ids.toMutableList().apply { add(position.coerceIn(0, ids.size), track.id.value) })
+        true
     }
 
     /** Moves the song at [from] to [to] (0-based), shifting the others. */
@@ -125,7 +145,11 @@ class LibraryRepository(
         dao.trimHistory(MAX_HISTORY)
     }
 
-    suspend fun clearHistory() = dao.clearHistory()
+    /** The sound prints go too: they also tell which songs were played. */
+    suspend fun clearHistory() = db.withTransaction {
+        dao.clearHistory()
+        db.soundPrints().clear()
+    }
 
     /** Keeps the stored metadata of a song fresh (title, cover). */
     suspend fun remember(tracks: List<Track>) = dao.upsertTracks(tracks.map { it.toEntity() })

@@ -22,6 +22,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+/** How Pemutar is arranged: "Busur" or "Panggung". [key] is what is stored. */
+enum class PlayerLook(val key: String) {
+    Arc("arc"),
+    Stage("stage");
+
+    companion object {
+        /** Busur unless something else was chosen, also for a word this version does not know. */
+        fun of(key: String?): PlayerLook = entries.firstOrNull { it.key == key } ?: Arc
+    }
+}
+
 /**
  * "Mode ringan" and recent searches, stored in the Room database. Values
  * from before stage 4 (SharedPreferences "myoon_prefs") are moved over once
@@ -39,6 +50,11 @@ class LocalPrefs(
         .map { it == "1" }
         .stateIn(scope, SharingStarted.Eagerly, legacy?.getBoolean(LEGACY_LIGHT_MODE, false) ?: false)
 
+    /** Chosen in Pemutar under ⋮. */
+    val playerLook: StateFlow<PlayerLook> = dao.setting(KEY_PLAYER_LOOK)
+        .map { PlayerLook.of(it) }
+        .stateIn(scope, SharingStarted.Eagerly, PlayerLook.Arc)
+
     /** Crossfade between songs (Auto-DJ and queues); on unless turned off in Profil. */
     val crossfade: StateFlow<Boolean> = dao.setting(KEY_CROSSFADE)
         .map { it != "0" }
@@ -54,6 +70,19 @@ class LocalPrefs(
         .map { it != "0" }
         .stateIn(scope, SharingStarted.Eagerly, true)
 
+    /** "Hemat data": the lighter version of songs while on mobile data; off unless turned on. */
+    val dataSaver: StateFlow<Boolean> = dao.setting(KEY_DATA_SAVER)
+        .map { it == "1" }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** "Kabar versi baru" ([VersionNews]); on unless turned off. */
+    val versionNews: StateFlow<Boolean> = dao.setting(KEY_VERSION_NEWS)
+        .map { it != "0" }
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
+    /** What is stored, also in the first moment after the start. */
+    suspend fun versionNewsNow(): Boolean = dao.settingNow(KEY_VERSION_NEWS) != "0"
+
     /** Equalizer (Profil and Pemutar ⋮ → Equalizer); off unless turned on. */
     val eq: StateFlow<EqSettings> = combine(
         dao.setting(KEY_EQ_ON), dao.setting(KEY_EQ_PRESET), dao.setting(KEY_EQ_CUSTOM), dao.setting(KEY_EQ_BASS),
@@ -65,6 +94,11 @@ class LocalPrefs(
     val deviceAsked: StateFlow<Boolean> = dao.setting(KEY_DEVICE_ASKED)
         .map { it == "1" }
         .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** A song was moved in the queue once: how to do that needs no telling anymore. */
+    val queueMoved: StateFlow<Boolean> = dao.setting(KEY_QUEUE_MOVED)
+        .map { it == "1" }
+        .stateIn(scope, SharingStarted.Eagerly, true)
 
     /** The current queue was started from a playlist or the liked songs (kept for a restored queue). */
     val queueFromCollection: StateFlow<Boolean> = dao.setting(KEY_QUEUE_COLLECTION)
@@ -90,11 +124,17 @@ class LocalPrefs(
 
     fun setLightMode(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_LIGHT_MODE, if (on) "1" else "0")) }
 
+    fun setPlayerLook(look: PlayerLook) = write { dao.putSetting(SettingEntity(KEY_PLAYER_LOOK, look.key)) }
+
     fun setCrossfade(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_CROSSFADE, if (on) "1" else "0")) }
 
     fun setCrossfadeCollections(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_CROSSFADE_COLLECTIONS, if (on) "1" else "0")) }
 
     fun setNormalize(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_NORMALIZE, if (on) "1" else "0")) }
+
+    fun setDataSaver(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_DATA_SAVER, if (on) "1" else "0")) }
+
+    fun setVersionNews(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_VERSION_NEWS, if (on) "1" else "0")) }
 
     fun setEqEnabled(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_EQ_ON, if (on) "1" else "0")) }
 
@@ -109,6 +149,8 @@ class LocalPrefs(
     fun setEqBass(strength: Int) = write { dao.putSetting(SettingEntity(KEY_EQ_BASS, strength.coerceIn(0, 1000).toString())) }
 
     fun setDeviceAsked() = write { dao.putSetting(SettingEntity(KEY_DEVICE_ASKED, "1")) }
+
+    fun setQueueMoved() = write { dao.putSetting(SettingEntity(KEY_QUEUE_MOVED, "1")) }
 
     fun setQueueFromCollection(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_QUEUE_COLLECTION, if (on) "1" else "0")) }
 
@@ -160,12 +202,16 @@ class LocalPrefs(
         private const val LEGACY_LIGHT_MODE = "light_mode"
         private const val LEGACY_HISTORY = "search_history"
         private const val KEY_LIGHT_MODE = "light_mode"
+        private const val KEY_PLAYER_LOOK = "player_look"
         private const val KEY_CROSSFADE = "crossfade"
         private const val KEY_CROSSFADE_COLLECTIONS = "crossfade_collections"
         private const val KEY_QUEUE_COLLECTION = "queue_collection"
         private const val KEY_NORMALIZE = "normalize"
+        private const val KEY_DATA_SAVER = "data_saver"
+        private const val KEY_VERSION_NEWS = "version_news"
         private const val KEY_EQ_ON = "eq_on"
         private const val KEY_DEVICE_ASKED = "device_asked"
+        private const val KEY_QUEUE_MOVED = "queue_moved"
         private const val KEY_EQ_PRESET = "eq_preset"
         private const val KEY_EQ_CUSTOM = "eq_custom"
         private const val KEY_EQ_BASS = "eq_bass"

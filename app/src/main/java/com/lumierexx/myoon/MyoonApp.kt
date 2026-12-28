@@ -3,6 +3,7 @@ package com.lumierexx.myoon
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.util.Log as MediaLog
 import androidx.media3.common.util.UnstableApi
@@ -13,6 +14,7 @@ import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
 import com.lumierexx.myoon.data.device.DeviceCoverFetcher
+import kotlinx.coroutines.launch
 
 class MyoonApp : Application(), SingletonImageLoader.Factory {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -22,6 +24,9 @@ class MyoonApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         MediaLog.setLogger(QuietMediaLog)
         graph.dropOldAudioCache()
+        graph.appScope.launch {
+            runCatching { Shortcuts.publish(this@MyoonApp) }.onFailure { Log.w("Myoon", "shortcuts not set: ${it.kind()}") }
+        }
     }
 
     /** Covers: a small memory cache and at most 32 MB on disk, so the app stays light. */

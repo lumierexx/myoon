@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
-import com.lumierexx.myoon.ui.components.pressClickable
-import com.lumierexx.myoon.ui.components.PressScale
-
-import com.lumierexx.myoon.ui.components.rememberFilterSwap
-import com.lumierexx.myoon.ui.components.filterSwap
-import com.lumierexx.myoon.ui.components.FilterChip
+import com.lumierexx.myoon.ui.components.LoadingSongs
+import com.lumierexx.myoon.ui.components.PagePile
+import com.lumierexx.myoon.ui.components.PageStack
+import com.lumierexx.myoon.ui.components.shown
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,11 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -42,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,39 +55,42 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
-import com.lumierexx.myoon.ui.components.glassControl
+import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.provider.AccountCatalog
 import com.lumierexx.myoon.core.provider.AccountPlaylist
+import com.lumierexx.myoon.core.provider.AccountProblem
+import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.data.device.DeviceSong
 import com.lumierexx.myoon.ui.account.AccountUi
 import com.lumierexx.myoon.ui.account.Load
-import com.lumierexx.myoon.core.model.Track
-import com.lumierexx.myoon.data.Playlist
 import com.lumierexx.myoon.ui.components.AccountButton
 import com.lumierexx.myoon.ui.components.Artwork
-import com.lumierexx.myoon.ui.components.BackgroundWaves
+import com.lumierexx.myoon.ui.components.AskAgainOnNewConnection
+import com.lumierexx.myoon.ui.components.FilterChip
+import com.lumierexx.myoon.ui.components.HeaderButton
 import com.lumierexx.myoon.ui.components.IconButton48
 import com.lumierexx.myoon.ui.components.MyoonMenu
 import com.lumierexx.myoon.ui.components.OneLine
 import com.lumierexx.myoon.ui.components.PageHeader
-import com.lumierexx.myoon.ui.components.PillButton
-import com.lumierexx.myoon.ui.components.PillStyle
-import com.lumierexx.myoon.ui.components.RowDivider
-import com.lumierexx.myoon.ui.components.SectionHeading
+import com.lumierexx.myoon.ui.components.PressScale
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
-import com.lumierexx.myoon.ui.components.WaveSets
+import com.lumierexx.myoon.ui.components.filterSwap
+import com.lumierexx.myoon.ui.components.pressClickable
+import com.lumierexx.myoon.ui.components.rememberFilterSwap
+import com.lumierexx.myoon.ui.components.under
+import com.lumierexx.myoon.ui.theme.IconSize
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
-import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.flow.Flow
 
 /** Koleksi chips. Album and Artis arrive with the catalog pages (stage 5), not before. */
 enum class CollectionFilter(val label: Int) {
@@ -105,6 +102,14 @@ enum class CollectionFilter(val label: Int) {
     Device(R.string.filter_device),
     /** The signed-in YouTube Music account (shown only while signed in). */
     Account(R.string.account_filter),
+}
+
+/** The playlist whose page is open. */
+private sealed interface Opened {
+    val key: String
+
+    data class Own(val playlist: Playlist) : Opened { override val key get() = "own:${playlist.id}" }
+    data class OfAccount(val playlist: AccountPlaylist, val songs: Load<List<Track>>) : Opened { override val key get() = "account:${playlist.id}" }
 }
 
 private enum class SortOrder(val label: Int) { Recent(R.string.sort_recent), Name(R.string.sort_name) }
@@ -127,7 +132,7 @@ interface CollectionActions {
 
 /**
  * Koleksi: liked songs, local playlists and play history, with search,
- * chips, sort and a grid/list toggle. A playlist opens in place.
+ * chips, sort and a grid/list toggle. A playlist opens as a page over it.
  */
 @Composable
 fun CollectionScreen(
@@ -165,40 +170,35 @@ fun CollectionScreen(
 
     val likedLabel = stringResource(R.string.liked_songs)
     val historyLabel = stringResource(R.string.play_history)
-    val openPlaylist = openPlaylistId?.let { id -> state.playlists.firstOrNull { it.id == id } }
-    LaunchedEffect(query) { if (query.isNotBlank()) onOpenPlaylist(null) }
-
+    val opened = openPlaylistId?.let { id -> state.playlists.firstOrNull { it.id == id } }?.let(Opened::Own)
+        ?: account.open?.takeIf { account.signedIn }?.let { (playlist, songs) -> Opened.OfAccount(playlist, songs) }
+    val pile = remember { PagePile() }
     val listState = rememberLazyListState()
     val swap = rememberFilterSwap(filter, { it.ordinal }, listState)
     val shownFilter = swap.shown
     Box(modifier.fillMaxSize()) {
-        BackgroundWaves(WaveSets.Two220, areaHeight = 360.dp, svgHeight = 220.dp, opacity = 0.16f, modifier = Modifier.statusBarsPadding(), animate = !listState.isScrollInProgress)
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().statusBarsPadding().filterSwap(swap, listState, "sortbar"),
+            modifier = Modifier.under(pile, 0).fillMaxSize().statusBarsPadding().filterSwap(swap, listState, "sortbar"),
             contentPadding = PaddingValues(bottom = bottomPadding),
         ) {
             item(key = "header") {
                 PageHeader(stringResource(R.string.collection_title)) {
-                    IconButton48(
-                        Symbols.Link,
-                        stringResource(R.string.import_a11y),
-                        {
-                            importError = null
-                            importOpen = true
-                        },
-                        iconSize = 22.dp,
-                        tint = MyoonColors.TextPrimary,
-                        background = Modifier.glassControl(CircleShape),
-                    )
-                    IconButton48(
-                        Symbols.Add,
-                        stringResource(R.string.playlist_create_title),
-                        { creating = true },
-                        iconSize = 22.dp,
-                        tint = MyoonColors.TextPrimary,
-                        background = Modifier.glassControl(CircleShape),
-                    )
+                    var adding by remember { mutableStateOf(false) }
+                    Box {
+                        HeaderButton(Symbols.Add, stringResource(R.string.playlist_add_a11y), { adding = true })
+                        MyoonMenu(
+                            adding,
+                            { adding = false },
+                            listOf(
+                                stringResource(R.string.playlist_new) to { creating = true },
+                                stringResource(R.string.import_title) to {
+                                    importError = null
+                                    importOpen = true
+                                },
+                            ),
+                        )
+                    }
                     AccountButton(actions::openProfile)
                 }
             }
@@ -214,11 +214,7 @@ fun CollectionScreen(
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     CollectionFilter.entries.filter { it != CollectionFilter.Account || account.signedIn }.forEach { f ->
-                        FilterChip(stringResource(f.label), f == filter) {
-                            onOpenPlaylist(null)
-                            onOpenAccountPlaylist(null)
-                            onFilter(f)
-                        }
+                        FilterChip(stringResource(f.label), f == filter) { onFilter(f) }
                     }
                 }
             }
@@ -231,35 +227,25 @@ fun CollectionScreen(
                             .heightIn(min = 48.dp)
                             .clip(CircleShape)
                             .pressClickable(role = Role.Button) {
-                                onOpenPlaylist(null)
                                 sort = if (sort == SortOrder.Recent) SortOrder.Name else SortOrder.Recent
                             }
                             .semantics(mergeDescendants = true) { contentDescription = sortA11y },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.xs),
                     ) {
-                        Icon(Symbols.SwapVert, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Symbols.SwapVert, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(IconSize.inline))
                         Text(sortLabel, style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
                     }
                     Spacer(Modifier.weight(1f))
-                    if (openPlaylist != null || filter == CollectionFilter.All || filter == CollectionFilter.Playlists) {
-                        IconButton48(if (grid) Symbols.ViewList else Symbols.GridView, stringResource(R.string.view_toggle_a11y), {
-                            // As in the design, the toggle also leaves an open playlist.
-                            if (openPlaylist != null) onOpenPlaylist(null) else grid = !grid
-                        })
+                    if (filter == CollectionFilter.All || filter == CollectionFilter.Playlists) {
+                        IconButton48(if (grid) Symbols.ViewList else Symbols.GridView, stringResource(R.string.view_toggle_a11y), { grid = !grid })
                     }
                 }
             }
 
-            // The design keeps search, chips and sort above an open playlist; using them leaves it.
-            if (openPlaylist != null) {
-                playlistDetail(openPlaylist, currentTrackId, actions, onBack = { onOpenPlaylist(null) })
-                return@LazyColumn
-            }
-
             val q = query.trim()
             fun Track.matches() = q.isEmpty() || title.contains(q, true) || artist.contains(q, true)
-            fun sortTracks(list: List<Track>) = if (sort == SortOrder.Name) list.sortedBy { it.title.lowercase(Locale.ROOT) } else list
+            fun sortTracks(list: List<Track>) = if (sort == SortOrder.Name) list.sortedBy { it.shown.title.lowercase(Locale.ROOT) } else list
 
             when (shownFilter) {
                 CollectionFilter.Device -> deviceSection(
@@ -272,7 +258,7 @@ fun CollectionScreen(
                     currentTrackId = currentTrackId,
                     actions = actions,
                 )
-                CollectionFilter.Account -> accountSection(account, currentTrackId, actions, onAccountRefresh, onOpenAccountPlaylist)
+                CollectionFilter.Account -> accountSection(account, onAccountRefresh, onOpenAccountPlaylist)
                 CollectionFilter.Liked -> songList(
                     key = "liked",
                     tracks = sortTracks(state.liked.filter { it.matches() }),
@@ -314,10 +300,7 @@ fun CollectionScreen(
                             is Card.Liked -> onFilter(CollectionFilter.Liked)
                             is Card.History -> onFilter(CollectionFilter.History)
                             is Card.OfPlaylist -> onOpenPlaylist(card.playlist.id)
-                            is Card.OfAccount -> {
-                                onFilter(CollectionFilter.Account)
-                                onOpenAccountPlaylist(card.playlist)
-                            }
+                            is Card.OfAccount -> onOpenAccountPlaylist(card.playlist)
                         }
                     }
                     when {
@@ -353,12 +336,21 @@ fun CollectionScreen(
                         }
                         else -> itemsIndexed(cards, key = { _, c -> "list:${c.key}" }) { i, card ->
                             Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.lg else 0.dp)) {
-                                if (i > 0) RowDivider()
                                 ListCard(card) { onCard(card) }
                             }
                         }
                     }
                 }
+            }
+        }
+        PageStack(listOfNotNull(opened), pile, 1, id = { it.key }) { page ->
+            when (page) {
+                is Opened.Own -> PlaylistPage(page.playlist, currentTrackId, actions, bottomPadding, onBack = { onOpenPlaylist(null) })
+                is Opened.OfAccount -> AccountPlaylistPage(
+                    page.playlist, page.songs, currentTrackId, actions, bottomPadding,
+                    onRetry = { onOpenAccountPlaylist(page.playlist) },
+                    onBack = { onOpenAccountPlaylist(null) },
+                )
             }
         }
     }
@@ -423,12 +415,12 @@ private fun CollectionSearchField(field: TextFieldState, modifier: Modifier = Mo
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .glassControl(CircleShape)
+            .background(MyoonColors.Card, CircleShape)
             .padding(horizontal = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.padding(start = Space.sm).size(20.dp))
+        Icon(Symbols.Search, null, tint = MyoonColors.TextSecondary, modifier = Modifier.padding(start = Space.sm).size(IconSize.inline))
         val focus = LocalFocusManager.current
         BasicTextField(
             state = field,
@@ -449,7 +441,7 @@ private fun CollectionSearchField(field: TextFieldState, modifier: Modifier = Mo
             },
         )
         if (field.text.isNotEmpty()) {
-            IconButton48(Symbols.Close, stringResource(R.string.collection_search_clear), { field.clearText() }, iconSize = 18.dp)
+            IconButton48(Symbols.Close, stringResource(R.string.collection_search_clear), { field.clearText() }, iconSize = IconSize.inline)
         }
     }
 }
@@ -485,7 +477,6 @@ private fun LazyListScope.songList(
         tracks.isEmpty() -> item(key = "$key-nomatch") { NoMatch(query) }
         else -> itemsIndexed(tracks, key = { _, t -> "$key:${t.id.value}" }) { i, t ->
             Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.sm else 0.dp)) {
-                if (i > 0) RowDivider()
                 TrackRow(
                     track = t,
                     onClick = { actions.play(tracks, i, collection = key == "liked") },
@@ -500,7 +491,7 @@ private fun LazyListScope.songList(
 /** `grid-cols-2 gap-lg` card: square art (`rounded-xl`), title, subtitle. */
 @Composable
 private fun GridCard(card: Card, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Radius.xl)
+    val shape = RoundedCornerShape(Radius.cover)
     Column(
         modifier
             .clip(RoundedCornerShape(Radius.sm))
@@ -510,35 +501,37 @@ private fun GridCard(card: Card, modifier: Modifier, onClick: () -> Unit) {
         val art = Modifier.fillMaxWidth().aspectRatio(1f)
         when (card) {
             is Card.Liked -> Box(
-                art.background(MyoonColors.SurfaceElevated, shape).border(1.dp, MyoonColors.Outline, shape),
+                art.background(MyoonColors.SurfaceElevated, shape),
                 contentAlignment = Alignment.Center,
             ) { Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(40.dp)) }
             is Card.History -> Artwork(card.artworkUrl, art, shape)
             is Card.OfPlaylist -> PlaylistCover(card.playlist.artworks, art, shape)
             is Card.OfAccount -> Artwork(card.playlist.artworkUrl, art, shape)
         }
-        OneLine(cardTitle(card), MyoonType.SongTitle, MyoonColors.TextPrimary)
-        OneLine(cardSubtitle(card, grid = true), MyoonType.ArtistName, MyoonColors.TextSecondary)
+        Column {
+            OneLine(cardTitle(card), MyoonType.SongTitle, MyoonColors.TextPrimary)
+            OneLine(cardSubtitle(card, grid = true), MyoonType.ArtistName, MyoonColors.TextSecondary)
+        }
     }
 }
 
-/** List row: 52 dp art, title, subtitle, chevron (`min-h-[68px] py-sm`). */
+/** List row: 56 dp cover, title, subtitle. */
 @Composable
 private fun ListCard(card: Card, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Radius.default)
+    val shape = RoundedCornerShape(Radius.cover)
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
+            .heightIn(min = 72.dp)
             .pressClickable(pressedScale = PressScale.Wide, role = Role.Button, onClick = onClick)
             .padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        val art = Modifier.size(52.dp)
+        val art = Modifier.size(56.dp)
         when (card) {
             is Card.Liked -> Box(art.background(MyoonColors.SurfaceElevated, shape), contentAlignment = Alignment.Center) {
-                Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(22.dp))
+                Icon(Symbols.FavoriteFilled, null, tint = MyoonColors.Primary, modifier = Modifier.size(IconSize.button))
             }
             is Card.History -> Artwork(card.artworkUrl, art, shape)
             is Card.OfPlaylist -> PlaylistCover(card.playlist.artworks, art, shape)
@@ -548,7 +541,6 @@ private fun ListCard(card: Card, onClick: () -> Unit) {
             OneLine(cardTitle(card), MyoonType.SongTitle, MyoonColors.TextPrimary)
             OneLine(cardSubtitle(card, grid = false), MyoonType.ArtistName, MyoonColors.TextSecondary)
         }
-        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -580,206 +572,30 @@ private fun lastPlayedText(at: Long?): String {
     }
 }
 
-// ---------------------------------------------------------------- playlist detail
-
-private fun LazyListScope.playlistDetail(
-    playlist: Playlist,
-    currentTrackId: String?,
-    actions: CollectionActions,
-    onBack: () -> Unit,
-) {
-    item(key = "detail-header") {
-        var renaming by rememberSaveable { mutableStateOf(false) }
-        var deleting by rememberSaveable { mutableStateOf(false) }
-        Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-            Row(
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .pressClickable(role = Role.Button, onClick = onBack),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.xs),
-            ) {
-                Icon(Symbols.ArrowBack, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.back_to_collection), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
-                PlaylistCover(playlist.artworks, Modifier.size(96.dp), RoundedCornerShape(Radius.md))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    SectionHeading(playlist.name)
-                    val sub = if (playlist.trackCount == 0) {
-                        songCount(0)
-                    } else {
-                        stringResource(R.string.track_subtitle, songCount(playlist.trackCount), totalDuration(playlist.totalMs))
-                    }
-                    Text(sub, style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                val tracks by remember(playlist.id) { actions.playlistTracks(playlist.id) }.collectAsState(emptyList())
-                if (tracks.isNotEmpty()) {
-                    PillButton(
-                        stringResource(R.string.playlist_play),
-                        { actions.play(tracks, 0, fromPlaylist = playlist.id) },
-                        style = PillStyle.Primary,
-                        icon = Symbols.PlayArrowFilled,
-                        horizontalPadding = Space.lg,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                var menu by remember { mutableStateOf(false) }
-                Box {
-                    IconButton48(Symbols.MoreVert, stringResource(R.string.playlist_options, playlist.name), { menu = true })
-                    MyoonMenu(
-                        menu,
-                        { menu = false },
-                        listOf(
-                            stringResource(R.string.playlist_rename) to { renaming = true },
-                            stringResource(R.string.playlist_delete) to { deleting = true },
-                        ),
-                    )
-                }
-            }
-        }
-        if (renaming) {
-            PlaylistNameDialog(
-                title = stringResource(R.string.playlist_rename_title),
-                initial = playlist.name,
-                onDismiss = { renaming = false },
-                onSave = { actions.renamePlaylist(playlist.id, it) },
-            )
-        }
-        if (deleting) {
-            ConfirmDialog(
-                title = stringResource(R.string.playlist_delete_title),
-                body = stringResource(R.string.playlist_delete_body, playlist.name),
-                confirm = stringResource(R.string.action_delete),
-                onConfirm = {
-                    actions.deletePlaylist(playlist.id)
-                    onBack()
-                },
-                onDismiss = { deleting = false },
-            )
-        }
-    }
-    item(key = "detail-tracks-${playlist.id}") {
-        val tracks by remember(playlist.id) { actions.playlistTracks(playlist.id) }.collectAsState(null)
-        val list = tracks ?: return@item
-        Column(Modifier.padding(horizontal = Space.page).padding(top = Space.sm)) {
-            if (list.isEmpty()) {
-                StatePanel(
-                    Symbols.QueueMusic,
-                    stringResource(R.string.playlist_empty_title),
-                    stringResource(R.string.playlist_empty_body),
-                    action = stringResource(R.string.home_empty_action) to actions::openSearch,
-                )
-            }
-            list.forEachIndexed { i, t ->
-                if (i > 0) RowDivider()
-                val extra = buildList {
-                    if (i > 0) add(stringResource(R.string.playlist_move_up) to { actions.movePlaylistTrack(playlist.id, i, i - 1) })
-                    if (i < list.lastIndex) add(stringResource(R.string.playlist_move_down) to { actions.movePlaylistTrack(playlist.id, i, i + 1) })
-                    add(stringResource(R.string.playlist_remove_track) to { actions.removeFromPlaylist(playlist.id, t) })
-                }
-                TrackRow(
-                    track = t,
-                    onClick = { actions.play(list, i, fromPlaylist = playlist.id) },
-                    isCurrent = t.id.value == currentTrackId,
-                    menu = trackMenu(t, extra),
-                    artShape = RoundedCornerShape(Radius.sm),
-                    showDuration = true,
-                )
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- YouTube Music account (read only)
 
-private fun LazyListScope.accountSection(
-    account: AccountUi,
-    currentTrackId: String?,
-    actions: CollectionActions,
-    onRefresh: () -> Unit,
-    onOpen: (AccountPlaylist?) -> Unit,
-) {
-    val open = account.open
-    if (open != null) {
-        val (playlist, load) = open
-        item(key = "acc-detail-header") {
-            Column(Modifier.padding(horizontal = Space.page).padding(top = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                Row(
-                    Modifier.heightIn(min = 48.dp).clip(CircleShape).pressClickable(role = Role.Button) { onOpen(null) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                ) {
-                    Icon(Symbols.ArrowBack, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
-                    Text(stringResource(R.string.back_to_collection), style = MyoonType.LabelMd, color = MyoonColors.TextSecondary)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
-                    AccountArt(playlist, Modifier.size(96.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        SectionHeading(accountTitle(playlist))
-                        Text(stringResource(R.string.account_filter), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
-                    }
-                }
-                val tracks = (load as? Load.Ready)?.value.orEmpty()
-                if (tracks.isNotEmpty()) {
-                    PillButton(
-                        stringResource(R.string.playlist_play),
-                        { actions.play(tracks, 0, collection = true) },
-                        style = PillStyle.Primary,
-                        icon = Symbols.PlayArrowFilled,
-                        horizontalPadding = Space.lg,
-                    )
-                }
-            }
-        }
-        when (load) {
-            Load.Loading -> item(key = "acc-detail-loading") { AccountLoading() }
-            is Load.Failed -> item(key = "acc-detail-failed") { AccountFailed { onOpen(playlist) } }
-            is Load.Ready -> if (load.value.isEmpty()) {
-                item(key = "acc-detail-empty") { AccountNote(R.string.account_playlist_empty) }
-            } else {
-                itemsIndexed(load.value, key = { _, t -> "acc-t:${t.id.value}" }) { i, t ->
-                    Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.sm else 0.dp)) {
-                        if (i > 0) RowDivider()
-                        TrackRow(
-                            track = t,
-                            onClick = { actions.play(load.value, i, collection = true) },
-                            isCurrent = t.id.value == currentTrackId,
-                            menu = trackMenu(t),
-                            showDuration = true,
-                        )
-                    }
-                }
-            }
-        }
-        return
-    }
+private fun LazyListScope.accountSection(account: AccountUi, onRefresh: () -> Unit, onOpen: (AccountPlaylist?) -> Unit) {
     when (val lists = account.playlists) {
         null, Load.Loading -> item(key = "acc-loading") { AccountLoading() }
-        is Load.Failed -> item(key = "acc-failed") { AccountFailed(onRefresh) }
+        is Load.Failed -> item(key = "acc-failed") { AccountFailed(lists.problem, onRefresh) }
         is Load.Ready -> {
             val cards = listOf(AccountPlaylist(AccountCatalog.LIKED, "")) + lists.value.filter { it.id != AccountCatalog.LIKED }
             itemsIndexed(cards, key = { _, p -> "acc-p:${p.id}" }) { i, p ->
                 Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.lg else 0.dp)) {
-                    if (i > 0) RowDivider()
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 68.dp)
+                            .heightIn(min = 72.dp)
                             .pressClickable(pressedScale = PressScale.Wide, role = Role.Button) { onOpen(p) }
                             .padding(vertical = Space.sm),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.md),
                     ) {
-                        AccountArt(p, Modifier.size(52.dp))
+                        AccountArt(p, Modifier.size(56.dp))
                         Column(Modifier.weight(1f)) {
                             OneLine(accountTitle(p), MyoonType.SongTitle, MyoonColors.TextPrimary)
                             OneLine(p.subtitle ?: stringResource(R.string.account_filter), MyoonType.ArtistName, MyoonColors.TextSecondary)
                         }
-                        Icon(Symbols.ChevronRight, null, tint = MyoonColors.TextSecondary, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -789,15 +605,15 @@ private fun LazyListScope.accountSection(
 }
 
 @Composable
-private fun accountTitle(p: AccountPlaylist): String =
+internal fun accountTitle(p: AccountPlaylist): String =
     if (p.id == AccountCatalog.LIKED) stringResource(R.string.account_liked) else p.name
 
 @Composable
-private fun AccountArt(p: AccountPlaylist, modifier: Modifier) {
-    val shape = RoundedCornerShape(Radius.default)
+internal fun AccountArt(p: AccountPlaylist, modifier: Modifier) {
+    val shape = RoundedCornerShape(Radius.cover)
     if (p.id == AccountCatalog.LIKED || p.artworkUrl == null) {
         Box(modifier.background(MyoonColors.SurfaceElevated, shape), contentAlignment = Alignment.Center) {
-            Icon(if (p.id == AccountCatalog.LIKED) Symbols.FavoriteFilled else Symbols.QueueMusic, null, tint = MyoonColors.Primary, modifier = Modifier.size(22.dp))
+            Icon(if (p.id == AccountCatalog.LIKED) Symbols.FavoriteFilled else Symbols.QueueMusic, null, tint = MyoonColors.Primary, modifier = Modifier.size(IconSize.button))
         }
     } else {
         Artwork(p.artworkUrl, modifier, shape)
@@ -805,25 +621,23 @@ private fun AccountArt(p: AccountPlaylist, modifier: Modifier) {
 }
 
 @Composable
-private fun AccountLoading() {
-    Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.CircularProgressIndicator(color = MyoonColors.Primary)
-    }
-}
+internal fun AccountLoading() = LoadingSongs(stringResource(R.string.browse_loading))
 
 @Composable
-private fun AccountFailed(onRetry: () -> Unit) {
+internal fun AccountFailed(problem: AccountProblem, onRetry: () -> Unit) {
+    val refused = problem == AccountProblem.Refused
+    if (refused || problem == AccountProblem.Network) AskAgainOnNewConnection(ask = onRetry)
     StatePanel(
-        Symbols.Error,
-        stringResource(R.string.account_load_failed),
-        stringResource(R.string.account_failed_network),
+        if (refused) Symbols.Block else Symbols.Error,
+        stringResource(if (refused) R.string.fail_refused_title else R.string.account_load_failed),
+        stringResource(if (refused) R.string.fail_refused_body else R.string.account_failed_network),
         Modifier.padding(horizontal = Space.page).padding(top = Space.lg),
         action = stringResource(R.string.account_retry) to onRetry,
     )
 }
 
 @Composable
-private fun AccountNote(text: Int) {
+internal fun AccountNote(text: Int) {
     Text(
         stringResource(text),
         style = MyoonType.BodyMd,

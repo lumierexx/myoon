@@ -4,7 +4,6 @@ package com.lumierexx.myoon.provider.youtube
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackKind
 import com.lumierexx.myoon.core.search.SearchMerge
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 
@@ -14,10 +13,8 @@ import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQu
  */
 class SearchScopeLiveTest {
     @Test
-    fun compareScopes() {
-        assumeTrue(System.getenv("MYOON_NETWORK_TESTS") == "1")
-        val query = System.getenv("MYOON_SEARCH_QUERY") ?: return
-        val provider = YouTubeMusicProvider()
+    fun compareScopes() = Live.ask { provider ->
+        val query = System.getenv("MYOON_SEARCH_QUERY") ?: return@ask
         val songs = provider.fetch(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS) { TrackKind.Song }
         val videos = provider.fetch(query, YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS) { TrackKind.MusicVideo }
         val uploads = provider.fetch(query, YoutubeSearchQueryHandlerFactory.VIDEOS) { TrackKind.MusicVideo }

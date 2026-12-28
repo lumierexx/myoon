@@ -2,15 +2,19 @@
 package com.lumierexx.myoon.core.playback
 
 /**
- * Decides whether playback that stopped because the connection dropped may
- * continue by itself once the device is online again.
+ * Decides whether playback that stopped because of the internet connection may
+ * continue by itself.
  *
  * Rules (stage 4):
- * - only network failures; never a bot check, a login request or an
- *   unavailable song;
+ * - after a dropped connection, once the device is online again;
+ * - after a refusal (HTTP 403), once on another connection than the one it came
+ *   on, and once more on each further one;
+ * - never after a bot check, a login request or an unavailable song;
  * - only while the user still wants to listen (play was not paused);
- * - only within [windowMs] of the first failure. Repeated network failures
- *   while waiting do not extend the window.
+ * - only within [windowMs] of the first failure. Repeated failures while waiting
+ *   do not extend the window.
+ *
+ * Connections are numbered: another number is another connection.
  *
  * Not thread-safe: call from the player's thread.
  */
@@ -20,17 +24,28 @@ class NetworkResume(
 ) {
     private var failedAt: Long? = null
 
-    /** True while a resume is armed and not yet expired. */
-    val isPending: Boolean
+    /** The connection that was refused; null when it dropped. */
+    private var refusedOn: Int? = null
+
+    private val isRecent: Boolean
         get() = failedAt?.let { now() - it <= windowMs } ?: false
 
-    /** The player stopped with an error. [wantsToPlay] is the player's playWhenReady. */
-    fun onError(isNetworkFailure: Boolean, wantsToPlay: Boolean) {
+    /** True while a resume after a dropped connection is armed and not yet expired. */
+    val isPending: Boolean
+        get() = isRecent && refusedOn == null
+
+    /**
+     * The player stopped with an error. [wantsToPlay] is the player's playWhenReady, [refusedOn]
+     * the connection on which the song was refused, if it was.
+     */
+    fun onError(isNetworkFailure: Boolean, wantsToPlay: Boolean, refusedOn: Int? = null) {
+        val mayContinue = wantsToPlay && (isNetworkFailure || refusedOn != null)
         failedAt = when {
-            !isNetworkFailure || !wantsToPlay -> null
-            isPending -> failedAt
+            !mayContinue -> null
+            isRecent -> failedAt
             else -> now()
         }
+        this.refusedOn = refusedOn.takeIf { mayContinue }
     }
 
     /** The user paused (or stopped): never resume on their behalf. */
@@ -44,16 +59,19 @@ class NetworkResume(
     }
 
     /**
-     * The device has a working connection. Returns true when the player
-     * should be prepared again now; the failure time is kept so a second
-     * network failure still ends within the same window.
+     * The device has a working connection, number [connection]. Returns true when the player
+     * should be prepared again now; the failure time is kept so a second failure still ends
+     * within the same window.
      */
-    fun onOnline(): Boolean {
+    fun onOnline(connection: Int = 0): Boolean {
         if (failedAt == null) return false
-        if (!isPending) {
+        if (!isRecent) {
             failedAt = null
             return false
         }
+        if (connection == refusedOn) return false
+        // If this attempt ends without an answer, the same connection is not asked again.
+        if (refusedOn != null) refusedOn = connection
         return true
     }
 

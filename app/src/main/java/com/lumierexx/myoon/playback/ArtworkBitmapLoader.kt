@@ -40,8 +40,7 @@ class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
     }
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> = scope.future {
-        // The larger cover first, then the URL as given, then (videos) the small thumbnail.
-        val candidates = listOfNotNull(Covers.sized(uri.toString()), uri.toString(), ytimgFallback(uri)).distinct()
+        val candidates = Covers.candidates(uri.toString(), Covers.LARGE_PX)
         for (url in candidates) {
             val request = ImageRequest.Builder(context)
                 .data(url)
@@ -58,13 +57,6 @@ class ArtworkBitmapLoader(private val context: Context) : BitmapLoader {
         }
         Log.i(TAG, "cover failed (${uri.scheme}, ${uri.host}, ${candidates.size} tries)")
         error("Cannot load artwork")
-    }
-
-    /** "hqdefault" of the same video when another thumbnail of it fails. */
-    private fun ytimgFallback(uri: Uri): String? {
-        if (uri.host?.endsWith("ytimg.com") != true) return null
-        val id = uri.pathSegments.getOrNull(1) ?: return null
-        return "https://i.ytimg.com/vi/$id/hqdefault.jpg"
     }
 
     private fun squared(src: Bitmap): Bitmap {

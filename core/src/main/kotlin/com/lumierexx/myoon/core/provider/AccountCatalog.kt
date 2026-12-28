@@ -13,7 +13,10 @@ data class AccountPlaylist(
 )
 
 /** One recommendation row of the account's home page, songs only. */
-data class AccountShelf(val title: String, val tracks: List<Track>)
+data class AccountShelf(val title: String, val tracks: List<Track>) {
+    /** With the songs [keep] lets through; null when too few are left to be a row. */
+    fun only(keep: (Track) -> Boolean): AccountShelf? = copy(tracks = tracks.filter(keep)).takeIf { it.tracks.size >= 3 }
+}
 
 /** The account's home page: song rows, and the playlists it links to (mixes, Recap). */
 data class AccountHome(val shelves: List<AccountShelf>, val playlists: List<AccountPlaylist> = emptyList())

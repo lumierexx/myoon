@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.library
 
+import com.lumierexx.myoon.ui.components.shown
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -29,13 +30,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.lumierexx.myoon.R
 import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.device.DeviceMusic
 import com.lumierexx.myoon.data.device.DeviceSong
 import com.lumierexx.myoon.ui.components.FilterChip
-import com.lumierexx.myoon.ui.components.RowDivider
 import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.TrackRow
@@ -77,12 +78,20 @@ fun rememberDeviceAccess(asked: Boolean, onAsked: () -> Unit): DeviceAccess {
         tick++
         if (ok) device.refresh()
     }
+    // Allowed (or taken back) in the system settings meanwhile.
+    LifecycleResumeEffect(device) {
+        val now = device.hasPermission()
+        if (now && !granted) device.refresh()
+        granted = now
+        tick++
+        onPauseOrDispose { }
+    }
     val activity = context.activity()
     val canAsk = remember(tick, asked) {
         !asked || activity?.shouldShowRequestPermissionRationale(DeviceMusic.PERMISSION) == true
     }
     return DeviceAccess(
-        granted = granted || device.hasPermission(),
+        granted = granted,
         canAsk = canAsk,
         request = {
             onAsked()
@@ -170,7 +179,7 @@ fun LazyListScope.deviceSection(
             q.isEmpty() || s.track.title.contains(q, true) || s.track.artist.contains(q, true) ||
                 s.track.album?.contains(q, true) == true || s.folder?.contains(q, true) == true
         }
-        .let { list -> if (byName) list.sortedBy { it.track.title.lowercase(Locale.ROOT) } else list }
+        .let { list -> if (byName) list.sortedBy { it.track.shown.title.lowercase(Locale.ROOT) } else list }
     if (shown.isEmpty()) {
         item(key = "device-nomatch") {
             Text(
@@ -205,7 +214,6 @@ fun LazyListScope.deviceSection(
         }
         itemsIndexed(tracks, key = { _, t -> "device:$n:${t.id.value}" }) { i, t ->
             Column(Modifier.padding(horizontal = Space.page).padding(top = if (i == 0) Space.sm else 0.dp)) {
-                if (i > 0) RowDivider()
                 TrackRow(
                     track = t,
                     onClick = { actions.play(tracks, i) },

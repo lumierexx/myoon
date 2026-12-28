@@ -3,9 +3,6 @@ package com.lumierexx.myoon.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -21,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -38,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -60,6 +60,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
+import com.lumierexx.myoon.ui.theme.IconSize
+import com.lumierexx.myoon.ui.theme.Motion
 import com.lumierexx.myoon.ui.theme.MyoonColors
 import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Radius
@@ -111,7 +113,7 @@ fun MyoonMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
             expanded = expanded,
             onDismissRequest = onDismiss,
             containerColor = MyoonColors.SurfaceSecondary,
-            shape = RoundedCornerShape(Radius.lg),
+            shape = RoundedCornerShape(Radius.card),
             border = androidx.compose.foundation.BorderStroke(1.dp, MyoonColors.Outline),
         ) {
             items.forEach { item ->
@@ -145,7 +147,7 @@ fun MyoonMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>) {
 fun MyoonMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<Pair<String, () -> Unit>>) =
     MyoonMenu(expanded, onDismiss, items.map { (label, action) -> MenuItem(label, onClick = action) })
 
-private val MenuShape = RoundedCornerShape(Radius.x2l)
+private val MenuShape = RoundedCornerShape(Radius.card)
 
 /** Darker smoke than the dock: menu text sits on it, whatever the page shows. */
 private val MenuSmoke = Color(14, 14, 17).copy(alpha = 0.72f)
@@ -158,9 +160,9 @@ private fun MenuLayer(state: MenuHostState, backdrop: Backdrop?) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(request) {
         if (request != null) {
-            progress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow))
+            progress.animateTo(1f, Motion.small())
         } else {
-            progress.animateTo(0f, tween(140))
+            progress.animateTo(0f, Motion.small())
             shown = null
         }
     }
@@ -193,7 +195,9 @@ private fun MenuLayer(state: MenuHostState, backdrop: Backdrop?) {
         val margin = with(LocalDensity.current) { Space.md.toPx() }
         val panel = Modifier
             .layout { measurable, constraints ->
-                val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val p = measurable.measure(
+                    constraints.copy(minWidth = 0, minHeight = 0, maxHeight = (constraints.maxHeight - 2 * margin.roundToInt()).coerceAtLeast(0)),
+                )
                 val a = menu.anchor()
                 val x = (a.right - origin.x - p.width).coerceIn(margin, (constraints.maxWidth - p.width - margin).coerceAtLeast(margin))
                 val top = a.top - origin.y
@@ -230,7 +234,7 @@ private fun MenuLayer(state: MenuHostState, backdrop: Backdrop?) {
                 .background(MyoonColors.SurfaceSecondary, MenuShape)
                 .border(1.dp, MyoonColors.Outline, MenuShape)
         }
-        Column(panel.then(surface).padding(vertical = Space.xs)) {
+        Column(panel.then(surface).clip(MenuShape).verticalScroll(rememberScrollState()).padding(vertical = Space.xs)) {
             menu.items().forEach { item ->
                 MenuRow(item) {
                     menu.dismiss()
@@ -257,7 +261,7 @@ private fun MenuRow(item: MenuItem, onClick: () -> Unit) {
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
-        item.icon?.let { Icon(it, null, tint = item.tint ?: MyoonColors.TextPrimary, modifier = Modifier.size(22.dp)) }
+        item.icon?.let { Icon(it, null, tint = item.tint ?: MyoonColors.TextPrimary, modifier = Modifier.size(IconSize.button)) }
         Text(
             item.label,
             style = MyoonType.BodyMd,

@@ -2,6 +2,7 @@
 package com.lumierexx.myoon.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.core.discover.Unwanted
 import com.lumierexx.myoon.data.backup.BackupCodec
 import com.lumierexx.myoon.data.backup.BackupFormatException
 import com.lumierexx.myoon.data.backup.BackupRepository
@@ -11,12 +12,17 @@ import com.lumierexx.myoon.data.db.PlayHistoryEntity
 import com.lumierexx.myoon.data.db.PlaylistEntity
 import com.lumierexx.myoon.data.db.PlaylistTrackEntity
 import com.lumierexx.myoon.data.db.toEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -62,6 +68,36 @@ class BackupTest {
         assertEquals(listOf("b", "a"), dao.allPlaylistTracks().map { it.trackId })
         assertEquals(3, dao.historyEntry("c")!!.playCount)
         assertEquals("Title c", target.library().track("c")!!.title)
+    }
+
+    /** "Jangan sarankan lagi" goes along; what is on the list already stays as it is. */
+    @Test
+    fun whatIsNotSuggestedGoesAlong() = runTest {
+        val song = Unwanted.Song(Track(TrackId("dQw4w9WgXcQ"), "Kelinci", "Tulus"))
+        val clock = FakeClock()
+        with(NotSuggestedRepository(source.notSuggested(), { clock.now })) {
+            add(song)
+            clock.now++
+            add(Unwanted.Artist("Hindia"))
+            clock.now++
+            add(Unwanted.Song(Track(TrackId("local:7"), "Rekaman", "Aku")))
+        }
+        val file = BackupCodec.encode(BackupRepository(source).export())
+        assertFalse("music files of the phone are not named in it", "Rekaman" in file || "local:" in file)
+        val there = NotSuggestedRepository(target.notSuggested())
+        there.add(Unwanted.Artist("hindia"))
+        assertEquals("one was there", 1, BackupRepository(target).restore(BackupCodec.decode(file)).notSuggested)
+        assertEquals("a file on the other phone is not one on this phone", setOf(Unwanted.Artist("hindia"), song), there.entries.first().toSet())
+        assertEquals(0, BackupRepository(target).restore(BackupCodec.decode(file)).notSuggested)
+    }
+
+    /** Files from before 1.2 say nothing about it. */
+    @Test
+    fun anOlderFileIsStillRead() = runTest {
+        fill(source)
+        val old = JSONObject(BackupCodec.encode(BackupRepository(source).export())).apply { remove("notSuggested") }.toString()
+        val result = BackupRepository(target).restore(BackupCodec.decode(old))
+        assertEquals(1 to 0, result.liked to result.notSuggested)
     }
 
     @Test
@@ -138,5 +174,24 @@ class BackupTest {
         // Nothing reached the database.
         assertTrue(target.backup().allLiked().isEmpty())
         assertTrue(target.backup().referencedTracks().isEmpty())
+    }
+
+    @Test
+    fun deviceSongsFollowTheFileNotItsNumber() = runTest {
+        fun local(n: Int, title: String) = Track(TrackId("local:$n"), title, "Artis", durationMs = 200_000)
+        val lib = source.library()
+        lib.upsertTracks(listOf(local(1, "Satu").toEntity(), local(2, "Dua").toEntity(), track("a").toEntity()))
+        listOf("local:1", "local:2", "a").forEach { lib.insertLiked(LikedEntity(it, 10)) }
+        val data = BackupCodec.decode(BackupCodec.encode(BackupRepository(source).export()))
+        val repo = BackupRepository(target)
+
+        // Not readable: nothing is guessed, the catalog song still comes back.
+        assertEquals(2, repo.restore(data, null).deviceSkipped)
+        assertEquals(listOf("a"), target.backup().allLiked().map { it.trackId })
+
+        // On this phone "Satu" has another number, and its old number is another song.
+        val r = repo.restore(data, listOf(local(1, "Lain"), local(9, "Satu")))
+        assertEquals(1, r.deviceSkipped)
+        assertEquals(setOf("a", "local:9"), target.backup().allLiked().map { it.trackId }.toSet())
     }
 }

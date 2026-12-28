@@ -7,7 +7,6 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
-import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
@@ -26,12 +25,10 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionResult
@@ -47,7 +44,11 @@ import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.playback.NetworkResume
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
+import com.lumierexx.myoon.data.AutoDjProblem
+import com.lumierexx.myoon.data.SavedQueue
 import com.lumierexx.myoon.kind
+import com.lumierexx.myoon.widget.NowPlayingState
+import com.lumierexx.myoon.widget.isActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,18 +58,22 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * Foreground media service: keeps playing with the screen off or another app
  * in front, and publishes the media notification and lock-screen controls.
+ *
+ * A library service only so that the system media panel can offer the last song after a
+ * restart ([SessionCallback.onPlaybackResumption]); it has no browsable catalog.
  */
 @UnstableApi
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private lateinit var exo: ExoPlayer
     private val apps by lazy { KnownApps(applicationContext) }
     private val notifications by lazy {
@@ -86,10 +91,14 @@ class PlaybackService : MediaSessionService() {
 
     // Stage 4: history, saved queue, resume after a dropped connection.
     private val networkResume = NetworkResume(now = SystemClock::elapsedRealtime)
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var recordedItemId: String? = null
     /** Whether anything was heard since the service is there. */
     private var played = false
+
+    /** Song continued by [SessionCallback.onPlaybackResumption]: already in the history. */
+    private var continuedItemId: String? = null
+    private var resumeCheck: Job? = null
+    private var resumeWaitMs = RESUME_CHECK_MS
     private var positionJob: Job? = null
     private var restoring = true
 
@@ -99,14 +108,16 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val graph = appGraph
+        val prefs = graph.prefs
 
         // No audio cache: every play streams (seeks use range requests on the resolved URL).
-        val dataSourceFactory = TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache)
-        val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(dataSourceFactory)
-                    .setLoadErrorHandlingPolicy(NoRetryOnRefusalPolicy()),
-            )
+        val retries = NoRetryOnRefusalPolicy { graph.online.connection.value }
+        val tracks = TrackDataSource.Factory(DefaultDataSource.Factory(this), graph.streamUrlCache) {
+            prefs.dataSaver.value && graph.online.mobileData
+        }
+        val sources = DefaultMediaSourceFactory(tracks).setLoadErrorHandlingPolicy(retries)
+        val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true))
+            .setMediaSourceFactory(sources)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -118,12 +129,13 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo = player
-        val prefs = graph.prefs
         val fx = SoundFx(normalize = { prefs.normalize.value }, eq = { prefs.eq.value })
         sound = fx
         fx.attach(player)
         scope.launch { combine(prefs.normalize, prefs.eq) { a, b -> a to b }.collect { fx.refresh() } }
-        crossfader = Crossfader(this, player, dataSourceFactory, scope, fx) {
+        // "Coba lagi" on the Auto-DJ page: more songs for the running station.
+        scope.launch { graph.autoDj.asked.collect { maybeRefillAutoDj() } }
+        crossfader = Crossfader(this, player, graph.soundPrints.renderers(this, beats = false), sources, scope, fx) {
             Crossfader.Settings(
                 enabled = prefs.crossfade.value,
                 inCollections = prefs.crossfadeCollections.value,
@@ -139,18 +151,40 @@ class PlaybackService : MediaSessionService() {
         player.addListener(PauseReasonLogger)
         player.addListener(object : Player.Listener {
             override fun onPlayerErrorChanged(error: PlaybackException?) {
-                errorReason = error?.let(SessionContract::providerReason)?.name
+                val reason = error?.let(SessionContract::providerReason)
+                errorReason = reason?.name
                 if (error != null) {
-                    networkResume.onError(isNetworkFailure(error), player.playWhenReady)
+                    networkResume.onError(isNetworkFailure(error), player.playWhenReady, retries.refusedOn.takeIf { reason == Reason.REFUSED })
                     Log.i(TAG, "error code=${error.errorCode} reason=$errorReason autoResume=${networkResume.isPending}")
                 }
                 publishExtras()
+                if (error != null) scheduleResumeCheck() else resumeCheck?.cancel()
+                // Refused while it was loaded ahead, and the connection is another one by now.
+                if (reason == Reason.REFUSED) scope.launch(Dispatchers.Main) { maybeResume() }
             }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                // Next, previous or another song chosen after an error (from any controller): play it.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && player.playerError != null && player.playWhenReady) player.prepare()
+                // Moved while paused: Myōon may be closed before it plays from there.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) savePosition()
+            }
+
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_MEDIA_METADATA_CHANGED,
+                        Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    )
+                ) publishNowPlaying()
+            }
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = maybeRefillAutoDj()
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     played = true
                     networkResume.onPlaying()
+                    resumeWaitMs = RESUME_CHECK_MS
                     recordCurrentPlay()
                     publishExtras()
                 }
@@ -166,7 +200,8 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // Each start of a song counts, including repeats.
-                recordedItemId = null
+                recordedItemId = continuedItemId?.takeIf { it == mediaItem?.mediaId && reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED }
+                continuedItemId = null
                 if (player.isPlaying) recordCurrentPlay()
                 savePosition()
                 maybeRefillAutoDj()
@@ -186,11 +221,10 @@ class PlaybackService : MediaSessionService() {
 
         setMediaNotificationProvider(notifications)
 
-        session = MediaSession.Builder(this, player)
+        session = MediaLibrarySession.Builder(this, player, SessionCallback(graph, apps, scope, ::setSleepTimer) { continuedItemId = it })
             .setId(SessionId.of(this))
             // Square covers through Coil for the notification and lock screen.
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
-            .setCallback(SessionCallback(graph, apps, scope, ::setSleepTimer))
             .setSessionActivity(
                 PendingIntent.getActivity(
                     this,
@@ -205,7 +239,7 @@ class PlaybackService : MediaSessionService() {
             for (write in dbWrites) runCatching { write() }.onFailure { Log.w(TAG, "database write failed: ${it.kind()}") }
         }
         restoreQueue(graph)
-        watchNetwork()
+        watchNetwork(graph)
         positionJob = scope.launch {
             while (true) {
                 delay(POSITION_SAVE_INTERVAL_MS)
@@ -226,10 +260,24 @@ class PlaybackService : MediaSessionService() {
             if (saved != null && exo.mediaItemCount == 0) {
                 exo.setMediaItems(saved.tracks.map(Track::toMediaItem), saved.index, saved.positionMs)
                 exo.playWhenReady = false
+                // Continuing it is the same listen, already in the history.
+                if (saved.positionMs > 0) recordedItemId = saved.tracks.getOrNull(saved.index)?.id?.value
                 Log.i(TAG, "queue restored: ${saved.tracks.size} items, index=${saved.index}, position=${saved.positionMs}")
             }
             restoring = false
+            if (exo.mediaItemCount == 0) publishNowPlaying()
         }
+    }
+
+    /** For the home-screen widget. */
+    private fun publishNowPlaying(stopping: Boolean = false) {
+        val item = exo.currentMediaItem
+        if (item == null) {
+            if (!restoring) appGraph.nowPlaying.stopped()
+            return
+        }
+        val track = item.toTrack()
+        appGraph.nowPlaying.publish(NowPlayingState(track.title, track.artist, track.artworkUrl, playing = exo.isActive && !stopping, track.id.value))
     }
 
     private fun saveQueue() {
@@ -259,26 +307,50 @@ class PlaybackService : MediaSessionService() {
         dbWrites.trySend { library.recordPlay(track) }
     }
 
-    /** When the device is online again, continue a song the network had stopped (see [NetworkResume]). */
-    private fun watchNetwork() {
-        val cm = getSystemService(ConnectivityManager::class.java) ?: return
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-                    scope.launch { maybeResume() }
-                }
+    /** On a new connection, asks once more for what the last one stopped (see [NetworkResume]). */
+    private fun watchNetwork(graph: AppGraph) {
+        scope.launch {
+            graph.online.connection.drop(1).collect {
+                maybeResume()
+                val autoDj = graph.autoDj
+                if (autoDj.isActive && autoDj.state.value.problem == AutoDjProblem.Refused) autoDj.askAgain()
             }
         }
-        runCatching { cm.registerDefaultNetworkCallback(callback) }
-            .onSuccess { networkCallback = callback }
-            .onFailure { Log.w(TAG, "network callback unavailable: ${it.kind()}") }
     }
 
     private fun maybeResume() {
         if (exo.playerError == null || !exo.playWhenReady) return
-        if (!networkResume.onOnline()) return
-        Log.i(TAG, "online again: resuming after network failure")
+        if (!networkResume.onOnline(appGraph.online.connection.value)) {
+            // Too late to continue by itself: the error card must stop promising it.
+            publishExtras()
+            return
+        }
+        Log.i(TAG, "online: resuming after a failure of the connection")
         exo.prepare()
+    }
+
+    /**
+     * After a network error. The connection may already be back (the failure can belong to a song
+     * loaded ahead), and then no callback comes: look again a few times, further apart, until the
+     * window ends; the last look updates the error card.
+     */
+    private fun scheduleResumeCheck() {
+        resumeCheck?.cancel()
+        if (!networkResume.isPending) return
+        resumeCheck = scope.launch {
+            while (networkResume.isPending) {
+                delay(resumeWaitMs)
+                resumeWaitMs = (resumeWaitMs * 2).coerceAtMost(60_000L)
+                // Preparing clears the error and ends this job; a new failure starts the next one.
+                if (isOnline()) maybeResume()
+            }
+            publishExtras()
+        }
+    }
+
+    private fun isOnline(): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return false
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 
     /** Pauses after [minutes], or at the end of the current track, or cancels (both off). */
@@ -320,16 +392,14 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
-    /** The way older media apps use refuses nobody by itself, so there the [Door] stands on every Android version. */
-    override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)?.let {
-        if (Build.VERSION.SDK_INT < 33 || intent?.action != SERVICE_INTERFACE) Door(it, apps) else it
-    }
+    override fun onBind(intent: Intent?): IBinder? =
+        super.onBind(intent)?.let { if (Build.VERSION.SDK_INT < 33) Door(it, apps) else it }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     /**
-     * Any app can start this service. Only a start that carries the [SessionId] counts: the buttons Media3 makes.
-     * Any other does nothing.
+     * Any app can start this service. Only a start that carries the [SessionId] counts: the buttons Media3 makes,
+     * and [PlayButtonReceiver]. Any other does nothing.
      *
      * Except "play" on a headset after the phone was restarted: until something plays, Android 10 and 11 know the
      * service only by its name. Another app could send that too, but then it can press Android's own media key as well.
@@ -372,12 +442,11 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        if (exo.mediaItemCount > 0) saveQueue()
-        dbWrites.close()
-        networkCallback?.let { cb ->
-            runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
-                .onFailure { Log.w(TAG, "network callback unregister failed: ${it.kind()}") }
+        if (exo.mediaItemCount > 0) {
+            saveQueue()
+            publishNowPlaying(stopping = true)
         }
+        dbWrites.close()
         crossfader?.release()
         crossfader = null
         sound?.release()
@@ -401,7 +470,25 @@ class PlaybackService : MediaSessionService() {
         private val apps: KnownApps,
         private val scope: CoroutineScope,
         private val setSleepTimer: (minutes: Int, endOfTrack: Boolean) -> Unit,
-    ) : MediaSession.Callback {
+        private val onContinue: (mediaId: String) -> Unit,
+    ) : MediaLibrarySession.Callback {
+        /**
+         * "Play" from the system media panel, a headset or the widget while nothing is loaded: the last queue. If that is
+         * empty, the song the widget shows, because Android closes an app whose service was started to play and does not.
+         */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            val saved = withContext(Dispatchers.IO) { runCatching { graph.queueStore.load() }.getOrNull() }
+                ?: graph.nowPlaying.last()?.takeIf { isForPlayback }?.track()?.let { SavedQueue(listOf(it), 0, 0L) }
+                ?: error("Nothing to resume")
+            Log.i(TAG, "resumption: ${saved.tracks.size} items, index=${saved.index}, play=$isForPlayback")
+            if (isForPlayback && saved.positionMs > 0) onContinue(saved.tracks[saved.index].id.value)
+            MediaSession.MediaItemsWithStartPosition(saved.tracks.map(Track::toMediaItem), saved.index, saved.positionMs)
+        }
+
         /**
          * Myōon's own screen gets everything. [KnownApps] get the normal controls, but the queue is the person's
          * and the sleep timer Myōon's. An app that is neither cannot connect.
@@ -415,7 +502,8 @@ class PlaybackService : MediaSessionService() {
             val name = controller.packageName.takeIf { controller.isPackageNameVerified }
             return when {
                 controller.uid == Process.myUid() -> {
-                    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                    // Also passed on to the system media panel, which needs the library commands to find the last song.
+                    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
                     if (!session.isMediaNotificationController(controller)) commands.add(SessionContract.SLEEP_TIMER)
                     result.setAvailableSessionCommands(commands.build()).build()
                 }
@@ -486,6 +574,7 @@ class PlaybackService : MediaSessionService() {
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SEEK_BACK, Player.COMMAND_SEEK_FORWARD,
         ).build()
         const val START_NOTIFICATION = 1002
+        const val RESUME_CHECK_MS = 4_000L
         const val POSITION_SAVE_INTERVAL_MS = 15_000L
 
         /** A dropped or missing connection: the only failure Myōon may retry by itself. */
@@ -511,12 +600,28 @@ class PlaybackService : MediaSessionService() {
     private fun maybeRefillAutoDj() {
         val autoDj = appGraph.autoDj
         if (!autoDj.isActive || autoDjJob?.isActive == true) return
-        if (!AutoDj.needsRefill(exo.mediaItemCount, exo.currentMediaItemIndex)) return
+        if (!AutoDj.needsRefill(songsLeft())) return
+        val station = autoDj.sessionId
         val artists = (0 until exo.mediaItemCount).map { exo.getMediaItemAt(it).mediaMetadata.artist?.toString().orEmpty() }
         autoDjJob = scope.launch {
             val more = withContext(Dispatchers.IO) { runCatching { autoDj.refill(artists) }.getOrDefault(emptyList()) }
-            if (more.isNotEmpty() && autoDj.isActive) exo.addMediaItems(more.map { it.toMediaItem() })
+            // Only the station that asked: "Ganti" or a new one meanwhile leaves these out.
+            if (more.isNotEmpty() && autoDj.sessionId == station) exo.addMediaItems(more.map { it.toMediaItem() })
+        }.also { it.invokeOnCompletion { scope.launch { if (autoDj.sessionId != station) maybeRefillAutoDj() } } }
+    }
+
+    /** Songs still to come in play order (shuffle included), counted up to the refill limit. */
+    private fun songsLeft(): Int {
+        val timeline = exo.currentTimeline
+        if (timeline.isEmpty) return AutoDj.REFILL_WHEN_LEFT
+        var index = exo.currentMediaItemIndex
+        var left = 0
+        while (left < AutoDj.REFILL_WHEN_LEFT) {
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, exo.shuffleModeEnabled)
+            if (index == C.INDEX_UNSET) break
+            left++
         }
+        return left
     }
 
     private object PauseReasonLogger : Player.Listener {
@@ -535,18 +640,6 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlaybackSuppressionReasonChanged(reason: Int) {
             Log.i(TAG, "suppression=$reason")
-        }
-    }
-
-    /** Never retry when the provider refused the track (login / bot check). */
-    private class NoRetryOnRefusalPolicy : DefaultLoadErrorHandlingPolicy() {
-        override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
-            var cause: Throwable? = loadErrorInfo.exception
-            while (cause != null) {
-                if (cause is TrackUnavailableException) return C.TIME_UNSET
-                cause = cause.cause
-            }
-            return super.getRetryDelayMsFor(loadErrorInfo)
         }
     }
 }

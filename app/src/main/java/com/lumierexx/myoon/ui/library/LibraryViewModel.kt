@@ -41,6 +41,12 @@ data class LibraryUiState(
     val isEmpty: Boolean get() = liked.isEmpty() && playlists.isEmpty() && recent.isEmpty()
 }
 
+/** What came of "Cadangkan data" or "Pulihkan data". */
+data class DataNotice(val title: String, val body: String)
+
+/** A song just taken out of a playlist, and where it stood. */
+class RemovedTrack internal constructor(internal val playlistId: Long, internal val track: Track, internal val position: Int)
+
 class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     private val repo = app.appGraph.library
     private val backup = app.appGraph.backup
@@ -60,9 +66,9 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     fun setLiked(track: Track, liked: Boolean) {
         viewModelScope.launch {
             repo.setLiked(track, liked)
-            // Signed in: the like also goes to the account, once. A failure is shown, not retried.
+            // Signed in: the like also goes to the account, once (never for a file on the device). A failure is shown, not retried.
             val account = app.appGraph.account
-            if (account.signedIn) {
+            if (account.signedIn && !track.id.isLocal) {
                 val ok = runCatching { account.setLiked(track, liked) }.onFailure { if (it is CancellationException) throw it }.isSuccess
                 if (!ok) toast(app.getString(if (liked) R.string.account_like_failed else R.string.account_unlike_failed), long = true)
             }
@@ -106,8 +112,27 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _removed = MutableStateFlow<RemovedTrack?>(null)
+
+    /** The song just removed from a playlist, while "Urungkan" is offered. */
+    val removed: StateFlow<RemovedTrack?> = _removed.asStateFlow()
+
     fun removeFromPlaylist(playlistId: Long, track: Track) {
-        viewModelScope.launch { repo.removeFromPlaylist(playlistId, track.id.value) }
+        viewModelScope.launch {
+            val at = repo.removeFromPlaylist(playlistId, track.id.value) ?: return@launch
+            _removed.value = RemovedTrack(playlistId, track, at)
+        }
+    }
+
+    /** "Urungkan": the song returns to its place in the playlist. */
+    fun putBack() {
+        val r = _removed.value ?: return
+        _removed.value = null
+        viewModelScope.launch { repo.putBackInPlaylist(r.playlistId, r.track, r.position) }
+    }
+
+    fun forgetRemoved() {
+        _removed.value = null
     }
 
     fun movePlaylistTrack(playlistId: Long, from: Int, to: Int) {
@@ -119,7 +144,10 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun clearHistory() {
-        viewModelScope.launch { repo.clearHistory() }
+        viewModelScope.launch {
+            repo.clearHistory()
+            app.appGraph.nowPlaying.historyCleared()
+        }
     }
 
     private val _importing = MutableStateFlow(false)
@@ -156,6 +184,7 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
                         ImportProblem.Empty -> R.string.import_empty
                         ImportProblem.Network -> R.string.import_network
                         ImportProblem.BotCheck -> R.string.import_bot
+                        ImportProblem.Refused -> R.string.import_refused
                         ImportProblem.Unknown -> R.string.import_unknown
                     },
                 )
@@ -165,23 +194,37 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _dataNotice = MutableStateFlow<DataNotice?>(null)
+
+    /** The last result of a backup or a restore, until it is closed. Android ends a toast after two lines. */
+    val dataNotice: StateFlow<DataNotice?> = _dataNotice.asStateFlow()
+
+    fun closeDataNotice() {
+        _dataNotice.value = null
+    }
+
+    private fun notice(title: Int, body: String) = DataNotice(app.getString(title), body)
+
+    /** One more line, for those who use "Jangan sarankan lagi". */
+    private fun notSuggested(count: Int) = if (count == 0) "" else "\n" + app.getString(R.string.data_not_suggested, count)
+
     /** "Cadangkan data": likes, playlists and history to the file the person picked. */
     fun backupTo(uri: Uri) {
         viewModelScope.launch {
-            val message = try {
+            _dataNotice.value = try {
                 val data = backup.export()
                 withContext(Dispatchers.IO) {
                     val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no stream")
                     out.bufferedWriter().use { it.write(BackupCodec.encode(data)) }
                 }
-                app.getString(R.string.backup_done, data.liked.size, data.playlists.size, data.history.size)
+                val done = app.getString(R.string.backup_done_body, data.liked.size, data.playlists.size, data.history.size)
+                notice(R.string.backup_done, done + notSuggested(data.notSuggested.size))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "backup failed: ${e.javaClass.simpleName}")
-                app.getString(R.string.backup_failed)
+                notice(R.string.backup_failed, app.getString(R.string.backup_failed_body))
             }
-            toast(message, long = true)
         }
     }
 
@@ -191,23 +234,25 @@ class LibraryViewModel(private val app: Application) : AndroidViewModel(app) {
      */
     fun restoreFrom(uri: Uri) {
         viewModelScope.launch {
-            val message = try {
+            _dataNotice.value = try {
                 val data = withContext(Dispatchers.IO) {
                     val input = app.contentResolver.openInputStream(uri) ?: throw IOException("no stream")
                     input.use(BackupCodec::decode)
                 }
-                val r = backup.restore(data)
-                app.getString(R.string.restore_done, r.liked, r.playlistsNew, r.playlistsMerged, r.history)
+                val r = backup.restore(data, app.appGraph.deviceMusic.scan())
+                // A widget that had no song to show may have one now.
+                app.appGraph.nowPlaying.redraw()
+                val done = app.getString(R.string.restore_done_body, r.liked, r.playlistsNew, r.playlistsMerged, r.history) + notSuggested(r.notSuggested)
+                notice(R.string.restore_done, if (r.deviceSkipped == 0) done else done + "\n\n" + app.getString(R.string.restore_device_skipped, r.deviceSkipped))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupFormatException) {
                 Log.w(TAG, "restore rejected: ${e.message}")
-                app.getString(R.string.restore_bad_file)
+                notice(R.string.restore_failed, app.getString(R.string.restore_bad_file))
             } catch (e: Exception) {
                 Log.w(TAG, "restore failed: ${e.javaClass.simpleName}")
-                app.getString(R.string.restore_unreadable)
+                notice(R.string.restore_failed, app.getString(R.string.restore_unreadable))
             }
-            toast(message, long = true)
         }
     }
 

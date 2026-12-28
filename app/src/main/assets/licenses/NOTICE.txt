@@ -94,7 +94,7 @@ Figtree font (app/src/main/res/font/figtree.ttf)
   SIL Open Font License 1.1. Full text: docs/myoon-desain/font/OFL.txt,
   shipped in the APK as assets/licenses/Figtree-OFL.txt.
 
-Material Symbols (Outlined, weight 400), 54 icons converted to Compose
+Material Symbols (Outlined, weight 400), 62 icons converted to Compose
   ImageVectors in app/src/main/java/com/lumierexx/myoon/ui/components/Symbols.kt
   Copyright Google LLC (https://github.com/google/material-design-icons)
   Apache License 2.0

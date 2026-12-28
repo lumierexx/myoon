@@ -26,16 +26,18 @@ import androidx.compose.ui.unit.LayoutDirection
  * box grows. The screen fades in over the first third so the glass card under it hands
  * over without a dark flash. Everything happens in the layer (draw phase).
  *
+ * [fadeSpeed]: the screen is opaque after 1/fadeSpeed of the way.
+ *
  * Without known card bounds, it rises a little from below and fades instead.
  */
-internal fun Modifier.expandFromCard(progress: () -> Float, from: () -> Rect?, cardCorner: Dp): Modifier {
+internal fun Modifier.expandFromCard(progress: () -> Float, from: () -> Rect?, cardCorner: Dp, fadeSpeed: Float = 3f): Modifier {
     var origin = Offset.Zero
     return this
         .onPlaced { origin = it.positionInWindow() }
         .graphicsLayer {
             val p = progress()
             val card = from()?.translate(-origin)
-            alpha = (p * 3f).coerceIn(0f, 1f)
+            alpha = (p * fadeSpeed).coerceIn(0f, 1f)
             if (card == null || card.isEmpty) {
                 translationY = (1f - p) * size.height * 0.06f
                 clip = false

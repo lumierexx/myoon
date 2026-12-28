@@ -16,6 +16,8 @@
 
     <!-- Shared -->
     <string name="action_account">Profil Myōon</string>
+    <string name="action_account_news">Profil Myōon, ada versi baru</string>
+    <string name="link_no_browser">Tidak ada aplikasi untuk membuka halaman ini.</string>
     <string name="action_more">Opsi lagu %1$s</string>
     <string name="action_enqueue">Tambah ke antrean</string>
     <string name="action_play_next">Putar berikutnya</string>
@@ -51,6 +53,9 @@
     <string name="search_scope_all">Semua</string>
     <string name="search_scope_songs">Lagu</string>
     <string name="search_scope_videos">Video</string>
+    <string name="search_scope_albums">Album</string>
+    <string name="search_scope_artists">Artis</string>
+    <string name="search_scope_playlists">Playlist</string>
     <string name="search_loading">Memuat hasil pencarian</string>
     <string name="search_empty_title">Tidak ada hasil</string>
     <string name="search_empty_body">Periksa ejaan atau coba kata kunci lain.</string>
@@ -62,6 +67,8 @@
     <string name="fail_network_auto">Koneksi terputus. Lagu akan dilanjutkan otomatis saat kembali online.</string>
     <string name="fail_bot_title">YouTube meminta verifikasi</string>
     <string name="fail_bot_body">YouTube mengira permintaan ini dari bot dan meminta verifikasi. Myōon tidak bisa melewatinya. Kalau memakai VPN, coba matikan dulu.</string>
+    <string name="fail_refused_title">YouTube menolak permintaan</string>
+    <string name="fail_refused_body">Ini bisa terjadi kalau terlalu banyak permintaan datang dari internet atau VPN yang sama. Tunggu beberapa menit, lalu coba lagi.</string>
     <string name="fail_login_title">Perlu login</string>
     <string name="fail_login_body">YouTube meminta login untuk lagu ini (misalnya karena batasan usia). Myōon tidak bisa memutarnya tanpa login.</string>
     <string name="fail_unavailable_title">Tidak tersedia</string>
@@ -78,11 +85,25 @@
     <string name="action_unlike_a11y">Hapus %1$s dari Lagu Disukai</string>
     <string name="action_add_to_playlist">Tambahkan ke playlist</string>
     <string name="action_song_options">Opsi lainnya</string>
-    <string name="song_options">Opsi Lagu</string>
     <string name="add_to_playlist_title">Tambahkan ke Playlist</string>
     <string name="add_to_playlist_row">%1$s (%2$d lagu)</string>
     <string name="playlist_new">Buat playlist baru</string>
     <string name="action_open_artist">Lihat artis</string>
+    <string name="not_suggest">Jangan sarankan lagi</string>
+    <string name="not_suggest_body">Tidak muncul lagi di Beranda dan Auto-DJ, tapi tetap bisa dicari dan diputar. Bisa dibatalkan di Profil → Lanjutan.</string>
+    <string name="not_suggest_song">Lagu “%1$s”</string>
+    <string name="not_suggest_artist">Semua lagu %1$s</string>
+    <string name="artist_albums">Album dan single</string>
+    <string name="artist_more">Tampilkan semua lagu</string>
+    <string name="browse_album">Album</string>
+    <string name="browse_playlist">Playlist</string>
+    <string name="browse_by">%1$s · %2$s</string>
+    <string name="browse_count">%1$d lagu · %2$s</string>
+    <string name="browse_loading">Memuat lagu…</string>
+    <string name="browse_empty_title">Tidak ada lagu</string>
+    <string name="browse_empty_body">Tidak ada lagu yang bisa diputar di sini.</string>
+    <string name="browse_save">Simpan</string>
+    <string name="browse_save_a11y">Simpan sebagai playlist di HP ini</string>
     <string name="artist_label">Artis</string>
     <string name="artist_play_all">Putar semua</string>
     <string name="artist_shuffle">Acak</string>
@@ -112,6 +133,10 @@
     <string name="device_permission_body">Myōon perlu izin membaca file audio untuk menampilkan lagu yang sudah ada di HP ini. Hanya file audio yang dibaca, dan tidak ada yang dikirim ke mana pun.</string>
     <string name="device_permission_allow">Izinkan</string>
     <string name="device_permission_settings">Buka pengaturan</string>
+    <string name="fail_device_access_title">Izin musik belum diberikan</string>
+    <string name="fail_device_access_body">Lagu ini ada di HP-mu. Izinkan akses musik untuk memutarnya.</string>
+    <string name="fail_device_missing_title">File tidak ditemukan</string>
+    <string name="fail_device_missing_body">Lagu ini mungkin sudah dihapus atau dipindahkan dari HP.</string>
     <string name="device_loading">Membaca lagu di perangkat…</string>
     <string name="device_empty_title">Belum ada lagu di perangkat</string>
     <string name="device_empty_body">File audio 30 detik ke atas di HP ini akan muncul di sini.</string>
@@ -122,6 +147,7 @@
     <string name="queue_saved">Antrean disimpan ke %1$s (%2$d lagu)</string>
     <string name="playlist_added">Ditambahkan ke %1$s</string>
     <string name="playlist_already">Sudah ada di %1$s</string>
+    <string name="playlist_add_a11y">Tambah playlist</string>
     <string name="playlist_create_title">Buat Playlist Baru</string>
     <string name="playlist_rename_title">Ganti Nama Playlist</string>
     <string name="playlist_name_hint">Nama playlist...</string>
@@ -135,8 +161,8 @@
     <string name="playlist_delete">Hapus playlist</string>
     <string name="playlist_options">Opsi playlist %1$s</string>
     <string name="playlist_play">Putar</string>
-    <string name="playlist_move_up">Pindah ke atas</string>
-    <string name="playlist_move_down">Pindah ke bawah</string>
+    <string name="action_move_up">Pindah ke atas</string>
+    <string name="action_move_down">Pindah ke bawah</string>
     <string name="playlist_remove_track">Hapus dari playlist</string>
     <string name="playlist_empty_title">Playlist masih kosong</string>
     <string name="playlist_empty_body">Tambahkan lagu dari Cari atau Pemutar lewat menu ⋮.</string>
@@ -159,7 +185,6 @@
     <string name="kind_playlist">Playlist · %1$s</string>
     <string name="history_last_today">Terakhir diputar hari ini</string>
     <string name="history_last_on">Terakhir diputar %1$s</string>
-    <string name="back_to_collection">Kembali ke Koleksi</string>
     <string name="collection_empty_title">Koleksi masih kosong</string>
     <string name="collection_empty_body">Sukai lagu atau buat playlist untuk mengisinya.</string>
     <string name="collection_no_match">Tidak ada yang cocok dengan “%1$s”.</string>
@@ -173,43 +198,47 @@
         <item quantity="one">%1$d lagu</item>
         <item quantity="other">%1$d lagu</item>
     </plurals>
+    <plurals name="artist_count">
+        <item quantity="one">%1$d artis</item>
+        <item quantity="other">%1$d artis</item>
+    </plurals>
     <string name="duration_hours_minutes">%1$d jam %2$d mnt</string>
     <string name="duration_minutes">%1$d mnt</string>
 
     <!-- Profil -->
     <string name="profile_title">Profil</string>
-    <string name="profile_back">Kembali</string>
-    <string name="profile_name">Tanpa akun</string>
-    <string name="profile_subtitle">Perangkat Lokal · data tidak dikirim ke mana pun</string>
     <string name="profile_stats">Ringkasan koleksi</string>
     <string name="profile_stat_liked">Disukai</string>
     <string name="profile_stat_playlists">Playlist</string>
     <string name="profile_stat_history">Riwayat</string>
-    <string name="profile_liked_sub">%1$s tersimpan</string>
     <string name="profile_clear_history">Hapus riwayat putar</string>
     <string name="profile_history_sub">%1$s di riwayat</string>
-    <string name="profile_about_sub">Versi %1$s · Lisensi &amp; kredit</string>
+    <string name="not_suggested_title">Tidak disarankan</string>
+    <string name="not_suggested_body">Tidak muncul di Beranda dan Auto-DJ. Hapus dari daftar supaya boleh disarankan lagi.</string>
+    <string name="not_suggested_song">Lagu · %1$s</string>
+    <string name="not_suggested_artist">Artis · semua lagunya</string>
+    <string name="not_suggested_empty_title">Daftarnya kosong</string>
+    <string name="not_suggested_empty_body">Semua lagu dan artis boleh disarankan.</string>
+    <string name="a11y_suggest_again">Sarankan lagi %1$s</string>
+    <string name="profile_about_sub">Versi %1$s</string>
+    <string name="profile_advanced">Lanjutan</string>
+    <string name="profile_advanced_sub">Cadangan, riwayat, dan lainnya</string>
     <string name="history_clear_title">Hapus riwayat putar?</string>
-    <string name="history_clear_body">Daftar lagu yang pernah diputar di perangkat ini akan dihapus. Lagu Disukai dan playlist tidak berubah.</string>
+    <string name="history_clear_body">Daftar lagu yang pernah diputar di perangkat ini akan dihapus, termasuk bentuk suaranya di bar pemutar. Lagu Disukai dan playlist tidak berubah.</string>
 
     <!-- Beranda shelves -->
     <string name="home_quick_access">Akses cepat</string>
     <string name="home_filter_songs">Lagu</string>
     <string name="home_recent">Baru Diputar</string>
-    <string name="home_liked">Lagu Disukai</string>
-    <string name="home_for_you">Rekomendasi untukmu</string>
     <string name="home_similar_to">Mirip %1$s</string>
     <string name="home_quick_picks">Pilihan Cepat</string>
     <string name="home_favorite_artists">Artis Favorit</string>
     <string name="home_continue">Lanjutkan Mendengarkan</string>
     <string name="home_remaining">Sisa %1$s · %2$s</string>
     <string name="action_play_track">Putar %1$s</string>
-    <string name="autodj_subtitle">Sesi berkelanjutan dari musik pilihan</string>
-    <string name="autodj_station_active">Stasiun Aktif</string>
-    <string name="autodj_station_new">Stasiun Baru</string>
     <string name="station_name">%1$s · %2$s</string>
     <string name="station_name_plain">%1$s</string>
-    <string name="station_base">Dasar: %1$s — %2$s</string>
+    <string name="station_base">Dasar: %2$s · %1$s</string>
     <string name="station_flavour_focus">Instrumental &amp; Tenang</string>
     <string name="station_flavour_chill">Akustik &amp; Hangat</string>
     <string name="station_flavour_energetic">Ritme &amp; Semangat</string>
@@ -225,10 +254,10 @@
     <string name="autodj_mood">Suasana</string>
     <string name="autodj_seed">Pilih Dasar Lagu</string>
     <string name="autodj_queue">Antrean Stasiun</string>
-    <string name="autodj_now_playing">Sedang diputar · %1$s</string>
     <string name="autodj_empty_title">Belum ada dasar lagu</string>
     <string name="autodj_empty_body">Putar atau sukai beberapa lagu dulu. Auto-DJ menyusun stasiun dari situ.</string>
     <string name="autodj_no_related">Lagu terkait tidak ditemukan. Coba dasar lagu lain.</string>
+    <string name="autodj_refused">Auto-DJ belum bisa mencari lagu karena YouTube menolak permintaan. Tunggu beberapa menit, lalu coba lagi.</string>
     <string name="autodj_blocked">YouTube meminta verifikasi, jadi Auto-DJ berhenti menambah lagu.</string>
     <string name="autodj_replace_title">Ganti antrean?</string>
     <string name="autodj_replace_body">Antrean yang sedang diputar akan diganti dengan stasiun Auto-DJ.</string>
@@ -237,10 +266,8 @@
     <string name="action_play_short">Putar</string>
     <string name="action_close">Tutup</string>
     <string name="home_play_autodj">Putar Auto-DJ</string>
-    <string name="home_see_all">Lihat semua</string>
 
     <!-- Player -->
-    <string name="player_now_playing">Sedang Diputar</string>
     <string name="action_play">Putar lagu</string>
     <string name="action_pause">Jeda lagu</string>
     <string name="action_next">Lagu berikutnya</string>
@@ -248,6 +275,10 @@
     <string name="action_close_player">Tutup pemutar</string>
     <string name="a11y_seek">Posisi pemutaran</string>
     <string name="a11y_time_of">%1$s dari %2$s</string>
+    <string name="player_screen">Pemutar</string>
+    <string name="card_lyrics">Lirik</string>
+    <string name="card_open">Buka lirik penuh</string>
+    <string name="card_queue">Antrean</string>
     <string name="shuffle_on">Putar acak: aktif</string>
     <string name="shuffle_off">Putar acak: mati</string>
     <string name="repeat_off">Ulangi: mati</string>
@@ -256,10 +287,26 @@
     <string name="output_devices">Perangkat pemutaran</string>
     <string name="share">Bagikan lagu</string>
     <string name="share_chooser">Bagikan lagu</string>
-    <string name="queue">Antrean Putar</string>
     <string name="queue_open">Antrean putar</string>
+    <string name="look_title">Tampilan</string>
+    <string name="look_arc">Busur</string>
+    <string name="look_stage">Panggung</string>
+    <!-- Short names under the round buttons in ⋮ of Panggung. -->
+    <string name="switch_shuffle">Acak</string>
+    <string name="switch_repeat">Ulangi</string>
+    <string name="switch_timer">Timer</string>
+    <string name="switch_output">Perangkat</string>
+    <string name="switch_queue">Antrean</string>
     <string name="queue_empty">Antrean kosong.</string>
     <string name="queue_remove">Hapus %1$s dari antrean</string>
+    <string name="queue_hint">Tahan lalu geser lagu untuk mengubah urutan.</string>
+    <string name="queue_shuffled">Acak menyala, jadi urutan ini tidak dipakai.</string>
+    <string name="a11y_queue_place">Nomor %1$d dari %2$d</string>
+    <string name="undo">Urungkan</string>
+    <string name="undo_queue">Dihapus dari antrean</string>
+    <string name="undo_playlist">Dihapus dari playlist</string>
+    <string name="undo_not_suggest">Tidak disarankan lagi</string>
+    <string name="undo_suggest_again">Boleh disarankan lagi</string>
     <string name="close_sheet">Tutup panel</string>
     <string name="timer">Timer Tidur</string>
     <string name="timer_open">Timer tidur</string>
@@ -272,7 +319,6 @@
     <string name="about_title">Tentang Myōon</string>
     <string name="about_version">Versi %1$s (Build %2$d)</string>
     <string name="about_tagline">Pemutar musik Android native yang dirancang untuk ketenangan, kejernihan audio, dan fokus penuh pada musik.</string>
-    <string name="about_info">Informasi Aplikasi</string>
     <string name="about_architecture">Arsitektur</string>
     <string name="about_architecture_value">Kotlin · Jetpack Compose</string>
     <string name="about_audio_engine">Mesin Audio</string>
@@ -280,19 +326,14 @@
     <string name="about_typography">Tipografi</string>
     <string name="about_catalog">Katalog</string>
     <string name="about_catalog_value">YouTube Music</string>
-    <string name="about_light_mode">Mode Ringan</string>
     <!-- Profil writes it in sentence case (design). -->
     <string name="profile_light_mode">Mode ringan</string>
-    <string name="about_light_mode_off">Mati · Kaca buram aktif</string>
-    <string name="about_light_mode_on">Aktif · Permukaan solid</string>
-    <string name="about_light_mode_a11y">Mode ringan tanpa kaca buram</string>
+    <string name="profile_light_mode_sub">Tanpa kaca, lebih sedikit gerakan</string>
     <string name="about_license">Lisensi</string>
     <string name="about_source">Kode sumber</string>
     <string name="about_source_open">Buka kode sumber</string>
     <string name="about_licenses">Lisensi sumber terbuka</string>
     <string name="about_licenses_sub">Lisensi Myōon</string>
-    <string name="about_note">Catatan</string>
-    <string name="about_note_body">Myōon adalah proyek independen dan tidak berafiliasi dengan YouTube atau Google. Login bersifat opsional; akun yang dipakai untuk login bisa dibatasi oleh Google. YouTube Music adalah merek dagang Google LLC.</string>
     <string name="licenses_title">Lisensi sumber terbuka</string>
     <string name="licenses_myoon">Myōon adalah perangkat lunak bebas: kamu boleh mendistribusikan ulang dan/atau memodifikasinya di bawah GNU General Public License versi 3 atau yang lebih baru. Myōon didistribusikan dengan harapan bermanfaat.</string>
     <string name="licenses_free_distribution">Myōon dibuat untuk dinikmati secara gratis. Jika kamu membagikannya, mohon tetap gratis dan jangan dijual.</string>
@@ -303,14 +344,19 @@
     <string name="profile_backup_sub">Suka, playlist, dan riwayat ke file</string>
     <string name="profile_restore">Pulihkan data</string>
     <string name="profile_restore_sub">Gabungkan dari file cadangan</string>
-    <string name="backup_done">Cadangan tersimpan: %1$d suka, %2$d playlist, %3$d riwayat.</string>
-    <string name="backup_failed">Cadangan gagal disimpan. Coba pilih lokasi lain.</string>
-    <string name="restore_done">Data dipulihkan: %1$d suka baru, %2$d playlist baru, %3$d playlist digabung, %4$d riwayat baru.</string>
+    <string name="backup_done">Cadangan tersimpan</string>
+    <string name="backup_done_body">%1$d suka\n%2$d playlist\n%3$d riwayat</string>
+    <string name="backup_failed">Cadangan gagal disimpan</string>
+    <string name="backup_failed_body">Coba pilih lokasi lain.</string>
+    <string name="restore_done">Data dipulihkan</string>
+    <string name="restore_done_body">%1$d suka baru\n%2$d playlist baru\n%3$d playlist digabung\n%4$d riwayat baru</string>
+    <string name="data_not_suggested">%1$d tidak disarankan</string>
+    <string name="restore_device_skipped">%1$d lagu dari perangkat dilewati karena filenya tidak ditemukan di HP ini. Izinkan akses musik, lalu pulihkan lagi.</string>
+    <string name="restore_failed">Data gagal dipulihkan</string>
     <string name="restore_bad_file">File ini bukan cadangan Myōon atau sudah rusak. Data tidak diubah.</string>
     <string name="restore_unreadable">File tidak bisa dibaca. Data tidak diubah.</string>
     <!-- Impor dari link -->
     <string name="import_title">Impor dari link</string>
-    <string name="import_a11y">Impor playlist dari link</string>
     <string name="import_body">Tempel link playlist YouTube Music yang publik atau tidak publik. Lagu disimpan sebagai playlist di HP ini, tanpa login.</string>
     <string name="import_hint">music.youtube.com/playlist?list=…</string>
     <string name="import_field_a11y">Link playlist</string>
@@ -324,20 +370,38 @@
     <string name="import_empty">Tidak ada lagu yang bisa diputar di playlist ini.</string>
     <string name="import_network">Tidak ada koneksi internet. Coba lagi.</string>
     <string name="import_bot">YouTube meminta verifikasi bot. Impor dihentikan, coba lagi nanti.</string>
+    <string name="import_refused">YouTube menolak permintaan ini. Tunggu beberapa menit, lalu coba lagi.</string>
     <string name="import_unknown">Impor gagal. Coba lagi nanti.</string>
     <string name="dock_expand">Tampilkan menu</string>
     <!-- Lirik -->
     <string name="lyrics_back">Kembali ke pemutar</string>
-    <string name="lyrics_preview">Pratinjau lirik</string>
-    <string name="lyrics_show">Tampilkan lirik</string>
     <string name="lyrics_unsynced">Lirik tidak tersinkronisasi</string>
+    <string name="lyrics_source">Lirik dari LRCLIB</string>
     <string name="lyrics_empty_title">Lirik belum tersedia</string>
-    <string name="lyrics_empty_body">Lagu ini belum memiliki data lirik.</string>
+    <string name="lyrics_empty_body">Belum ada lirik yang cocok untuk lagu ini.</string>
+    <string name="lyrics_search">Cari lirik lain</string>
+    <string name="a11y_lyrics_fix">Perbaiki lirik</string>
+    <string name="a11y_lyrics_fix_close">Tutup perbaikan lirik</string>
+    <string name="lyrics_step_back">−0,1</string>
+    <string name="lyrics_step_on">+0,1</string>
+    <string name="a11y_lyrics_earlier">Lirik 0,1 detik lebih cepat</string>
+    <string name="a11y_lyrics_later">Lirik 0,1 detik lebih lambat</string>
+    <string name="lyrics_unmoved">Waktu asli</string>
+    <string name="lyrics_earlier">%1$s detik lebih cepat</string>
+    <string name="lyrics_later">%1$s detik lebih lambat</string>
+    <string name="lyrics_wrong">Bukan lirik ini?</string>
+    <string name="lyrics_choose_title">Pilih lirik</string>
+    <string name="lyrics_choose_body">Dari LRCLIB. Pilih yang kata-katanya cocok dan panjangnya paling dekat dengan lagu ini, %1$s.</string>
+    <string name="lyrics_choose_none">LRCLIB tidak punya lirik lain untuk lagu ini.</string>
+    <string name="lyrics_choose_hide">Jangan tampilkan lirik</string>
+    <string name="lyrics_untimed">tanpa waktu</string>
+    <string name="lyrics_from_file">Dari file .lrc di HP</string>
+    <string name="lyrics_kept">Tersimpan di HP</string>
     <string name="lyrics_failed_title">Gagal memuat lirik</string>
     <string name="lyrics_failed_body">Periksa koneksi internet Anda lalu coba lagi.</string>
     <!-- Akun YouTube Music (opsional, 1.1) -->
     <string name="account_sign_in">Masuk ke YouTube Music</string>
-    <string name="account_sign_in_sub">Opsional · playlist, lagu disukai, dan rekomendasi akun</string>
+    <string name="account_sign_in_sub">Opsional · playlist dan lagu disukai akun</string>
     <string name="account_sign_in_close">Tutup</string>
     <string name="account_warning_title">Sebelum masuk</string>
     <string name="account_warning_body">Myōon bukan aplikasi resmi dan memakai cara tidak resmi untuk membaca akunmu. Sesi bisa keluar sendiri kapan saja, dan Google bisa membatasi akun yang dipakai lewat aplikasi seperti ini. Sebaiknya pakai akun cadangan, bukan akun utamamu.\n\nKamu masuk di halaman Google sendiri. Myōon tidak membaca atau menyimpan kata sandimu. Pencarian dan pemutaran tetap tanpa akun.</string>
@@ -351,7 +415,6 @@
     <string name="account_sign_out">Keluar dari akun</string>
     <string name="account_sign_out_title">Keluar dari YouTube Music?</string>
     <string name="account_sign_out_body">Cookie, kunci enkripsi, dan data halaman login dihapus dari HP ini. Untuk mencabut sesinya di Google juga, buka Akun Google → Keamanan → Perangkat Anda. Koleksi lokal, riwayat, dan playlist di HP tetap ada.</string>
-    <string name="account_signed_in_as">Masuk sebagai %1$s</string>
     <string name="account_unnamed">akun YouTube Music</string>
     <string name="account_profile_subtitle">YouTube Music · koleksi lokal tetap di HP ini</string>
     <string name="account_signed_out">Sudah keluar dari akun</string>
@@ -366,13 +429,29 @@
     <string name="account_playlist_empty">Playlist ini kosong.</string>
     <!-- Transisi antar lagu dan Dengarkan lagi (1.1) -->
     <string name="profile_normalize">Normalisasi volume</string>
-    <string name="profile_normalize_on">Aktif · keras lagu disamakan</string>
-    <string name="profile_normalize_off">Mati · tiap lagu dengan volume aslinya</string>
-    <string name="profile_crossfade">Transisi halus antarlagu</string>
-    <string name="profile_crossfade_on">Aktif · lagu berbaur 4 detik di Auto-DJ dan antrean</string>
-    <string name="profile_crossfade_off">Mati · lagu berganti langsung</string>
-    <string name="profile_crossfade_collections">Juga di playlist</string>
-    <string name="profile_crossfade_collections_on">Aktif · playlist dan Lagu Disukai ikut berbaur</string>
-    <string name="profile_crossfade_collections_off">Mati · playlist diputar utuh tanpa berbaur</string>
+    <string name="profile_normalize_sub">Semua lagu sama kerasnya</string>
+    <string name="profile_data_saver">Hemat data</string>
+    <string name="profile_data_saver_sub">Suara lebih ringan di data seluler</string>
+    <string name="profile_version_news">Kabar versi baru</string>
+    <string name="profile_version_news_sub">Cek GitHub maksimal sekali sehari</string>
+    <string name="version_new">Myōon %1$s sudah ada</string>
+    <string name="version_new_sub">Buka halaman rilis di GitHub</string>
+    <string name="profile_crossfade">Transisi halus</string>
+    <string name="profile_crossfade_sub">Lagu berbaur 4 detik</string>
+    <string name="profile_crossfade_collections">Transisi di playlist</string>
+    <string name="profile_crossfade_collections_sub">Playlist dan Lagu Disukai ikut berbaur</string>
     <string name="home_listen_again">Dengarkan Lagi</string>
+    <!-- Widget, icon shortcuts, links -->
+    <string name="widget_description">Lagu yang sedang diputar. Bisa ditarik jadi kotak kecil atau satu baris.</string>
+    <string name="widget_empty_title">Mau dengar apa?</string>
+    <string name="widget_empty">Ketuk untuk mencari lagu</string>
+    <string name="widget_song">%1$s, %2$s</string>
+    <string name="shortcut_search">Cari lagu</string>
+    <string name="shortcut_resume">Lanjutkan</string>
+    <string name="shortcut_liked">Lagu disukai</string>
+    <string name="shortcut_auto_dj">Auto-DJ</string>
+    <string name="shortcut_nothing">Belum ada lagu untuk dilanjutkan.</string>
+    <string name="link_opening">Membuka lagu…</string>
+    <string name="link_song">Lagu dari tautan</string>
+    <string name="link_unknown">Tautan ini tidak bisa dibuka di Myōon. Yang bisa: lagu, album, dan playlist publik.</string>
 </resources>

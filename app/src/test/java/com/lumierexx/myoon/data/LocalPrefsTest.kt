@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.db.SettingEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,6 +63,21 @@ class LocalPrefsTest {
     }
 
     @Test
+    fun theLookOfPemutarIsBusurUntilChosenAndIsKept() {
+        val p = prefs(withLegacy = false)
+        assertEquals(PlayerLook.Arc, p.playerLook.value)
+        p.setPlayerLook(PlayerLook.Stage)
+        p.playerLook.await(PlayerLook.Stage)
+        // Mode ringan stops its movement, the choice stays.
+        p.setLightMode(true)
+        p.lightMode.await(true)
+        prefs(withLegacy = false).playerLook.await(PlayerLook.Stage)
+        // From a version that knew more of them.
+        runBlocking { db.prefs().putSetting(SettingEntity("player_look", "orbit")) }
+        p.playerLook.await(PlayerLook.Arc)
+    }
+
+    @Test
     fun crossfadeDefaultsOnForQueuesOffForPlaylistsAndIsKept() {
         val p = prefs(withLegacy = false)
         assertEquals(true, p.crossfade.value)
@@ -81,10 +97,21 @@ class LocalPrefsTest {
     }
 
     @Test
+    fun dataSaverIsOffUntilTurnedOnAndIsKept() {
+        val p = prefs(withLegacy = false)
+        assertEquals(false, p.dataSaver.value)
+        p.setDataSaver(true)
+        p.dataSaver.await(true)
+        prefs(withLegacy = false).dataSaver.await(true)
+        p.setDataSaver(false)
+        p.dataSaver.await(false)
+    }
+
+    @Test
     fun stage3ValuesAreMovedAndThenRemoved() {
-        writeStage3(listOf("tulus", "hindia", "bernadya satu bulan"), lightMode = true)
+        writeStage3(listOf("tulus", "hindia", "raisa dua minggu"), lightMode = true)
         val p = prefs()
-        p.searchHistory.await(listOf("tulus", "hindia", "bernadya satu bulan"))
+        p.searchHistory.await(listOf("tulus", "hindia", "raisa dua minggu"))
         p.lightMode.await(true)
         runBlocking { withTimeout(5_000) { while (legacy.contains("search_history")) kotlinx.coroutines.delay(20) } }
         assertFalse(legacy.contains("light_mode"))

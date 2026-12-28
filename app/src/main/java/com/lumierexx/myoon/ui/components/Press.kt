@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.components
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -23,6 +27,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
+import com.lumierexx.myoon.ui.theme.Motion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -34,7 +39,7 @@ object PressScale {
 
 /**
  * The one press feedback of the app: while [source] reports a press, the element shrinks
- * to [pressedScale]; on release it springs back with a little bounce. A quick tap still
+ * to [pressedScale]; on release it comes back. A quick tap still
  * shows the whole dip. Only the layer changes (draw phase, no recomposition), and the
  * springs follow the system animation scale (off means no movement).
  *
@@ -45,17 +50,25 @@ object PressScale {
 fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = PressScale.Button): Modifier =
     this then PressScaleElement(source, pressedScale)
 
-/** [clickable] with the shared ripple and [pressScale]. */
+/** [clickable] with the shared ripple and [pressScale]. [onHold]: what holding it does, and how TalkBack says that. */
 fun Modifier.pressClickable(
     enabled: Boolean = true,
     onClickLabel: String? = null,
     role: Role? = null,
     pressedScale: Float = PressScale.Button,
+    onHold: Pair<String, () -> Unit>? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
-    pressScale(source, pressedScale)
-        .clickable(source, LocalIndication.current, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
+    val pressed = pressScale(source, pressedScale)
+    if (onHold == null) {
+        pressed.clickable(source, LocalIndication.current, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
+    } else {
+        pressed.combinedClickable(
+            source, LocalIndication.current, enabled = enabled, onClickLabel = onClickLabel, role = role,
+            onLongClickLabel = onHold.first, onLongClick = onHold.second, onClick = onClick,
+        )
+    }
 }
 
 /** [toggleable] with the shared ripple and [pressScale]. */
@@ -137,7 +150,7 @@ private class PressScaleNode(var source: InteractionSource, var pressedScale: Fl
                     launch {
                         // Let the dip finish first, so even a quick tap is seen.
                         previous?.join()
-                        scale.animateTo(1f, spring(0.45f, Spring.StiffnessMediumLow))
+                        scale.animateTo(1f, Motion.follow())
                     }
                 }
             }
@@ -159,3 +172,9 @@ private class PressScaleNode(var source: InteractionSource, var pressedScale: Fl
         }
     }
 }
+
+/**
+ * For a full screen drawn over another one. Empty places do not pass taps and drags on to what
+ * lies under it, and TalkBack announces [name] and no longer reads the screen below.
+ */
+fun Modifier.screenOver(name: String): Modifier = semantics { paneTitle = name }.pointerInput(Unit) { }

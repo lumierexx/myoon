@@ -16,13 +16,20 @@ import kotlinx.coroutines.runBlocking
  * Opens `myoon://track/<id>` URIs by resolving the ID to a stream URL right
  * before playback (via [StreamUrlCache]) and delegating to an upstream
  * source. A 403 from upstream triggers exactly one re-resolve and retry.
- * Any other URI is passed straight to upstream.
+ * Any other URI is passed straight to upstream. [savesData]: whether the
+ * lighter version of a song is wanted, if there is one.
  */
 @UnstableApi
 class TrackDataSource(
     private val upstreamFactory: DataSource.Factory,
     private val urlCache: StreamUrlCache,
+    savesData: () -> Boolean = { false },
 ) : DataSource {
+    /**
+     * Decided once. Media3 loads a whole song through one source, and after a seek or a dropped connection it goes
+     * on from a byte of the same file, also when the phone is on another connection by then.
+     */
+    private val light by lazy(savesData)
 
     private val transferListeners = mutableListOf<TransferListener>()
     private var upstream: DataSource? = null
@@ -40,10 +47,11 @@ class TrackDataSource(
             runBlocking {
                 urlCache.withStream(trackId, isExpired = ::isExpiredUrlError) { stream ->
                     LoudnessTable.note(trackId.value, stream.loudnessDb)
+                    val file = stream.light?.takeIf { light } ?: stream
                     openUpstream(
                         dataSpec.buildUpon()
-                            .setUri(Uri.parse(stream.url))
-                            .setHttpRequestHeaders(dataSpec.httpRequestHeaders + stream.headers)
+                            .setUri(Uri.parse(file.url))
+                            .setHttpRequestHeaders(dataSpec.httpRequestHeaders + file.headers)
                             .build(),
                     )
                 }
@@ -88,13 +96,18 @@ class TrackDataSource(
     class Factory(
         private val upstreamFactory: DataSource.Factory,
         private val urlCache: StreamUrlCache,
+        private val savesData: () -> Boolean,
     ) : DataSource.Factory {
-        override fun createDataSource(): DataSource = TrackDataSource(upstreamFactory, urlCache)
+        override fun createDataSource(): DataSource = TrackDataSource(upstreamFactory, urlCache, savesData)
     }
 
     companion object {
         fun isExpiredUrlError(e: Throwable): Boolean =
             e is HttpDataSource.InvalidResponseCodeException && e.responseCode == 403
+
+        /** The server does not hand the stream out: a 403 again with a new URL, or too many requests. */
+        fun isRefusal(e: Throwable): Boolean =
+            isExpiredUrlError(e) || e is HttpDataSource.InvalidResponseCodeException && e.responseCode == 429
     }
 }
 

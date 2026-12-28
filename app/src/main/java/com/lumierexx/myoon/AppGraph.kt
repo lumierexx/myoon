@@ -3,6 +3,7 @@ package com.lumierexx.myoon
 
 import android.content.Context
 import java.io.File
+import com.lumierexx.myoon.playback.SoundPrints
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.core.search.SearchScope
 import com.lumierexx.myoon.core.discover.TitleStyle
@@ -11,7 +12,11 @@ import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.data.AutoDjController
 import com.lumierexx.myoon.data.DiscoverRepository
+import com.lumierexx.myoon.data.GitHubReleases
 import com.lumierexx.myoon.data.MusicCheck
+import com.lumierexx.myoon.data.NotSuggestedRepository
+import com.lumierexx.myoon.data.OnlineSignal
+import com.lumierexx.myoon.data.VersionNews
 import com.lumierexx.myoon.data.account.AccountRepository
 import com.lumierexx.myoon.data.account.KeystoreCipher
 import com.lumierexx.myoon.data.account.SessionStore
@@ -24,6 +29,7 @@ import com.lumierexx.myoon.data.lyrics.LyricsRepository
 import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.LocalPrefs
 import com.lumierexx.myoon.data.QueueStore
+import com.lumierexx.myoon.widget.NowPlaying
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.device.DeviceMusic
 import com.lumierexx.myoon.provider.RoutingProvider
@@ -36,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Manual dependency graph. */
 class AppGraph(private val app: Context) {
@@ -49,13 +56,21 @@ class AppGraph(private val app: Context) {
 
     /** Outlives screens and the service: database writes started here always finish. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Home-screen widget: what plays now, for the service to publish. */
+    val nowPlaying by lazy {
+        NowPlaying(app, appScope) { queueStore.load()?.run { tracks[index] } ?: library.recentTracks(1).first().firstOrNull() }
+    }
     val database by lazy { MyoonDatabase.open(app) }
     val prefs by lazy { LocalPrefs(database, appScope, LocalPrefs.legacyPrefs(app)) }
     val library by lazy { LibraryRepository(database) }
+    /** Shape of each song's sound for the seek bar, and the beats for Pemutar's light. */
+    val soundPrints by lazy { SoundPrints(database.soundPrints(), appScope) }
     val backup by lazy { BackupRepository(database) }
     val importer by lazy { PlaylistImporter(database, router) }
     val queueStore by lazy { QueueStore(database) }
     val discover by lazy { DiscoverRepository(database, catalog) }
+    /** "Jangan sarankan lagi": left out by Beranda and Auto-DJ. */
+    val notSuggested by lazy { NotSuggestedRepository(database.notSuggested()) }
     val webLogin by lazy { WebLoginData(app) }
     /** Optional YouTube Music sign-in (1.1): encrypted session under no_backup. */
     val account by lazy {
@@ -66,10 +81,13 @@ class AppGraph(private val app: Context) {
     }
     /** Music already on the phone (MediaStore), read only after the person allows it. */
     val deviceMusic by lazy { DeviceMusic(app, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
+    /** A refusal belongs to the connection it came on. */
+    val online by lazy { OnlineSignal(app) { catalog.forgetRefusal() } }
     val musicCheck by lazy { MusicCheck(database, catalog, { discover.blocked }) }
     val autoDj by lazy {
         AutoDjController(
             discover,
+            notSuggested = { notSuggested.rules.first() },
             fallback = { base ->
                 // Songs-filtered search for the base artist, then liked songs; both pass the Auto-DJ filter.
                 // A file on the device: its artist name is not sent to the catalog.
@@ -85,9 +103,17 @@ class AppGraph(private val app: Context) {
         )
     }
     private val http by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
+    private val version by lazy { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev" }
+    val versionNews by lazy {
+        val releases = GitHubReleases(http, app.getString(R.string.source_url).removePrefix("https://github.com/"))
+        VersionNews(prefs, database.prefs(), appScope, version, tags = releases::tags, online = {
+            withTimeoutOrNull(10_000) { online.working.first { it } } != null
+        })
+    }
     val lyrics by lazy {
-        val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev"
-        LyricsRepository(database, LrclibSource(http, "Myoon/$version (Android)"), sidecar = { deviceMusic.lrcFor(it.id) })
+        // LRCLIB asks apps to say who they are, and where they can be found.
+        val name = "Myoon/$version (${app.getString(R.string.source_url)})"
+        LyricsRepository(database, LrclibSource(http, name), sidecar = { deviceMusic.lrcFor(it.id) }, rulesSince = LYRICS_RULES_SINCE)
     }
 
     /** Audio is not cached (1.0.1): removes what older versions stored, once, off the main thread. */
@@ -99,6 +125,8 @@ class AppGraph(private val app: Context) {
     }
 
     private companion object {
+        /** 2026-12-25: titles with "| Official Lyric Video" and artists with "and" are matched since. */
+        const val LYRICS_RULES_SINCE = 1_798_207_200_000L
         /** Index database of the removed Media3 SimpleCache. */
         const val OLD_CACHE_DB = "exoplayer_internal.db"
     }

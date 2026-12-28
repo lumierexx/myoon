@@ -24,40 +24,40 @@ class SearchMergeTest {
     fun songsThatDoNotMatchTheQueryGoBelowTheUploads() {
         val songs = listOf(
             t("cartel", "Cartel", "Whisnu Santika", TrackKind.Song),
-            t("cita", "Jangan Ganggu Pacarku", "Cita Citata", TrackKind.Song),
+            t("cita", "Jangan Tanya Kabarku", "Laras Senja", TrackKind.Song),
         )
-        val uploads = listOf(t("diass", "DJ JANGAN GANGGU PACARKU SLOWED SOUND (BOOTLEG)", "DIASS RMX"))
-        assertEquals(listOf("cita", "diass", "cartel"), ids(SearchMerge.merge(songs, uploads, "dj jangan ganggu pacarku slowed sound")))
+        val uploads = listOf(t("diass", "DJ JANGAN TANYA KABARKU SLOWED SOUND (BOOTLEG)", "CONTOH RMX"))
+        assertEquals(listOf("cita", "diass", "cartel"), ids(SearchMerge.merge(songs, uploads, "dj jangan tanya kabarku slowed sound")))
     }
 
     @Test
     fun keepsRemixesAndCoversButDropsShortsLiveAndNonMusic() {
         val uploads = listOf(
-            t("remix", "Jangan Ganggu Pacarku (Remix)", "dj"),
-            t("cover", "Jangan Ganggu Pacarku - Cover Akustik", "someone"),
-            t("short", "jangan ganggu #shorts", "x", TrackKind.Short, 0),
+            t("remix", "Jangan Tanya Kabarku (Remix)", "dj"),
+            t("cover", "Jangan Tanya Kabarku - Cover Akustik", "someone"),
+            t("short", "jangan tanya #shorts", "x", TrackKind.Short, 0),
             t("live", "radio 24/7", "x", TrackKind.Live),
             t("vlog", "my day vlog", "x"),
             t("long", "1 hour mix", "x", minutes = 60),
         )
-        assertEquals(listOf("remix", "cover"), ids(SearchMerge.merge(emptyList(), uploads, "jangan ganggu")))
+        assertEquals(listOf("remix", "cover"), ids(SearchMerge.merge(emptyList(), uploads, "jangan tanya")))
     }
 
     @Test
     fun anUploadOfAListedSongIsDropped() {
-        val songs = listOf(t("s1", "Evaluasi", "Hindia", TrackKind.Song))
+        val songs = listOf(t("s1", "Pelajaran", "Hindia", TrackKind.Song))
         val uploads = listOf(
-            t("v1", "Evaluasi (Official Music Video)", "Hindia"),
-            t("v2", "Hindia - Evaluasi [Lirik]", "Lyrics Channel"),
-            t("s1", "Evaluasi", "Hindia"),
-            t("v3", "Evaluasi (Slowed + Reverb)", "Hindia"),
+            t("v1", "Pelajaran (Official Music Video)", "Hindia"),
+            t("v2", "Hindia - Pelajaran [Lirik]", "Lyrics Channel"),
+            t("s1", "Pelajaran", "Hindia"),
+            t("v3", "Pelajaran (Slowed + Reverb)", "Hindia"),
         )
-        assertEquals(listOf("s1", "v3"), ids(SearchMerge.merge(songs, uploads, "hindia evaluasi")))
+        assertEquals(listOf("s1", "v3"), ids(SearchMerge.merge(songs, uploads, "hindia pelajaran")))
     }
 
     @Test
     fun repeatsInsideOneSourceAreDropped() {
         val uploads = listOf(t("a", "Lagu", "x"), t("a", "Lagu", "x"), t("b", "Lagu (Official Video)", "x"))
-        assertEquals(listOf("a"), ids(SearchMerge.merge(emptyList(), uploads, "jangan ganggu")))
+        assertEquals(listOf("a"), ids(SearchMerge.merge(emptyList(), uploads, "jangan tanya")))
     }
 }

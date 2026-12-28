@@ -102,7 +102,7 @@ class YouTubeMusicAccountTest {
         assertEquals("p1", YouTubeMusicAccount.parsePlaylists(playlists)[1].artworkUrl)
 
         val page = JsonParser.`object`().from(
-            """{"contents":[${listItem("v1", "Kanyaah", "Nadin Amizah", "4:20", "MUSIC_VIDEO_TYPE_ATV")},
+            """{"contents":[${listItem("v1", "Pelukan", "Nadin Amizah", "4:20", "MUSIC_VIDEO_TYPE_ATV")},
                ${listItem("v2", "Vlog", "Kreator", "1:02:03", "MUSIC_VIDEO_TYPE_UGC")}],
                "continuations":[{"nextContinuationData":{"continuation":"TOKEN1"}}]}""",
         )
@@ -116,6 +116,14 @@ class YouTubeMusicAccountTest {
         assertEquals(3_723_000L, tracks[1].durationMs)
         assertEquals("TOKEN1", YouTubeMusicAccount.continuation(page))
         assertNull(YouTubeMusicAccount.continuation(JsonParser.`object`().from("{}")))
+        // The suggestions under a finished playlist are not its next page.
+        val suggestions = """"continuations":[{"nextContinuationData":{"continuation":"SUGGESTIONS"}}]"""
+        fun playlist(own: String) = JsonParser.`object`().from(
+            """{"sectionListRenderer":{$suggestions,"contents":[{"musicPlaylistShelfRenderer":{"contents":[$own]}}]}}""",
+        )
+        assertNull(YouTubeMusicAccount.continuation(playlist("")))
+        val more = """{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"NEXT"}}}}"""
+        assertEquals("NEXT", YouTubeMusicAccount.continuation(playlist(more)))
 
         val home = JsonParser.`object`().from(
             """{"contents":[

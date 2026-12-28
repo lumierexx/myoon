@@ -32,6 +32,10 @@ class DiscoverRepositoryTest {
     /** Answers from [answers] per seed; counts calls. */
     private class FakeCatalog(val answers: MutableMap<String, () -> List<Track>>) : CatalogProvider {
         var calls = 0
+        override var refusing = false
+        override fun forgetRefusal() {
+            refusing = false
+        }
         override suspend fun search(query: String) = emptyList<Track>()
         override suspend fun track(id: TrackId): Track? = null
         override suspend fun related(id: TrackId): List<Track> {
@@ -80,6 +84,40 @@ class DiscoverRepositoryTest {
         val calls = catalog.calls
         assertEquals(emptyList<Track>(), repo.related(TrackId("t")))
         assertEquals(calls, catalog.calls)
+    }
+
+    /** HTTP 403: nothing is asked by itself until YouTube answers something else again. */
+    @Test
+    fun aRefusalKeepsTheCacheAndEndsWithTheNextAnswer() = runTest {
+        val catalog = FakeCatalog(mutableMapOf("s" to { listOf(track("a")) }, "t" to { listOf(track("x")) }))
+        val repo = DiscoverRepository(db, catalog, now = { clock.now }, maxAgeMs = 1)
+        repo.related(TrackId("s"))
+        clock.tick()
+
+        catalog.answers["s"] = { catalog.refusing = true; throw CatalogException(Reason.REFUSED, "HTTP 403") }
+        assertEquals(listOf("a"), repo.related(TrackId("s")).map { it.id.value })
+        assertTrue(repo.refused && repo.blocked)
+        val calls = catalog.calls
+        assertEquals(emptyList<Track>(), repo.related(TrackId("t")))
+        assertEquals(listOf("a"), repo.related(TrackId("s"), force = true).map { it.id.value })
+        assertEquals(calls, catalog.calls)
+
+        // A search or a song of the person's was answered.
+        catalog.refusing = false
+        assertEquals(listOf("x"), repo.related(TrackId("t")).map { it.id.value })
+        assertTrue(!repo.blocked)
+    }
+
+    /** The person asking again changes nothing about a bot check. */
+    @Test
+    fun aBotCheckStaysUntilTheAppRestarts() = runTest {
+        val catalog = FakeCatalog(mutableMapOf("s" to { throw CatalogException(Reason.BOT_CHECK, "bot") }))
+        val repo = DiscoverRepository(db, catalog, now = { clock.now })
+        repo.related(TrackId("s"))
+        repo.askAgain()
+        assertTrue(repo.blocked && !repo.refused)
+        repo.related(TrackId("s"))
+        assertEquals(1, catalog.calls)
     }
 
     @Test
