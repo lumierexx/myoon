@@ -17,7 +17,7 @@ Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk haru
 ## Lisensi, identitas, dan publikasi
 
 - Lisensikan karya Myōon di bawah GNU General Public License v3.0 atau versi yang lebih baru (`GPL-3.0-or-later`). Gunakan [LICENSE](LICENSE) sebagai teks lisensi dan header `SPDX-License-Identifier: GPL-3.0-or-later` di file source. Terima kontribusi komunitas di bawah lisensi proyek.
-- Presentasikan Myōon dengan nama, branding, UI, dan desain orisinal. Jangan pakai nama atau logo YouTube sebagai identitas aplikasi. Simpan nama dan catatan aplikasi referensi hanya di `.myoon-internal/`, yang dikecualikan dari Git. Jangan salin kode, logo, atau aset aplikasi referensi.
+- Presentasikan Myōon dengan nama, branding, UI, dan desain orisinal. Jangan pakai nama atau logo YouTube sebagai identitas aplikasi. Catatan tentang aplikasi referensi tetap di `.myoon-internal/`, yang dikecualikan dari Git. Namanya hanya boleh disebut di bagian "Terinspirasi dari" di README, sebagai kredit (keputusan pengguna 2026-12-28). Jangan salin kode, logo, atau aset aplikasi referensi.
 - Kode GPL dari proyek upstream yang kompatibel boleh dipakai jika atribusi dipertahankan di [NOTICE](NOTICE), header aslinya tidak dihapus, dan perubahannya ditandai.
 - Audit lisensi dependensi yang dipakai, termasuk dependensi transitif, kode yang di-vendor, dan aset terbundel. Saat mendistribusikan APK, sediakan Corresponding Source sesuai GPLv3.
 - Simpan kredensial di luar Git. Jangan publikasikan API key rahasia, token, cookie autentikasi, signing key, keystore, atau data pribadi pengguna melalui source, APK, log, issue, sampel, backup, atau artefak rilis. Jangan push atau menerbitkan proyek tanpa persetujuan eksplisit.
