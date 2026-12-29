@@ -974,5 +974,13 @@ Fitur dan polesan 1.2 dikunci di alpha21. Bagian ini hanya penggabungan, pemerik
 - Tidak ada fitur, izin, atau library baru, dan skema database tetap 7.
 - **Library:** dicocokkan lagi dengan basis data celah OSV dan halaman keamanan proyek aslinya. Hasilnya sama dengan 1.2.0-beta.
 - **Semua tes dijalankan ulang:** 680 tes (`:core` 175, `:provider-youtube` 37, `:app` 468), 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 37 peringatan.
-- **Di HP uji, sebagian.** Dipasang di atas 1.2.0-beta: data dan pilihan tampilan tetap. Di versi lama, satu geseran di tiap tampilan mengganti lagunya; di 144, dua geseran di Sorot tidak. Saat catatan ini ditulis, 145 belum dipasang.
+- **Di HP uji (Android 16), build 145:**
+  - Diperbarui dari 1.2.0-beta lewat build 144. Koleksi, Profil, Lanjutan, saklar, antrean, dan pilihan tampilan sama sebelum dan sesudah, tanpa crash.
+  - Garis posisi digeser 6 kali di Busur dan 6 kali di Sorot. Lagunya tidak pernah berganti, dan posisinya paling jauh 0,03 detik dari tempat jari dilepas. Di 1.2.0-beta, satu geseran di tiap tampilan mengganti lagunya.
+  - Geser sampul, tarik lirik ke atas, dan tarik ke bawah tetap jalan di kedua tampilan.
+  - Setelah 104 detik diam, lagu termuat dalam 2,6 detik (sekali ukur).
+  - Diuji pengguna: layar mati 15 menit aman dan lagunya lanjut sendiri. Pindah dari Wi-Fi ke data seluler saat lagu berjalan juga aman.
+- **Ketemu saat uji, belum diperbaiki:** kalau antrean sudah habis lalu Myōon dibuka ulang, ketukan putar pertama langsung berhenti lagi; ketukan kedua memutar dari awal. Ini sudah ada di 1.2.0-beta.
 - **Batasnya:** sampul dan lirik hanya memakai tanda setiap 45 detik. Sesudah HP tidur, yang pertama diminta masih bisa menunggu sambungan lama di Wi-Fi seperti itu.
+- **Belum diuji:** HP atau versi Android lain, dan kembali ke aplikasi sesudah HP tidur di Wi-Fi seperti itu.
+- **Terbit** pada 29 Desember 2026 sebagai pre-release `v1.2.1-beta`, dengan tag di `e907aa7`. APK, arsip sumber, dan `SHA256SUMS` diunduh ulang tanpa login dan sama persis dengan yang dibuat di laptop. README di GitHub dibuka di browser: semua gambar tampil dan animasinya bergerak.
