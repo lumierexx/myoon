@@ -30,6 +30,7 @@ class AppVersionTest {
     @Test
     fun onlyWhatIsNewerIsNews() {
         assertEquals("1.2.0-beta", newest("1.1.1-beta", "v1.1.0-beta", "v1.2.0-beta", "v1.1.1-beta"))
+        assertEquals("1.2.1-beta", newest("1.2.0-beta", "v1.2.1-beta", "v1.2.0-beta", "v1.1.1-beta"))
         assertNull(newest("1.2.0-alpha17", "v1.1.1-beta", "v1.1.0-beta"))
         assertNull("the same one", newest("1.1.1-beta", "v1.1.1-beta"))
         assertNull(newest("1.1.1-beta"))
