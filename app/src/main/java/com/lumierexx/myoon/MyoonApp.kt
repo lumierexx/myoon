@@ -13,8 +13,11 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.lumierexx.myoon.data.device.DeviceCoverFetcher
+import com.lumierexx.myoon.provider.youtube.signOfLife
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 
 class MyoonApp : Application(), SingletonImageLoader.Factory {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -32,8 +35,11 @@ class MyoonApp : Application(), SingletonImageLoader.Factory {
     /** Covers: a small memory cache and at most 32 MB on disk, so the app stays light. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            // Device songs: the cover embedded in the file.
-            .components { add(DeviceCoverFetcher.Factory()) }
+            .components {
+                // Device songs: the cover embedded in the file.
+                add(DeviceCoverFetcher.Factory())
+                add(OkHttpNetworkFetcherFactory(callFactory = { OkHttpClient.Builder().signOfLife().build() }))
+            }
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.10).build() }
             .diskCache {
                 DiskCache.Builder()

@@ -35,6 +35,7 @@ import com.lumierexx.myoon.data.device.DeviceMusic
 import com.lumierexx.myoon.provider.RoutingProvider
 import com.lumierexx.myoon.provider.testaudio.TestAudioProvider
 import com.lumierexx.myoon.provider.youtube.YouTubeMusicProvider
+import com.lumierexx.myoon.provider.youtube.signOfLife
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -102,7 +103,7 @@ class AppGraph(private val app: Context) {
             },
         )
     }
-    private val http by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
+    private val http by lazy { OkHttpClient.Builder().signOfLife().callTimeout(15, TimeUnit.SECONDS).build() }
     private val version by lazy { runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "dev" }
     val versionNews by lazy {
         val releases = GitHubReleases(http, app.getString(R.string.source_url).removePrefix("https://github.com/"))
