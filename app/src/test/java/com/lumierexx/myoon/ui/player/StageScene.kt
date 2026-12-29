@@ -35,7 +35,7 @@ import com.lumierexx.myoon.ui.theme.MyoonTheme
 import java.io.File
 import java.lang.reflect.Proxy
 
-/** Pemutar as "Panggung" with everything around it, for tests and pictures. */
+/** Pemutar as "Sorot" with everything around it, for tests and pictures. */
 internal class StageScene(private val rule: ComposeContentTestRule) {
     val called = mutableListOf<String>()
     val sought = mutableListOf<Float>()

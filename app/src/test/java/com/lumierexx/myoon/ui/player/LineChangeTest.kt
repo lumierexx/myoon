@@ -76,7 +76,7 @@ class LineChangeTest {
         assertTrue(rows() == last)
     }
 
-    @Test fun inPanggung() = change(PlayerLook.Stage)
+    @Test fun inSorot() = change(PlayerLook.Stage)
 
     @Test fun inBusur() = change(PlayerLook.Arc)
 }

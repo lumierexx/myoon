@@ -50,7 +50,7 @@ object MyoonType {
     val LyricLineLarge = style(30, 36, 700, -0.6).copy(lineHeight = 1.2.em, letterSpacing = (-0.02).em)
     val LyricLine = LyricLineLarge.copy(fontSize = 26.sp)
     val LyricLineSmall = LyricLineLarge.copy(fontSize = 22.sp)
-    /** The sung line in Panggung; its size follows the room there is. Rows are as high as their largest word needs. */
+    /** The sung line in Sorot; its size follows the room there is. Rows are as high as their largest word needs. */
     val StageLine = style(42, 0, 800, 0.0).copy(lineHeight = TextUnit.Unspecified, letterSpacing = (-0.02).em)
     val StageNext = style(20, 26, 600, -0.1).copy(lineHeight = 1.25.em)
     val StageArtist = style(18, 24, 400, 0.0)

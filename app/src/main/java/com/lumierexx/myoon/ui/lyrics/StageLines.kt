@@ -51,7 +51,7 @@ internal val SongLyrics.sung: List<LyricLine>
     get() = (lyrics as? Lyrics.Synced)?.lines.orEmpty().filter { it.text.isNotBlank() }
 
 /**
- * The sung line in Panggung: very large, over the next one. Its words light up as they are sung
+ * The sung line in Sorot: very large, over the next one. Its words light up as they are sung
  * if their times are known, otherwise the line lights up as a whole when it begins. A word that
  * is held longer is larger. The old line rises and fades while the next one grows into its place.
  * Everything is drawn in one place, in the draw phase: the moving light recomposes nothing.

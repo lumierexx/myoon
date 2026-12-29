@@ -141,7 +141,7 @@ Acuan: [design.md](design.md).
 - **Pemutar (1.2):** data dan aksinya terpisah dari susunannya, supaya tampilan lain bisa ditambah tanpa menyalin logika.
   - `PlayerScreen` mengumpulkan `PlayerUi` (keadaan, aksi, geseran, progres), cahaya latar, dan sheet.
   - `PlayerParts.kt` berisi bagian bersama: sampul, judul, kontrol, kapsul, seek bar neon, waktu, dan error, lengkap dengan label TalkBack-nya.
-  - `ArcPlayer` (Busur) dan `StagePlayer` (Panggung) hanya mengatur letak bagian-bagian itu. `CoverEdge` adalah bentuk tepi sampul keduanya.
+  - `ArcPlayer` (Busur) dan `StagePlayer` (Sorot) hanya mengatur letak bagian-bagian itu. `CoverEdge` adalah bentuk tepi sampul keduanya.
   - `ArcTrack` adalah geometri murni (sudut ke posisi lagu dan sebaliknya) untuk busur maupun lingkaran penuh. `ArcSeekBar` menerima `ArcTrack` apa pun dan mengurus sentuhan serta TalkBack; gambarnya `neonLine` atau `rays`.
   - Pilihannya `PlayerLook`, disimpan sebagai satu baris di tabel pengaturan (`player_look`). Kata yang tidak dikenal berarti Busur.
   - `Beams` menghitung panjang dan terang tiap sinar (angka saja, dites di laptop), lalu digambar sebagai satu mesh per frame. Android 8–9 mendapat garis pendek biasa.

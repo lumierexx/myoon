@@ -72,7 +72,7 @@ internal fun ArcPlayer(ui: PlayerUi, screen: DpSize, modifier: Modifier = Modifi
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     compositingStrategy = CompositingStrategy.Offscreen
-                    // Lies under Panggung's, and stays until that one hides it.
+                    // Lies under Sorot's, and stays until that one hides it.
                     val gone = 1f - ui.here()
                     alpha = 1f - gone * gone * gone
                 },

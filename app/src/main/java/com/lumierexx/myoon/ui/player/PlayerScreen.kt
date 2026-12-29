@@ -170,7 +170,7 @@ fun PlayerScreen(
         onTimer = { sheet = Sheet.Timer },
         here = here,
     )
-    // From Busur (0) to Panggung (1), or on the way.
+    // From Busur (0) to Sorot (1), or on the way.
     val stage = animateFloatAsState(if (look == PlayerLook.Stage) 1f else 0f, Motion.screen(), label = "look")
     val seen by remember { derivedStateOf { PlayerLook.entries.filter { if (it == PlayerLook.Stage) stage.value > 0f else stage.value < 1f } } }
     BoxWithConstraints(
@@ -180,7 +180,7 @@ fun PlayerScreen(
         CoverGlow(current?.artworkUrl, playing = state.isPlaying && !covered, modifier = Modifier.matchParentSize(), beat = beat)
         val screen = DpSize(maxWidth, maxHeight)
         val pulled = if (pullDown != null) Modifier.nestedScroll(pullDown) else Modifier
-        // Busur lies below, and its cover stays until Panggung's lies over it: never a gap between them.
+        // Busur lies below, and its cover stays until Sorot's lies over it: never a gap between them.
         for (shown in seen) key(shown) {
             val touch = if (shown == look) pulled else Leaving
             when (shown) {

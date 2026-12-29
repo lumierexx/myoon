@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
 
-/** The rays of Panggung as numbers: where they are, how far they reach, what is lit. */
+/** The rays of Sorot as numbers: where they are, how far they reach, what is lit. */
 class BeamsTest {
     private val arc = ArcTrack.under(Offset(360f, 0f), 480f, 24f, 370f)
     private val beams = Beams(arc, 1f)

@@ -64,7 +64,7 @@ import com.lumierexx.myoon.ui.theme.Radius
 import com.lumierexx.myoon.ui.theme.Space
 
 /**
- * The look "Panggung": the cover hangs aslant like a curtain, rays of light come out from under
+ * The look "Sorot": the cover hangs aslant like a curtain, rays of light come out from under
  * it as the seek bar, and the sung line stands large on the free page below. Title and controls
  * share one row at the bottom; shuffle, repeat, timer, output and queue are under ⋮. On a screen
  * wider than high the cover is on the left and the rest beside it. Scrolls only when the screen
@@ -256,7 +256,7 @@ private fun SmallTitles(ui: PlayerUi, modifier: Modifier = Modifier) {
     }
 }
 
-/** Text of Panggung. It is large already, so it grows less than the phone's text size. [least]: room a line needs. */
+/** Text of Sorot. It is large already, so it grows less than the phone's text size. [least]: room a line needs. */
 private class StageSizes(val line: TextStyle, val next: TextStyle, val artist: TextStyle, val least: Dp) {
     companion object {
         @Composable

@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/** How Pemutar is arranged: "Busur" or "Panggung". [key] is what is stored. */
+/** How Pemutar is arranged: "Busur" or "Sorot". [key] is what is stored, and stays when a name changes. */
 enum class PlayerLook(val key: String) {
     Arc("arc"),
     Stage("stage");
