@@ -958,14 +958,21 @@ Fitur dan polesan 1.2 dikunci di alpha21. Bagian ini hanya penggabungan, pemerik
 - **Cara membuatnya:** layar Pemutar yang asli digambar di laptop, dengan musik, lirik, dan sampul buatan sendiri. Gelombangnya dihitung oleh kode aplikasi dari musik itu, dan tingginya disamakan dengan rekaman satu lagu di HP uji. Di ujung putaran, latar dan gelombang dilebur selama 0,4 detik. Jeda 0,16 detik setelah posisi digeser adalah perkiraan, bukan hasil ukur.
 - **WebP, bukan GIF:** GIF terbaik di bawah 5 MB (4,6 MB) hanya 560 piksel dan 12,5 gambar per detik, dan cahayanya belang. Kemiripan dengan rekaman (SSIM) 0,965, sedangkan WebP 0,989.
 
-**1.2.1-beta (144)**
+**1.2.1-beta (145)**
 
 - **Menggeser posisi tidak lagi mengganti lagu.** Bugnya ditemukan saat membuat animasi. Kalau garis posisi digeser jauh lalu jari diam sebentar, sampul atau halaman di belakangnya bisa mengambil alih sentuhan: lagunya berganti, atau Pemutar tertarik turun.
   - Sebabnya: laporan sentuhan bisa terus datang walau jarinya diam, dan `drag()` milik Compose melewatkan laporan tanpa gerakan. Garis melengkung (`ArcSeekBar`) sekarang memegang jari itu sampai dilepas.
   - Yang terkena Busur dan Sorot. Garis lurus di Lirik tidak terkena, dan garis di mini player tidak bisa digeser.
   - `SeekDragTest` menjalankan aplikasi utuh: geser jauh, diam, balik arah, lepas, dan sekali lagi dengan jari ditarik jauh dari garis. Di kode lama keempat tes Busur dan Sorot gagal; yang di Lirik lulus di kode lama dan baru.
+- **Lagu tidak lagi menunggu sambungan yang sudah mati.** Ditemukan saat build 144 dicoba di HP uji (144 tidak pernah terbit). Alamat satu lagu baru didapat setelah 94 detik, dan lagu berikutnya tertahan hampir 13 detik saat berganti.
+  - Sebabnya: Wi-Fi di sana melupakan sambungan terenkripsi yang diam 60 sampai 75 detik, tanpa memberi tahu kedua ujungnya. Myōon menyimpan sambungan sampai 5 menit dan menunggu jawaban 30 detik. Percobaan yang langsung menyusul masih memakai sambungan mati yang sama, jadi waktunya berlipat.
+  - Diukur di Wi-Fi itu ke server cek koneksi, bukan YouTube. Dari HP, setelah diam 75 dan 100 detik: tidak dijawab dalam 20 detik; dengan tanda setiap 60 detik: dijawab dalam 0,04 detik. Dari laptop dengan OkHttp yang sama, setelah diam 100 detik: dua kali 30 detik tanpa jawaban; dengan tanda setiap 45 detik: 28 milidetik. Setelah 200 detik hasilnya serupa.
+  - Kecepatan unduhnya sendiri baik (1,8 MB per detik), dan jaringan HP tidak berganti selama kejadian.
+  - Perbaikannya ada di [arsitektur](architecture.md): tanda setiap 45 detik, sambungan baru setiap kali kembali ke aplikasi, dan pindah ke sambungan baru setelah 5 detik tanpa jawaban. Sampul dan lirik ikut memakai tanda itu.
+  - `SilentConnectionTest` memakai server HTTP/2 tiruan yang berhenti menjawab tanpa menutup sambungan. Tiga dari empat tesnya gagal di kode lama; yang keempat menjaga supaya server yang tidak tersambung tidak dicoba dua kali.
 - **"Panggung" sekarang bernama "Sorot"**, di aplikasi, label TalkBack, dan semua dokumen, termasuk catatan lama di file ini. Yang tersimpan di HP tetap kata yang sama (`stage`), jadi pilihan pengguna tidak hilang. `LocalPrefsTest` gagal kalau kata itu ikut diganti.
 - Tidak ada fitur, izin, atau library baru, dan skema database tetap 7.
 - **Library:** dicocokkan lagi dengan basis data celah OSV dan halaman keamanan proyek aslinya. Hasilnya sama dengan 1.2.0-beta.
-- **Semua tes dijalankan ulang:** 676 tes (`:core` 175, `:provider-youtube` 33, `:app` 468), 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 37 peringatan.
-- **Belum diuji di HP** saat catatan ini ditulis.
+- **Semua tes dijalankan ulang:** 680 tes (`:core` 175, `:provider-youtube` 37, `:app` 468), 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 37 peringatan.
+- **Di HP uji, sebagian.** Dipasang di atas 1.2.0-beta: data dan pilihan tampilan tetap. Di versi lama, satu geseran di tiap tampilan mengganti lagunya; di 144, dua geseran di Sorot tidak. Saat catatan ini ditulis, 145 belum dipasang.
+- **Batasnya:** sampul dan lirik hanya memakai tanda setiap 45 detik. Sesudah HP tidur, yang pertama diminta masih bisa menunggu sambungan lama di Wi-Fi seperti itu.
