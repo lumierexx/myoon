@@ -77,6 +77,19 @@ class LocalPrefsTest {
         p.playerLook.await(PlayerLook.Arc)
     }
 
+    /** What 1.2.0-beta stored when this look was chosen. Its name on the screen has changed since; the choice stays. */
+    @Test
+    fun aLookChosenInAnEarlierVersionIsKept() {
+        runBlocking { db.prefs().putSetting(SettingEntity("player_look", "stage")) }
+        val p = prefs(withLegacy = false)
+        p.playerLook.await(PlayerLook.Stage)
+        p.setPlayerLook(PlayerLook.Arc)
+        p.playerLook.await(PlayerLook.Arc)
+        p.setPlayerLook(PlayerLook.Stage)
+        p.playerLook.await(PlayerLook.Stage)
+        assertEquals("1.2.0-beta still reads it", "stage", runBlocking { db.prefs().settingNow("player_look") })
+    }
+
     @Test
     fun crossfadeDefaultsOnForQueuesOffForPlaylistsAndIsKept() {
         val p = prefs(withLegacy = false)

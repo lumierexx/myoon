@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** How large the sung line of Panggung is: as large as it fits, whole, never a word in two pieces. */
+/** How large the sung line of Sorot is: as large as it fits, whole, never a word in two pieces. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w393dp-h852dp-xhdpi")

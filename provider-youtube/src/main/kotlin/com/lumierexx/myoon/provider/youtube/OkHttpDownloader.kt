@@ -2,9 +2,15 @@
 package com.lumierexx.myoon.provider.youtube
 
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.asContextElement
+import okhttp3.Call
+import okhttp3.ConnectionPool
+import okhttp3.EventListener
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -20,7 +26,21 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 internal class OkHttpDownloader(
     private val client: OkHttpClient,
     private val clock: () -> Long = System::currentTimeMillis,
+    patienceMs: Long = PATIENCE_MS,
 ) : Downloader() {
+
+    /** For the first try: on a kept connection if there is one, and not for long when nothing comes back. */
+    private val first = client.newBuilder()
+        .readTimeout(patienceMs, TimeUnit.MILLISECONDS)
+        .eventListener(object : EventListener() {
+            override fun requestHeadersStart(call: Call) {
+                call.request().tag(AtomicBoolean::class.java)?.set(true)
+            }
+        })
+        .build()
+
+    /** For the second try: keeps no connection, so it opens a new one. */
+    private val again = client.newBuilder().connectionPool(ConnectionPool(0, 1, TimeUnit.MILLISECONDS)).build()
 
     private val skipNext = ThreadLocal<Boolean>()
 
@@ -69,8 +89,10 @@ internal class OkHttpDownloader(
         val refusals = refusedBy.get()
         refusals?.get(host)?.let { captcha -> refuse(captcha, request.url()) }
         val body = request.dataToSend()?.toRequestBody()
+        val sent = AtomicBoolean()
         val builder = okhttp3.Request.Builder()
             .url(request.url())
+            .tag(AtomicBoolean::class.java, sent)
             .method(request.httpMethod(), body)
             .header("User-Agent", USER_AGENT)
         request.headers().forEach { (name, values) ->
@@ -78,7 +100,22 @@ internal class OkHttpDownloader(
             values.forEach { builder.addHeader(name, it) }
         }
 
-        client.newCall(builder.build()).execute().use { response ->
+        val call = builder.build()
+        return try {
+            answer(first, call, request, refusals)
+        } catch (e: SocketTimeoutException) {
+            // Not even connected: a second try would only wait as long again.
+            if (!sent.get()) throw e
+            // A router forgets a connection nobody used for a while and tells neither side. The other kept
+            // ones are as old, so none of them is asked.
+            client.connectionPool.evictAll()
+            answer(again, call, request, refusals)
+        }
+    }
+
+    private fun answer(client: OkHttpClient, call: okhttp3.Request, request: Request, refusals: MutableMap<String, Boolean>?): Response {
+        val host = call.url.host
+        client.newCall(call).execute().use { response ->
             val captcha = response.code == 429 || response.request.url.encodedPath.startsWith("/sorry")
             if (captcha || response.code == 403) {
                 refusedAt = clock()
@@ -104,6 +141,9 @@ internal class OkHttpDownloader(
 
         /** A refusal says little about what YouTube answers this long after it. */
         const val REFUSED_MS = 10 * 60_000L
+
+        /** A song needs two answers and had both within 0.6 to 2.3 seconds when measured. */
+        const val PATIENCE_MS = 5_000L
         private const val NEXT_PATH = "/youtubei/v1/next?"
         // The extractor rejects JSON answers shorter than 50 characters.
         private const val EMPTY_NEXT = """{"responseContext":{},"contents":{},"skipped":"related videos and comments"}"""

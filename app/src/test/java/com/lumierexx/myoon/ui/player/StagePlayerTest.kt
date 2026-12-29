@@ -55,7 +55,7 @@ import java.io.File
 import kotlin.math.hypot
 import kotlin.math.sqrt
 
-/** "Panggung": the same functions as "Busur", arranged round the sung line. */
+/** "Sorot": the same functions as "Busur", arranged round the sung line. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w393dp-h852dp-xhdpi")
@@ -155,7 +155,7 @@ class StagePlayerTest {
         for (name in listOf("Posisi pemutaran", "Tutup pemutar", "Opsi lainnya", "Sukai Lampu Kota", "Putar lagu", "Lagu sebelumnya", "Lagu berikutnya")) assertTrue(name, reachable(name))
     }
 
-    /** Whatever Busur can do, Panggung can: on the page or under ⋮. */
+    /** Whatever Busur can do, Sorot can: on the page or under ⋮. */
     @Test
     fun nothingThatBusurCanDoIsMissing() {
         fun found(): Set<String> = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.toSet()
@@ -168,10 +168,10 @@ class StagePlayerTest {
         assertTrue("$busur", "Antrean putar" in busur && "Putar acak: aktif" in busur && "Ulangi: satu lagu" in busur && "Timer tidur" in busur && "Perangkat pemutaran" in busur)
         rule.runOnIdle { scene.look = PlayerLook.Stage }
         rule.waitForIdle()
-        val panggung = found()
+        val sorot = found()
         rule.onNodeWithContentDescription("Opsi lainnya").performClick()
         rule.waitForIdle()
-        assertEquals(emptySet<String>(), busur - panggung - found())
+        assertEquals(emptySet<String>(), busur - sorot - found())
 
         rule.onNodeWithContentDescription("Putar acak: aktif").performClick()
         rule.waitForIdle()
@@ -216,18 +216,18 @@ class StagePlayerTest {
         openPanel()
         panelShot("look-arc")
         rule.onNodeWithText("Busur").assertIsSelected()
-        rule.onNodeWithText("Panggung").assertIsNotSelected().performClick()
+        rule.onNodeWithText("Sorot").assertIsNotSelected().performClick()
         rule.waitForIdle()
         assertEquals(PlayerLook.Stage, scene.look)
         // The panel has made way for what was chosen.
-        rule.onNodeWithText("Panggung").assertDoesNotExist()
+        rule.onNodeWithText("Sorot").assertDoesNotExist()
         rule.onNodeWithContentDescription("Antrean putar").assertDoesNotExist()
         openPanel()
         panelShot("look-stage")
-        rule.onNodeWithText("Panggung").assertIsSelected()
+        rule.onNodeWithText("Sorot").assertIsSelected()
         // The one it already is: nothing to change.
         val before = scene.called.size
-        rule.onNodeWithText("Panggung").performClick()
+        rule.onNodeWithText("Sorot").performClick()
         rule.waitForIdle()
         assertEquals(before, scene.called.size)
         openPanel()

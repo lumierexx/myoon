@@ -822,7 +822,7 @@ Dikerjakan di laptop sesuai urutan dari pengguna, satu commit per fitur. Belum a
    - Tes: aturan pilihan dan geseran, file `.lrc`, urutan simpan, lirik yang rusak, baris yang mulai tepat waktu, tahan tombol, dan daftar pilihannya. Tesnya gagal kalau aturannya dicabut.
    - Belum diuji: daftar dan geserannya di HP, juga dengan TalkBack di sana.
 9. **Lirik per kata (riset saja, belum ada kode):** LRCLIB ternyata sudah memuat waktu per kata di jawaban yang sama. Dari 20 lagu terkenal (Indonesia, Korea, Barat), 18 punya. Untuk 13 lagu datanya langsung cocok dengan waktu per baris; 5 lainnya butuh satu pencarian lagi. Ringkasannya di `docs/streaming-research.md`. Menunggu keputusan pengguna.
-10. **Panggung (sketsa saja, belum ada kode):** sketsa empat keadaan, dua pilihan garis cahaya, layar pendek, huruf 2,0, menu pilihan tampilan, dan video gerakan pendek. Menunggu keputusan pengguna.
+10. **Sorot (sketsa saja, belum ada kode):** sketsa empat keadaan, dua pilihan garis cahaya, layar pendek, huruf 2,0, menu pilihan tampilan, dan video gerakan pendek. Menunggu keputusan pengguna.
 11. **APK:** 1.2.0-alpha17 (136), dibangun di laptop. Dipasang dan diuji di HP pada hari yang sama, lihat bagian berikutnya.
 
 ## 2026-12-27: rilis 1.1.1 dan menuju alpha18
@@ -841,16 +841,16 @@ Di laptop, satu commit per fitur:
    - Tanpa perubahan database: waktu kata disimpan di tabel lirik yang ada.
    - Tes: bentuk file (juga yang rusak), aturan cocok, urutan pilihan, simpan dan baca ulang, jumlah pertanyaan, cahaya di layar per kata, dua baris, geseran, dan Mode Ringan. Tesnya gagal kalau aturannya dicabut.
    - Belum diuji: ketepatannya dengan telinga, dan kelancarannya di HP.
-2. **Panggung, tampilan Pemutar kedua:** sampul miring, garis sinar (pilihan A), dan satu baris lirik besar. Data, tombol, dan geserannya dipakai bersama dengan Busur.
+2. **Sorot, tampilan Pemutar kedua:** sampul miring, garis sinar (pilihan A), dan satu baris lirik besar. Data, tombol, dan geserannya dipakai bersama dengan Busur.
    - Sinar yang sudah diputar menyala dengan warna sampul dan memudar di ujungnya. Panjangnya mengikuti suara yang sedang terdengar, dengan hitungan yang sama seperti gelombang Busur. Diam di Mode Ringan.
    - Lirik per kata dipakai di sini juga. Kata yang ditahan lebih lama lebih besar. Tanpa waktu per kata, barisnya menyala utuh; sapuan cahaya di sketsa untuk keadaan itu tidak dibuat, karena waktunya akan dikarang.
    - Ditemukan saat menggambar dari kode aslinya, lalu diperbaiki: baris berikutnya menabrak judul di layar 360 × 640 dengan huruf 2,0; kata terpotong di tablet; sinar terpanjang menyentuh angka waktu; dan judul kecil hanya 44 dp untuk disentuh.
    - Busur tidak berubah: 20 gambarnya sebelum dan sesudah berselisih paling banyak 3 dari 255, hanya di garis tepi.
    - Tes: geser di sinar, geser ganti lagu, tarik ke Lirik, TalkBack, semua fungsi Busur juga ada, ukuran sentuh, huruf 2,0, layar pendek, mendatar, tanpa lirik, pesan kesalahan, cahaya kata, gerak dan diam, dan jarak sinar dari angka waktu. Dirusak dengan sengaja di 14 tempat; semuanya ketahuan.
    - Belum diuji: kelancaran dan rasanya di HP.
-3. **Pilihan "Tampilan" di ⋮ Pemutar:** dua gambar kecil, "Busur" dan "Panggung". Satu ketukan mengganti dan menutup panelnya. Pilihannya tetap setelah aplikasi ditutup, dan Mode Ringan tidak mengubahnya.
+3. **Pilihan "Tampilan" di ⋮ Pemutar:** dua gambar kecil, "Busur" dan "Sorot". Satu ketukan mengganti dan menutup panelnya. Pilihannya tetap setelah aplikasi ditutup, dan Mode Ringan tidak mengubahnya.
    - Tanpa perubahan database: satu baris di tabel pengaturan yang sudah ada.
-   - Di Panggung, waktu per kata ditanyakan begitu Pemutar dibuka, karena katanya tampil di sana. Di Busur tetap menunggu layar Lirik.
+   - Di Sorot, waktu per kata ditanyakan begitu Pemutar dibuka, karena katanya tampil di sana. Di Busur tetap menunggu layar Lirik.
    - Tes: tersimpan dan terbaca lagi, kata yang tidak dikenal, ganti dan kembali di aplikasi utuh, tanda pilihan untuk TalkBack, dan panel yang bisa digulir dengan huruf 2,0.
 4. **APK:** 1.2.0-alpha18 (137), dibangun di laptop. Belum dipasang di HP. Kunci, izin, dan skema database (7) sama dengan alpha17; tidak ada library baru.
    - Hasil akhir: 603 tes, 0 gagal, ditambah 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
@@ -873,10 +873,10 @@ Fitur 1.2 dikunci: setelah ini hanya perbaikan bug dan kerapian.
    - Hasil akhir: 615 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
 3. **Alpha19 di HP uji (Android 16):** dipasang di atas alpha17 dengan data asli. Suka, playlist, riwayat, antrean, posisi, pengaturan, dan equalizer sama sebelum dan sesudah. Dua lagu diputar, tidak ada crash.
    - **Antrean:** dengan 15 lagu, ke bawah dan ke atas. Ditahan satu baris dari tepi: diam. Di tepi: bergulir. Jari berbalik: berhenti. Dilepas: lagu ada di celah yang terlihat.
-   - **Busur dan Panggung:** pindah saat musik jalan tanpa putus, pilihan tetap setelah aplikasi ditutup paksa, geser posisi di garis Panggung, jeda, dan Mode Ringan (garis diam, kata menyala utuh).
-   - **Lirik per kata** menyala di Panggung untuk satu lagu yang datanya memuat awal dan akhir kata.
-   - **Kelancaran dan CPU**, 30 detik per putaran, dua putaran bergantian pada bagian lagu yang sama. Lirik per baris: Panggung 70,1% dan 70,8% dari satu inti, Busur 69,7% dan 67,7%. Lirik per kata: Panggung 77,1% dan 75,2%, Busur 72,1% dan 71,7%, karena Panggung menyalakan kata tiap frame. Frame tersendat paling banyak 2 dari sekitar 2.100 di keduanya. Panggung di Mode Ringan: 18,8%.
-   - Belum diuji: ketepatan kata dengan telinga, TalkBack dan huruf 2,0 di HP, dan Panggung mendatar.
+   - **Busur dan Sorot:** pindah saat musik jalan tanpa putus, pilihan tetap setelah aplikasi ditutup paksa, geser posisi di garis Sorot, jeda, dan Mode Ringan (garis diam, kata menyala utuh).
+   - **Lirik per kata** menyala di Sorot untuk satu lagu yang datanya memuat awal dan akhir kata.
+   - **Kelancaran dan CPU**, 30 detik per putaran, dua putaran bergantian pada bagian lagu yang sama. Lirik per baris: Sorot 70,1% dan 70,8% dari satu inti, Busur 69,7% dan 67,7%. Lirik per kata: Sorot 77,1% dan 75,2%, Busur 72,1% dan 71,7%, karena Sorot menyalakan kata tiap frame. Frame tersendat paling banyak 2 dari sekitar 2.100 di keduanya. Sorot di Mode Ringan: 18,8%.
+   - Belum diuji: ketepatan kata dengan telinga, TalkBack dan huruf 2,0 di HP, dan Sorot mendatar.
 4. **Login:** menghapus Myōon juga menghapus login, dan cadangan memang tidak memuatnya. Jawaban 403 dulu dianggap "login habis"; itu sudah diperbaiki di 1.2. Belum diubah: jawaban pengalihan masih dianggap login habis, dan sesi yang gagal dibuka karena sebab apa pun dihapus.
 
 ## 2026-12-27: alpha20, satu putaran polesan
@@ -886,7 +886,7 @@ Fitur tetap dikunci. Sepuluh perbaikan, satu commit masing-masing.
 1. **Satu aturan gerak** (`theme/Motion.kt`): 180 ms untuk perubahan kecil, 320 ms untuk perpindahan layar, melambat di akhir, tanpa pantulan. Dulu tiap layar punya angkanya sendiri.
 2. **Ganti lagu:** sampul, judul, dan warna bergerak bersama, juga lewat tombol. Diketuk lagi di tengah jalan, gerakannya lanjut dari posisi itu.
 3. **Pindah menu:** tidak lagi meredup ke hitam di tengah, dan tiap menu kembali ke posisi gulirnya.
-4. **Busur dan Panggung:** satu sampul yang sama berubah bentuk, tanpa gambar kosong.
+4. **Busur dan Sorot:** satu sampul yang sama berubah bentuk, tanpa gambar kosong.
 5. **Halaman di atas menu:** semuanya masuk dan keluar dengan cara yang sama, dan tidak tembus pandang.
 6. **Playlist** jadi halaman sendiri, jadi daftar Koleksi di bawahnya tetap di tempatnya. Lirik dan Antrean bergantian tanpa jeda kosong.
 7. **Ganti baris lirik:** mulai saat itu juga (di Busur dulu menunggu 220 ms). Baris berikutnya membesar dari tempatnya sendiri.
@@ -897,7 +897,7 @@ Fitur tetap dikunci. Sepuluh perbaikan, satu commit masing-masing.
 **APK:** 1.2.0-alpha20 (139), dibangun di laptop. Tidak ada izin baru, library baru, atau perubahan database (skema 7).
 - Hasil akhir: 652 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
 - **Di HP uji (Android 16):** dipasang di atas alpha19 dengan data asli. Suka, playlist, riwayat, antrean, dan pengaturan sama sebelum dan sesudah. Tidak ada crash yang terlihat.
-  - Direkam dengan langkah yang sama di kedua versi. Ganti lagu: sampul, judul, dan warna selesai bersama dalam sekitar 0,43 detik; di alpha19 judul baru menyusul sekitar 0,7 detik setelah gerakan mulai. Pindah menu tidak lagi meredup, dan Panggung ke Busur berubah bertahap.
+  - Direkam dengan langkah yang sama di kedua versi. Ganti lagu: sampul, judul, dan warna selesai bersama dalam sekitar 0,43 detik; di alpha19 judul baru menyusul sekitar 0,7 detik setelah gerakan mulai. Pindah menu tidak lagi meredup, dan Sorot ke Busur berubah bertahap.
   - Frame tersendat, alpha19 (dua putaran) lalu alpha20 (satu putaran): menu 2,6% dan 2,1%, lalu 3,0%; halaman 5,2% dan 4,7%, lalu 5,1%; gulir 2,6% dan 2,7%, lalu 2,6%.
   - Belum selesai: CPU saat lagu diputar, TalkBack, font 2x, dan Mode Ringan di HP.
   - Masih terlihat: satu frame nyaris kosong dari Antrean ke Lirik, dan panel ⋮ Pemutar hilang tiba-tiba saat tampilan dipilih. Keduanya diperbaiki di alpha21.
@@ -925,8 +925,8 @@ Fitur tetap dikunci. Sepuluh perbaikan, satu commit masing-masing.
    - Waktu per frame dihitung dari jadwalnya sampai selesai digambar, termasuk menunggu giliran.
    - Percobaan pertama kembali ke 60 setelah 450 ms, dan itu melewatkan satu gambar karena penanda di dock masih bergerak. Dengan 700 ms hilang.
    - Kalau lagu sedang jalan, berganti laju bisa melewatkan satu gambar gelombang (33 ms).
-6. **CPU tanpa disentuh**, tiga putaran, lagu yang sama kecuali putaran pertama alpha20 (lagu lain, HP lebih hangat): Panggung alpha20 77,4, 72,0, dan 64,5%; alpha21 73,6, 66,5, dan 71,2%. Busur alpha20 71,0, 70,9, dan 70,6%; alpha21 71,1, 66,2, dan 70,5% dari satu inti. Setara dengan alpha19.
-7. **Mode Ringan di HP:** tetap 60 Hz saat menggulir, CPU 22,2% di Panggung dan 26,0% di Busur, dan enam layar utama utuh.
+6. **CPU tanpa disentuh**, tiga putaran, lagu yang sama kecuali putaran pertama alpha20 (lagu lain, HP lebih hangat): Sorot alpha20 77,4, 72,0, dan 64,5%; alpha21 73,6, 66,5, dan 71,2%. Busur alpha20 71,0, 70,9, dan 70,6%; alpha21 71,1, 66,2, dan 70,5% dari satu inti. Setara dengan alpha19.
+7. **Mode Ringan di HP:** tetap 60 Hz saat menggulir, CPU 22,2% di Sorot dan 26,0% di Busur, dan enam layar utama utuh.
 
 **APK:** 1.2.0-alpha21 (142). Tidak ada izin baru, library baru, atau perubahan database (skema 7).
 - Hasil akhir: 668 tes, 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 38 peringatan.
@@ -949,3 +949,30 @@ Fitur dan polesan 1.2 dikunci di alpha21. Bagian ini hanya penggabungan, pemerik
   - Hasil akhir, dijalankan dari nol: 670 tes (`:core` 175, `:provider-youtube` 33, `:app` 462), 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 37 peringatan.
 - **Terbit** pada 28 Desember 2026 sebagai pre-release `v1.2.0-beta`. APK itu dipasang di HP uji di atas alpha21: koleksi, antrean, dan pengaturan sama sebelum dan sesudah, dan satu lagu diputar.
 - **Belum diuji di HP:** login di 1.1.1 dan 1.2, pembaruan langsung dari 1.1.0, layar mati 15 menit di alpha21 dan beta, TalkBack, huruf 2x, layar 60 Hz, Hemat Baterai Android, Bluetooth, Android Auto, Android versi lama, pintasan ikon, link YouTube Music, dan kabar versi baru dari rilis sungguhan.
+
+## 2026-12-29: README baru dan 1.2.1-beta
+
+**README**
+
+- **Bagian atasnya** di kedua bahasa: nama, satu kalimat pembuka, tombol Download, lalu animasi 7,2 detik dari dua tampilan Pemutar (`docs/gambar/pemutar.webp`, 3,7 MB, 25 gambar per detik). Tabel gambar tetap di bawahnya.
+- **Cara membuatnya:** layar Pemutar yang asli digambar di laptop, dengan musik, lirik, dan sampul buatan sendiri. Gelombangnya dihitung oleh kode aplikasi dari musik itu, dan tingginya disamakan dengan rekaman satu lagu di HP uji. Di ujung putaran, latar dan gelombang dilebur selama 0,4 detik. Jeda 0,16 detik setelah posisi digeser adalah perkiraan, bukan hasil ukur.
+- **WebP, bukan GIF:** GIF terbaik di bawah 5 MB (4,6 MB) hanya 560 piksel dan 12,5 gambar per detik, dan cahayanya belang. Kemiripan dengan rekaman (SSIM) 0,965, sedangkan WebP 0,989.
+
+**1.2.1-beta (145)**
+
+- **Menggeser posisi tidak lagi mengganti lagu.** Bugnya ditemukan saat membuat animasi. Kalau garis posisi digeser jauh lalu jari diam sebentar, sampul atau halaman di belakangnya bisa mengambil alih sentuhan: lagunya berganti, atau Pemutar tertarik turun.
+  - Sebabnya: laporan sentuhan bisa terus datang walau jarinya diam, dan `drag()` milik Compose melewatkan laporan tanpa gerakan. Garis melengkung (`ArcSeekBar`) sekarang memegang jari itu sampai dilepas.
+  - Yang terkena Busur dan Sorot. Garis lurus di Lirik tidak terkena, dan garis di mini player tidak bisa digeser.
+  - `SeekDragTest` menjalankan aplikasi utuh: geser jauh, diam, balik arah, lepas, dan sekali lagi dengan jari ditarik jauh dari garis. Di kode lama keempat tes Busur dan Sorot gagal; yang di Lirik lulus di kode lama dan baru.
+- **Lagu tidak lagi menunggu sambungan yang sudah mati.** Ditemukan saat build 144 dicoba di HP uji (144 tidak pernah terbit). Alamat satu lagu baru didapat setelah 94 detik, dan lagu berikutnya tertahan hampir 13 detik saat berganti.
+  - Sebabnya: Wi-Fi di sana melupakan sambungan terenkripsi yang diam 60 sampai 75 detik, tanpa memberi tahu kedua ujungnya. Myōon menyimpan sambungan sampai 5 menit dan menunggu jawaban 30 detik. Percobaan yang langsung menyusul masih memakai sambungan mati yang sama, jadi waktunya berlipat.
+  - Diukur di Wi-Fi itu ke server cek koneksi, bukan YouTube. Dari HP, setelah diam 75 dan 100 detik: tidak dijawab dalam 20 detik; dengan tanda setiap 60 detik: dijawab dalam 0,04 detik. Dari laptop dengan OkHttp yang sama, setelah diam 100 detik: dua kali 30 detik tanpa jawaban; dengan tanda setiap 45 detik: 28 milidetik. Setelah 200 detik hasilnya serupa.
+  - Kecepatan unduhnya sendiri baik (1,8 MB per detik), dan jaringan HP tidak berganti selama kejadian.
+  - Perbaikannya ada di [arsitektur](architecture.md): tanda setiap 45 detik, sambungan baru setiap kali kembali ke aplikasi, dan pindah ke sambungan baru setelah 5 detik tanpa jawaban. Sampul dan lirik ikut memakai tanda itu.
+  - `SilentConnectionTest` memakai server HTTP/2 tiruan yang berhenti menjawab tanpa menutup sambungan. Tiga dari empat tesnya gagal di kode lama; yang keempat menjaga supaya server yang tidak tersambung tidak dicoba dua kali.
+- **"Panggung" sekarang bernama "Sorot"**, di aplikasi, label TalkBack, dan semua dokumen, termasuk catatan lama di file ini. Yang tersimpan di HP tetap kata yang sama (`stage`), jadi pilihan pengguna tidak hilang. `LocalPrefsTest` gagal kalau kata itu ikut diganti.
+- Tidak ada fitur, izin, atau library baru, dan skema database tetap 7.
+- **Library:** dicocokkan lagi dengan basis data celah OSV dan halaman keamanan proyek aslinya. Hasilnya sama dengan 1.2.0-beta.
+- **Semua tes dijalankan ulang:** 680 tes (`:core` 175, `:provider-youtube` 37, `:app` 468), 0 gagal, termasuk 5 tes jaringan yang sengaja dilewati. Lint: 0 error, 37 peringatan.
+- **Di HP uji, sebagian.** Dipasang di atas 1.2.0-beta: data dan pilihan tampilan tetap. Di versi lama, satu geseran di tiap tampilan mengganti lagunya; di 144, dua geseran di Sorot tidak. Saat catatan ini ditulis, 145 belum dipasang.
+- **Batasnya:** sampul dan lirik hanya memakai tanda setiap 45 detik. Sesudah HP tidur, yang pertama diminta masih bisa menunggu sambungan lama di Wi-Fi seperti itu.

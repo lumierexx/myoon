@@ -28,6 +28,7 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 F2B | Perapian Pemutar, kode audio tanpa kunci dan alokasi, gelombang di garis neon | Disetujui pengguna; warna gelombang di sampul terang dan lirik di tepi kanan sudah diperiksa di HP (alpha14) |
 | 1.2 G | Hemat data, kabar versi baru, `PRIVACY.md`, geser antrean dan "Urungkan", "Jangan sarankan lagi", geser waktu dan pilih lirik | Selesai dan diuji di HP (alpha17 dan alpha19, Hemat data oleh pengguna), kecuali kabar versi baru |
 | 1.2 F2L | Lirik per kata | Selesai; diuji pengguna di HP (alpha19) |
-| 1.2 F2C | Tampilan Pemutar kedua, "Panggung", dan pemilihnya di ⋮ | Selesai; diuji pengguna di HP (alpha19) |
+| 1.2 F2C | Tampilan Pemutar kedua, "Sorot", dan pemilihnya di ⋮ | Selesai; diuji pengguna di HP (alpha19) |
 | 1.2 H | Polesan: satu aturan gerak, perpindahan tanpa kedip, playlist sebagai halaman, Profil ringkas, satu set ukuran, 120 Hz selama jari bergerak | Selesai; diukur di HP uji (alpha21). TalkBack, huruf 2x, layar 60 Hz, dan Hemat Baterai di HP menunggu pengguna |
 | 1.2 beta | Kode 1.2 digabung dengan 1.1.1 di branch `release-1.2`, pembaruan dari 1.1.0 dan 1.1.1 diuji, dokumen disesuaikan | Terbit sebagai beta pada 28 Desember 2026; yang belum diuji tertulis di catatan rilisnya |
+| 1.2.1 beta | Menggeser posisi tidak lagi mengganti lagu, lagu tidak menunggu sambungan yang sudah mati, "Panggung" bernama "Sorot", README dengan animasi | Selesai di laptop; belum diuji di HP dan belum terbit |

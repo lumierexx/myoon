@@ -1,16 +1,27 @@
-# Myōon
+<p align="right"><a href="README.md">English</a> · <b>Bahasa Indonesia</b></p>
 
-[English](README.md) · **Bahasa Indonesia**
+<h1 align="center">Myōon</h1>
 
-Myōon adalah klien streaming musik Android yang open source, untuk katalog YouTube Music. Myōon tanpa iklan, tidak mewajibkan Premium, tetap memutar musik saat layar mati, dan tidak memerlukan server sendiri.
+<p align="center">
+  <b>Klien YouTube Music untuk Android dengan pemutar yang bergerak ikut musikmu.</b><br>
+  Lirik per kata, tanpa iklan, tanpa pelacak.
+</p>
 
-| Beranda | Pemutar "Busur" | Pemutar "Panggung" | Antrean |
+<p align="center">
+  <a href="https://github.com/lumierexx/myoon/releases"><img src="https://img.shields.io/badge/Download-APK-c0c0c0?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download APK"></a>
+</p>
+
+<p align="center">
+  <img src="docs/gambar/pemutar.webp" width="640" alt="Pemutar Busur dan Sorot berdampingan: cahayanya naik mengikuti ketukan, lirik menyala per kata, dan titik posisi digeser sekali">
+</p>
+
+| Beranda | Pemutar "Busur" | Pemutar "Sorot" | Antrean |
 | :---: | :---: | :---: | :---: |
-| ![Beranda dengan rekomendasi dan lagu yang baru diputar](docs/gambar/beranda.webp) | ![Pemutar Busur: sampul melengkung dengan garis cahaya sebagai seek bar](docs/gambar/busur.webp) | ![Pemutar Panggung: sampul miring, garis sinar, dan satu baris lirik besar](docs/gambar/panggung.webp) | ![Antrean dengan lagu yang sedang diputar dan lagu berikutnya](docs/gambar/antrean.webp) |
+| ![Beranda dengan rekomendasi dan lagu yang baru diputar](docs/gambar/beranda.webp) | ![Pemutar Busur: sampul melengkung dengan garis cahaya sebagai seek bar](docs/gambar/busur.webp) | ![Pemutar Sorot: sampul miring, garis sinar, dan satu baris lirik besar](docs/gambar/sorot.webp) | ![Antrean dengan lagu yang sedang diputar dan lagu berikutnya](docs/gambar/antrean.webp) |
 
-<sub>Gambar dibuat dari aplikasinya, dengan judul, artis, dan sampul contoh buatan proyek ini.</sub>
+<sub>Animasi dan gambarnya berasal dari tampilan asli aplikasi yang digambar di komputer, dengan lagu, lirik, dan sampul contoh buatan proyek ini.</sub>
 
-[![Download APK](https://img.shields.io/badge/Download-APK-c0c0c0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lumierexx/myoon/releases)
+Myōon bersifat open source, tidak mewajibkan Premium atau akun, tetap memutar musik saat layar mati, dan tidak memerlukan server sendiri.
 
 ## Pasang
 
@@ -25,17 +36,17 @@ Myōon adalah klien streaming musik Android yang open source, untuk katalog YouT
 **Cek keaslian:** bandingkan SHA256 file yang kamu unduh dengan isi `SHA256SUMS` di halaman Release.
 
 ```sh
-sha256sum myoon-1.2.0-beta.apk
+sha256sum myoon-1.2.1-beta.apk
 ```
 
-Di Windows: `certutil -hashfile myoon-1.2.0-beta.apk SHA256`.
+Di Windows: `certutil -hashfile myoon-1.2.1-beta.apk SHA256`.
 
 ## Fitur
 
 **Mendengarkan**
 
 - Cari lagu, album, artis, dan playlist, lalu buka halamannya.
-- Dua tampilan Pemutar, "Busur" dan "Panggung". Cahayanya bergerak ikut musik, dan warna seluruh aplikasi mengikuti sampul lagu.
+- Dua tampilan Pemutar, "Busur" dan "Sorot". Cahayanya bergerak ikut musik, dan warna seluruh aplikasi mengikuti sampul lagu.
 - Lirik tersinkron dari LRCLIB atau file `.lrc`, menyala per kata kalau datanya ada. Waktunya bisa digeser, dan lirik yang salah bisa diganti.
 - Auto-DJ yang mengikuti artis dan gaya lagu dasar. "Jangan sarankan lagi" untuk lagu atau artis yang tidak cocok.
 - Crossfade antarlagu, normalisasi volume, dan equalizer dengan preset.
@@ -67,7 +78,7 @@ Banyak ide di Myōon bukan ide asli kami. Kami belajar dari proyek lain, lalu me
 
 | Dari | Yang menginspirasi |
 | --- | --- |
-| [Mochy Music](https://github.com/realidkroo/Mochy-Music) | Tampilan "Panggung" (sampul miring, garis sinar, dan lirik besar per kata), geser antrean dan "Urungkan", "Jangan sarankan lagi", Hemat data, memperbaiki lirik, dan kabar versi baru |
+| [Mochy Music](https://github.com/realidkroo/Mochy-Music) | Tampilan "Sorot" (sampul miring, garis sinar, dan lirik besar per kata), geser antrean dan "Urungkan", "Jangan sarankan lagi", Hemat data, memperbaiki lirik, dan kabar versi baru |
 | [Axtra](https://axtramp.app/en) | Penjelasan privasi berbentuk tabel, lengkap dengan cara mematikannya |
 | Liquid Glass dari Apple | Gaya kaca di dock dan mini player |
 | Beberapa aplikasi musik lain | Fitur dan alur dasar sejak awal proyek |

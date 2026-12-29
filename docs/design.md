@@ -71,12 +71,12 @@ Jarak dalam dp:
   - kosong → riwayat;
   - mengetik → saran;
   - kirim → memuat → hasil, kosong, atau gagal.
-- **Pemutar, tampilan "Busur"** (2A, disetujui pengguna 2026-12-26). Tampilan keduanya "Panggung", di bawah.
+- **Pemutar, tampilan "Busur"** (2A, disetujui pengguna 2026-12-26). Tampilan keduanya "Sorot", di bawah.
   - **Latar:** 2–3 warna sampul, masing-masing di tempatnya sendiri dan tidak dicampur, supaya ungu dan oranye tetap ungu dan oranye. Dua warna yang kuat dan paling berbeda mendapat tempat terbesar. Terangnya dihitung per warna: hampir tidak digelapkan di sampul gelap, ditahan di sampul terang. Oranye dan kuning digeser ke merah-oranye menyala, karena versi gelapnya terbaca cokelat.
   - **Sampul:** 50% tinggi layar kalau teks di bawahnya masih muat, selain itu 46% (240–480 dp), tepi bawahnya busur simetris dengan jari-jari 0,85 kali lebar layar. Digeser ke kiri atau kanan untuk ganti lagu. Pita hitam bawaan gambar dibuang dengan memperbesar isinya; sampul yang memang berlatar hitam dibiarkan utuh.
   - **Tulisan di sampul** tidak dipotong di sisi: gambar lebar digeser atau dikecilkan (paling kecil 88%) kalau itu membuat tulisannya utuh, dan sisa di atasnya diisi salinan lembut gambar yang sama. Ragu berarti tetap di tengah. Bayangan di tepi busur 40 dp dan paling gelap 42%.
   - **Judul dan artis bersih** di semua layar: tanpa nama artis di depan dan tanpa "(Official Video)" dan sejenisnya. Remix, Live, Acoustic, Cover, Sped Up, Slowed, Instrumental, dan feat. tetap ada. Ragu berarti judul asli.
-  - **Seek bar neon:** mengikuti tepi busur, berhenti 24 dp dari sisi layar. Bagian yang sudah diputar menyala dengan warna sampul, sisanya garis tipis redup, dan titik putih di antaranya. Area sentuhnya 48 dp di sepanjang garis, dan hanya gerakan yang searah garis yang menggeser lagu. Tepi sampul digelapkan supaya garisnya terlihat di sampul putih.
+  - **Seek bar neon:** mengikuti tepi busur, berhenti 24 dp dari sisi layar. Bagian yang sudah diputar menyala dengan warna sampul, sisanya garis tipis redup, dan titik putih di antaranya. Area sentuhnya 48 dp di sepanjang garis, dan hanya gerakan yang searah garis yang menggeser lagu. Setelah mulai, jari itu hanya menggeser posisi sampai dilepas, juga kalau berhenti sebentar atau keluar dari garisnya. Tepi sampul digelapkan supaya garisnya terlihat di sampul putih.
   - **Gelombang di garis neon:** cahaya yang naik dari garis dan memudar halus, bukan batang grafik. Bas mengangkat bagian tengah, nada tinggi bagian sisi; naik cepat, turun pelan. Lagu pelan bergerak lembut, dan saat sunyi garisnya diam. Merendah di sekitar titik posisi dan selama garis digeser. Dijeda: mereda dalam 600 ms lalu berhenti. Di sampul terang cahaya tidak terlihat, jadi warnanya jadi tinta: warna sampul yang pekat, atau biru `#2F6BFF` kalau sampulnya tidak berwarna. Tidak ada di Mode Ringan, saat animasi sistem mati, dan di Android 8–9.
   - **Saat digeser:** waktu tujuan tampil 56 sp di bawah tengah sampul, yang lain meredup, lalu kembali dalam 180 ms.
   - **Judul:** 22 sp satu baris, rata kiri, artis bisa diketuk, tombol suka di kanannya.
@@ -85,10 +85,10 @@ Jarak dalam dp:
   - **Jarak:** sisa ruang dibagi rata di antara judul, lirik, kontrol, dan kapsul.
   - **Kapsul:** acak, ulangi, timer, perangkat, antrean. Yang aktif lebih terang dan diberi titik.
   - **Tombol ⋮** di kanan atas sampul: tampilan, tambah ke playlist, Equalizer, bagikan, jangan sarankan lagi.
-  - **Tampilan:** dua gambar kecil dari lagu yang sedang diputar, "Busur" dan "Panggung", di paling atas ⋮. Yang dipakai bertanda centang. Satu ketukan mengganti dan menutup panelnya, jadi hasilnya langsung terlihat. Mode Ringan menghentikan gerakan tanpa mengubah pilihan.
+  - **Tampilan:** dua gambar kecil dari lagu yang sedang diputar, "Busur" dan "Sorot", di paling atas ⋮. Yang dipakai bertanda centang. Satu ketukan mengganti dan menutup panelnya, jadi hasilnya langsung terlihat. Mode Ringan menghentikan gerakan tanpa mengubah pilihan.
   - Teks paling redup (68%) tetap minimal 4,5 : 1 di atas warna sampul apa pun, termasuk campuran dua warna dan saat bas paling keras (dites).
   - Layar pendek atau font besar: isinya digulir, tidak bertumpuk.
-- **Pemutar, tampilan "Panggung"** (2C, garis A disetujui pengguna 2026-12-27). Fungsi, label TalkBack, dan pesan kesalahannya sama dengan Busur; yang berbeda hanya susunannya. Yang utama di sini adalah lirik.
+- **Pemutar, tampilan "Sorot"** (2C, garis A disetujui pengguna 2026-12-27). Fungsi, label TalkBack, dan pesan kesalahannya sama dengan Busur; yang berbeda hanya susunannya. Yang utama di sini adalah lirik.
   - **Sampul** menggantung miring seperti tirai: tepi bawahnya potongan lingkaran berjari-jari 1,2 kali lebar layar dengan titik terendah di 92% lebar. Titik itu di 49% tinggi layar (42% kalau tingginya di bawah 700 dp).
   - **Garis sinar** keluar dari bawah sampul, satu tiap 6,4 dp, mulai 5 dp dari tepinya. Tiap sinar terang di pangkal, melebar sedikit, lalu memudar habis di ujungnya, jadi terbaca sebagai cahaya dan bukan batang grafik. Bagian yang sudah diputar menyala dengan warna sampul, dan cahayanya juga membias di sepanjang tepi. Sisanya putih 28% dan separuh panjangnya. Posisi lagu: satu sinar putih 24 × 4,5 dp.
   - **Gerakan:** panjang sinar 6–46 dp, mengikuti suara dengan aturan yang sama seperti gelombang Busur (bas di tengah). Merendah di sekitar posisi dan selama digeser. Di Mode Ringan, saat dijeda, dan saat animasi sistem mati: pendek dan diam.

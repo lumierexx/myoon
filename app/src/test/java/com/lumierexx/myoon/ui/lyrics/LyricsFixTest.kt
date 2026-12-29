@@ -212,9 +212,9 @@ class LyricsFixTest {
         assertEquals("once per song", 2, searches)
     }
 
-    /** Panggung shows single words itself, so it asks as soon as Pemutar is open; and it can be left for Busur in ⋮. */
+    /** Sorot shows single words itself, so it asks as soon as Pemutar is open; and it can be left for Busur in ⋮. */
     @Test
-    fun panggungAsksForTheTimeOfEveryWord() {
+    fun sorotAsksForTheTimeOfEveryWord() {
         records = listOf(
             record(kelinci, "Baris"),
             record(kelinci, "Baris", sec = 201.0).copy(words = "lines:\n" + (0 until 25).joinToString("\n") { "- text: Baris $it\n  start_ms: ${it * 2_000}\n  words:\n  - text: 'Baris '\n    start_ms: ${it * 2_000}\n  - text: $it\n    start_ms: ${it * 2_000 + 700}" }),
@@ -226,9 +226,9 @@ class LyricsFixTest {
         myoon.waitFor("the line, large") { sung() == "Baris 5" }
         // The names of its switches are under ⋮ only there.
         myoon.press("Opsi lainnya")
-        myoon.waitFor("the panel") { myoon.shows("Perangkat pemutaran") && myoon.shows("Panggung") }
+        myoon.waitFor("the panel") { myoon.shows("Perangkat pemutaran") && myoon.shows("Sorot") }
         myoon.press("Busur")
-        myoon.waitFor("Busur, and the panel gone") { !myoon.shows("Panggung") && myoon.shows("Antrean putar") }
+        myoon.waitFor("Busur, and the panel gone") { !myoon.shows("Sorot") && myoon.shows("Antrean putar") }
         assertEquals(PlayerLook.Arc, myoon.graph.prefs.playerLook.value)
     }
 

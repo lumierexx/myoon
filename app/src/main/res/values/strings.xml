@@ -290,8 +290,8 @@
     <string name="queue_open">Antrean putar</string>
     <string name="look_title">Tampilan</string>
     <string name="look_arc">Busur</string>
-    <string name="look_stage">Panggung</string>
-    <!-- Short names under the round buttons in ⋮ of Panggung. -->
+    <string name="look_stage">Sorot</string>
+    <!-- Short names under the round buttons in ⋮ of Sorot. -->
     <string name="switch_shuffle">Acak</string>
     <string name="switch_repeat">Ulangi</string>
     <string name="switch_timer">Timer</string>

@@ -6,7 +6,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -96,11 +95,19 @@ internal fun ArcSeekBar(
                         }
                     }
                     try {
-                        val lifted = drag(down.id) {
-                            it.consume()
-                            move(arc.follow(dragged ?: 0f, it.position))
+                        // The finger is kept until it lifts, also while it rests: Compose's own drag() lets that by,
+                        // and the cover or the page around the bar would take the finger over.
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            if (change == null || change.isConsumed) break
+                            val lifted = change.changedToUp()
+                            change.consume()
+                            if (lifted) {
+                                dragged?.let(seek)
+                                break
+                            }
+                            move(arc.follow(dragged ?: 0f, change.position))
                         }
-                        if (lifted) dragged?.let(seek)
                     } finally {
                         move(null)
                     }

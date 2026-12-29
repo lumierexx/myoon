@@ -344,7 +344,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
         vm.setFastPosition(lyricsOpen)
         if (!lyricsOpen) lyricsVm.closeChoice()
     }
-    // Lirik lights up single words, and so does Panggung; Busur does not.
+    // Lirik lights up single words, and so does Sorot; Busur does not.
     val wordsShown = lyricsOpen || (playerOpen && look == PlayerLook.Stage)
     LaunchedEffect(wordsShown) { lyricsVm.showWords(wordsShown) }
     LaunchedEffect(lyricsState, lyricsWanted) {
