@@ -90,13 +90,15 @@ class YouTubeMusicProvider(
     /**
      * Opens the connections a song needs (DNS, TLS) before one is tapped, so the first play
      * after opening the app does not wait for them. Sends no song, account or device data;
-     * failures are ignored. At most once per [WARM_MS], the time idle connections are kept.
+     * failures are ignored. At most once per [QUIET_MS]; what was open before is given up then,
+     * because it may have been silent for longer while the app was in the background.
      */
     suspend fun warmUp() {
         val now = clock()
-        if (now - warmedAt < WARM_MS) return
+        if (now - warmedAt < QUIET_MS) return
         warmedAt = now
         withContext(io) {
+            client.connectionPool.evictAll()
             WARM_HOSTS.map { host ->
                 async {
                     runCatching {
@@ -381,13 +383,12 @@ class YouTubeMusicProvider(
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            .signOfLife()
             .build()
 
         /** Songs only: skips shorts, mixes and hour-long compilations among related videos. */
         /** YouTube Music radio of one song. */
         private const val MUSIC_RADIO = "RDAMVM"
-        /** Just under OkHttp's five minutes for idle connections. */
-        private const val WARM_MS = 4 * 60 * 1000L
         private val WARM_HOSTS = listOf("www.youtube.com", "youtubei.googleapis.com")
         private val NON_MUSIC_CATEGORIES = listOf(
             "Gaming", "News & Politics", "Education", "Howto & Style", "Science & Technology", "Sports",
