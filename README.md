@@ -1,18 +1,28 @@
-# Myōon
+<p align="right"><b>English</b> · <a href="README.id.md">Bahasa Indonesia</a></p>
 
-**English** · [Bahasa Indonesia](README.id.md)
+<h1 align="center">Myōon</h1>
 
-Myōon is an open-source Android music streaming client for the YouTube Music catalog. It has no ads, needs no Premium subscription and no account, keeps playing with the screen off, and does not depend on a server of its own.
+<p align="center">
+  <b>A YouTube Music client for Android whose player moves with your music.</b><br>
+  Word-by-word lyrics, no ads, no trackers.
+</p>
 
-| Home | Player "Busur" | Player "Panggung" | Queue |
+<p align="center">
+  <a href="https://github.com/lumierexx/myoon/releases"><img src="https://img.shields.io/badge/Download-APK-c0c0c0?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download APK"></a><br>
+  <sub>The app itself is in Indonesian for now.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/gambar/pemutar.webp" width="640" alt="The players Busur and Sorot side by side: their light rises with the beat, the lyrics light up word by word, and the position is dragged once">
+</p>
+
+| Home | Player "Busur" | Player "Sorot" | Queue |
 | :---: | :---: | :---: | :---: |
-| ![Home with recommendations and recently played songs](docs/gambar/beranda.webp) | ![Player Busur: a curved cover with a line of light as its seek bar](docs/gambar/busur.webp) | ![Player Panggung: a slanted cover, rays of light and one large line of lyrics](docs/gambar/panggung.webp) | ![Queue with the playing song and the ones after it](docs/gambar/antrean.webp) |
+| ![Home with recommendations and recently played songs](docs/gambar/beranda.webp) | ![Player Busur: a curved cover with a line of light as its seek bar](docs/gambar/busur.webp) | ![Player Sorot: a slanted cover, rays of light and one large line of lyrics](docs/gambar/sorot.webp) | ![Queue with the playing song and the ones after it](docs/gambar/antrean.webp) |
 
-<sub>The pictures are drawn by the app itself, with example titles, artists and covers made for this project.</sub>
+<sub>The animation and the pictures come from the app's real screens, drawn on a computer, with example songs, lyrics and covers made for this project.</sub>
 
-[![Download APK](https://img.shields.io/badge/Download-APK-c0c0c0?style=for-the-badge&logo=android&logoColor=white)](https://github.com/lumierexx/myoon/releases)
-
-> The app itself is in Indonesian for now.
+Myōon is open source, needs no Premium subscription and no account, keeps playing with the screen off, and does not depend on a server of its own.
 
 ## Install
 
@@ -27,17 +37,17 @@ Myōon is an open-source Android music streaming client for the YouTube Music ca
 **Checking the file:** compare the SHA256 of your download with `SHA256SUMS` on the release page.
 
 ```sh
-sha256sum myoon-1.2.0-beta.apk
+sha256sum myoon-1.2.1-beta.apk
 ```
 
-On Windows: `certutil -hashfile myoon-1.2.0-beta.apk SHA256`.
+On Windows: `certutil -hashfile myoon-1.2.1-beta.apk SHA256`.
 
 ## Features
 
 **Listening**
 
 - Search for songs, albums, artists and playlists, and open their pages.
-- Two player designs, "Busur" and "Panggung". Their light moves with the music, and the colours of the whole app follow the song's cover.
+- Two player designs, "Busur" (arc) and "Sorot" (spotlight). Their light moves with the music, and the colours of the whole app follow the song's cover.
 - Synced lyrics from LRCLIB or your own `.lrc` files, lighting up word by word where the data exists. Shift their timing, or replace lyrics that are wrong.
 - Auto-DJ that follows the artist and style of a song, and "don't suggest again" for songs or artists you do not like.
 - Crossfade, volume normalization, and an equalizer with presets.
@@ -69,7 +79,7 @@ Many ideas in Myōon are not our own. We learned from other projects and built t
 
 | From | What it inspired |
 | --- | --- |
-| [Mochy Music](https://github.com/realidkroo/Mochy-Music) | The "Panggung" player (slanted cover, rays of light, large word-by-word lyrics), reordering the queue and "Undo", "don't suggest again", the data saver, fixing lyrics, and news of a new version |
+| [Mochy Music](https://github.com/realidkroo/Mochy-Music) | The "Sorot" player (slanted cover, rays of light, large word-by-word lyrics), reordering the queue and "Undo", "don't suggest again", the data saver, fixing lyrics, and news of a new version |
 | [Axtra](https://axtramp.app/en) | Explaining privacy in a table, including how to turn things off |
 | Apple's Liquid Glass | The glass of the dock and mini player |
 | Other music apps | The basic features and flow since the start of the project |
