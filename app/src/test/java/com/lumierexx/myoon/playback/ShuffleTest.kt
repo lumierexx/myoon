@@ -313,6 +313,61 @@ class ShuffleTest {
         assertEverySongOnce(heard, all + "x")
     }
 
+    /** Whatever was done since: "Urungkan" never costs a song its turn, and a song that had its turn gets no other. */
+    @Test
+    fun aSongPutBackStillGetsItsTurn() {
+        fun chosen() {
+            val other = queue.first { it != current && it != next && it != "b" }
+            screen.playQueueItem(queue.indexOf(other))
+            real.waitFor("the tapped song") { current == other }
+        }
+        fun onward() {
+            val following = next
+            screen.next()
+            real.waitFor("the next song") { current == following }
+        }
+        fun shuffledAgain() {
+            screen.toggleShuffle()
+            real.waitFor("off") { !player.shuffleModeEnabled }
+            shuffle()
+        }
+        fun another() {
+            screen.playNext(song("x"))
+            real.waitFor("added") { "x" in queue }
+        }
+        // The song that begins, the one taken out, and what happens before it comes back.
+        val cases = listOf<Triple<Int, String?, () -> Unit>>(
+            Triple(0, "b", ::chosen), Triple(0, null, ::onward), Triple(0, null, ::chosen),
+            Triple(5, "a", ::shuffledAgain), Triple(songs.lastIndex, "a", ::another),
+        )
+        for ((i, case) in cases.withIndex()) {
+            val (start, named, meanwhile) = case
+            play(start)
+            if (!player.shuffleModeEnabled) shuffle()
+            val gone = named ?: next!!
+            screen.removeQueueItem(queue.indexOf(gone))
+            real.waitFor("removed") { gone !in queue }
+            meanwhile()
+            agree()
+            screen.putBack()
+            real.waitFor("back") { gone in queue }
+            val heard = rest()
+            assertEquals("case $i: $gone in $heard", 1, heard.count { it == gone })
+            assertEverySongOnce(heard.filter { it != "x" } + listOf(all[start]).filter { it !in heard })
+        }
+        for (meanwhile in listOf(::onward, ::chosen)) {
+            play(0)
+            onward()
+            screen.removeQueueItem(0)
+            real.waitFor("removed") { "a" !in queue }
+            meanwhile()
+            agree()
+            screen.putBack()
+            real.waitFor("back") { queue == all }
+            assertFalse("it had its turn", "a" in rest())
+        }
+    }
+
     private fun stored() = runBlocking { app.appGraph.queueStore.modes() }
 
     private fun repeat(mode: Int) {

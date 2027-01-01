@@ -92,7 +92,7 @@ class PlayOrderTest {
         var expected = whole
         for (song in listOf('e', 'a', 'j')) {
             val at = queue.indexOf(song)
-            order = order.removed(at, at + 1)
+            order = order.removed(at, at + 1, current = 3)
             queue.removeAt(at)
             expected = expected.replace("$song", "")
             check()
@@ -110,7 +110,7 @@ class PlayOrderTest {
         repeat(3) { queue.removeAt(1) }
         queue.addAll(3, some)
         assertEquals(expected, whole)
-        order = order.removed(1, 3)
+        order = order.removed(1, 3, current = 0)
         expected = expected.filter { it != queue[1] && it != queue[2] }
         repeat(2) { queue.removeAt(1) }
         check()
@@ -122,24 +122,57 @@ class PlayOrderTest {
     fun whatIsPutBackPlaysWhenItWouldHave() {
         val before = whole
         val out = listOf(9, 7, 3, 0).map { at ->
-            order = order.removed(at, at + 1)
+            // The third one of them is playing.
+            order = order.removed(at, at + 1, current = minOf(3, queue.lastIndex))
             at to queue.removeAt(at)
         }
         // Songs at the end change nothing about that.
         order = order.added(queue.size, 1)
         queue += 'x'
         for ((at, song) in out.asReversed()) {
-            order = order.putBack(at)
+            order = order.putBack(at, 1, current = order.first)
             queue.add(at, song)
             check()
         }
         assertEquals(before + "x", whole)
     }
 
+    /** Whatever happened while it was out. A song that had its turn gets no other, unless the order is a new one. */
+    @Test
+    fun whatIsPutBackIsStillToComeIfItWas() {
+        val meanwhile: Map<String, (playing: Int) -> Int> = mapOf(
+            "nothing" to { it },
+            "the next song" to { order.after(it).takeIf { next -> next >= 0 } ?: it },
+            "another one chosen" to { playing -> order.last.also { order = order.withNext(it, playing) } },
+            "the first one chosen" to { playing -> order.first.also { order = order.withNext(it, playing) } },
+            "another one added as next to the last of the list" to { playing ->
+                if (playing == queue.lastIndex) order = order.addedNext(queue.size, 1).also { queue += 'x' }
+                playing
+            },
+            "a new order" to { playing -> playing.also { order = PlayOrder.shuffled(queue.size, playing, Random(8)) } },
+        )
+        for ((how, happens) in meanwhile) for (turn in 0..9) for (at in 0..9) {
+            queue.clear()
+            queue += 'a'..'j'
+            order = PlayOrder.shuffled(10, first = 3, Random(7))
+            var playing = queue[whole.map(queue::indexOf)[turn]]
+            val song = queue[at]
+            if (song == playing) continue
+            val toCome = song in after(playing)
+            order = order.removed(at, at + 1, queue.indexOf(playing))
+            queue.removeAt(at)
+            playing = queue[happens(queue.indexOf(playing))]
+            order = order.putBack(at, 1, queue.indexOf(playing))
+            queue.add(at, song)
+            check()
+            assertEquals("$how: $song, playing $playing, in $whole", toCome || how == "a new order", song in after(playing))
+        }
+    }
+
     @Test
     fun aSongThatWasNotRemovedIsAddedAfterTheOneBeforeIt() {
         val before = after('d')
-        order = order.putBack(4)
+        order = order.putBack(4, 1, current = 3)
         queue.add(4, 'x')
         check()
         assertEquals("x$before", after('d'))

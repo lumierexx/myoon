@@ -93,6 +93,7 @@ class QueueStoreTest {
         val tracks = listOf(track("a"), track("b"))
         suspend fun at(index: Int, positionMs: Long, songs: List<Track> = tracks): Pair<Long, Boolean> {
             store.save(songs, index, positionMs)
+            db.openHelper.writableDatabase.execSQL("DELETE FROM settings WHERE `key` = 'queue.ended'")
             return store.load()!!.let { it.positionMs to it.ended }
         }
         assertEquals(0L to true, at(1, 200_000))
@@ -102,6 +103,15 @@ class QueueStoreTest {
         assertEquals("another song follows", 200_000L to false, at(0, 200_000))
         assertEquals("of unknown length", 200_000L to false, at(1, 200_000, listOf(track("a", durationMs = null), track("b", durationMs = null))))
         assertEquals("very short", 400L to false, at(0, 400, listOf(track("a", durationMs = 900))))
+    }
+
+    /** Paused there. Shuffled or repeated, another song comes after it. */
+    @Test
+    fun theLastMomentOfTheLastSongIsNotItsEnd() = runTest {
+        store.save(listOf(track("a"), track("b")), 1, 199_500)
+        assertEquals(199_500L to false, store.load()!!.run { positionMs to ended })
+        store.savePosition(1, 200_000)
+        assertEquals(200_000L to false, store.load()!!.run { positionMs to ended })
     }
 
     @Test

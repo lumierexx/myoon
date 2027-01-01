@@ -169,7 +169,10 @@ class PlaybackService : MediaLibraryService() {
                 if (error != null) scheduleResumeCheck() else resumeCheck?.cancel()
                 // Refused while it was loaded ahead, and the connection is another one by now.
                 if (reason == Reason.REFUSED) scope.launch(Dispatchers.Main) { maybeResume() }
-                if (error != null) passOver(error)
+                if (error != null) {
+                    stoppedAt = SystemClock.elapsedRealtime()
+                    passOver(error)
+                }
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -229,8 +232,10 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState != Player.STATE_ENDED) return
+                stoppedAt = SystemClock.elapsedRealtime()
                 // Also when it was moved there while paused.
-                if (playbackState == Player.STATE_ENDED) savePosition()
+                savePosition()
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -314,6 +319,9 @@ class PlaybackService : MediaLibraryService() {
         val track = item.toTrack()
         appGraph.nowPlaying.publish(NowPlayingState(track.title, track.artist, track.artworkUrl, playing = exo.isActive && !stopping, track.id.value))
     }
+
+    /** When the music last stopped by itself: at the end of the queue, or at a song that cannot be played. */
+    private var stoppedAt = 0L
 
     /** Songs passed over since the last one that played, and the place in the list the last of them led to. */
     private var passedOver = 0
@@ -682,9 +690,15 @@ class PlaybackService : MediaLibraryService() {
             val more = withContext(Dispatchers.IO) { runCatching { autoDj.refill(artists) }.getOrDefault(emptyList()) }
             // Only the station that asked: "Ganti" or a new one meanwhile leaves these out.
             if (more.isNotEmpty() && autoDj.sessionId == station) {
+                // Whether the music stopped for want of them, and not long ago. A song the person added waits for a
+                // press, and these wait with it.
+                val awaited = songsLeft() == 0 && SystemClock.elapsedRealtime() - stoppedAt <= NetworkResume.DEFAULT_WINDOW_MS
                 queue.addMediaItems(more.map { it.toMediaItem() })
-                // They came after the end, while nobody had paused.
-                if (queue.ended && exo.playWhenReady) queue.play()
+                // Unless somebody paused.
+                if (awaited && exo.playWhenReady) {
+                    if (queue.ended) queue.play()
+                    exo.playerError?.let(::passOver)
+                }
             }
         }.also { it.invokeOnCompletion { scope.launch { if (autoDj.sessionId != station) maybeRefillAutoDj() } } }
     }
