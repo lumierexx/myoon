@@ -35,7 +35,7 @@ class QueueStore(private val db: MyoonDatabase) {
 
     /**
      * Null when nothing was saved. The index is clamped to the restored list. Up to 1.2.1 the end of the last song was
-     * stored like any other position, and playing on from there ends at once.
+     * stored like any other position, and playing on from there ends at once. Since then it is stored as the end.
      */
     suspend fun load(): SavedQueue? {
         val tracks = queue.queueTracks().map { it.toTrack() }
@@ -43,8 +43,10 @@ class QueueStore(private val db: MyoonDatabase) {
         val index = prefs.settingNow(KEY_INDEX)?.toIntOrNull()?.coerceIn(tracks.indices) ?: 0
         val position = prefs.settingNow(KEY_POSITION)?.toLongOrNull()?.coerceAtLeast(0) ?: 0L
         val length = tracks[index].durationMs
-        val over = index == tracks.lastIndex && length != null && position >= maxOf(length - LAST_MOMENT_MS, length / 2)
-        val ended = over || prefs.settingNow(KEY_ENDED) == "1"
+        val ended = when (val stored = prefs.settingNow(KEY_ENDED)) {
+            null -> index == tracks.lastIndex && length != null && position >= maxOf(length - LAST_MOMENT_MS, length / 2)
+            else -> stored == "1"
+        }
         return SavedQueue(tracks, index, if (ended) 0L else position, ended)
     }
 

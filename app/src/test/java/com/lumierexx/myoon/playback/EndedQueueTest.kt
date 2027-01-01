@@ -76,6 +76,8 @@ class EndedQueueTest {
     private val queue get() = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId }
     private fun saved() = runBlocking { graph.queueStore.load() }
 
+    private fun storedPosition() = runBlocking { graph.database.prefs().settingNow("queue.position_ms") }
+
     private fun playToTheEnd(from: Int = songs.lastIndex) {
         screen.playTracks(songs, from)
         real.waitFor("it plays") { current == songs[from].id.value && player.isPlaying }
@@ -259,30 +261,97 @@ class EndedQueueTest {
         assertTrue("${player.currentPosition}", player.currentPosition in MINUTE / 2..MINUTE / 2 + 5_000)
     }
 
-    /** More songs came too late, because the internet was gone. The music goes on by itself, unless it was paused. */
+    /** Paused in its last moment, and "Ulangi semua": another song comes after it. */
+    @Test
+    fun theLastMomentOfTheLastSongIsNotTheEnd() {
+        screen.playTracks(songs, 2)
+        real.waitFor("it plays") { current == "c" && player.isPlaying }
+        screen.cycleRepeat()
+        real.waitFor("repeated") { player.repeatMode == Player.REPEAT_MODE_ALL }
+        screen.togglePlay()
+        real.waitFor("paused") { !player.playWhenReady && !screen.state.value.showsPause }
+        screen.seekTo(MINUTE - 500)
+        real.waitFor("moved and stored") { player.playbackState == Player.STATE_READY && storedPosition() == "${MINUTE - 500}" }
+        reopen()
+        screen.togglePlay()
+        assertPlays("a")
+    }
+
+    /** The queue of a station ran out, because the internet was gone. */
+    private fun stationRunsOut() {
+        graph.database.openHelper.writableDatabase.execSQL("DELETE FROM related_fetches")
+        graph.database.openHelper.writableDatabase.execSQL("DELETE FROM related_tracks")
+        offline = true
+        playToTheEnd()
+        graph.autoDj.start(songs[0], null, songs)
+        graph.autoDj.askAgain()
+        nothingStarts()
+        assertEquals(3, queue.size)
+    }
+
+    /** More songs came too late. The music goes on by itself, unless it was paused, or has been over for long. */
     @Test
     fun songsOfAutoDjGoOnByThemselves() {
-        for (paused in listOf(false, true)) {
-            graph.database.openHelper.writableDatabase.execSQL("DELETE FROM related_fetches")
-            graph.database.openHelper.writableDatabase.execSQL("DELETE FROM related_tracks")
-            offline = true
-            playToTheEnd()
-            graph.autoDj.start(songs[0], null, songs)
-            graph.autoDj.askAgain()
-            nothingStarts()
-            assertEquals(3, queue.size)
-            if (paused) player.pause()
+        val cases: Map<String, Pair<Boolean, () -> Unit>> = mapOf(
+            "soon" to (true to { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(9)) }),
+            "paused" to (false to { player.pause() }),
+            "late" to (false to { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10)) }),
+        )
+        for ((how, case) in cases) {
+            val (byThemselves, meanwhile) = case
+            stationRunsOut()
+            meanwhile()
             offline = false
             graph.autoDj.askAgain()
             real.waitFor("more songs") { queue.size > 3 }
             val first = queue[3]
-            if (paused) {
+            if (!byThemselves) {
                 nothingStarts()
                 screen.togglePlay()
             }
-            assertPlays(first, "paused: $paused")
+            assertPlays(first, how)
             graph.autoDj.stop()
         }
+    }
+
+    /** A song added after the end waits for a press, also if it makes Auto-DJ look for more. */
+    @Test
+    fun whatIsAddedToAStationThatRanOutWaitsToo() {
+        val ways: Map<String, () -> Unit> = mapOf("at the end" to { screen.enqueue(song("x")) }, "next" to { screen.playNext(song("x")) })
+        for ((where, add) in ways) {
+            stationRunsOut()
+            offline = false
+            add()
+            real.waitFor("$where: more songs") { queue.size > 4 }
+            nothingStarts()
+            assertEquals(where, "x", queue[3])
+            screen.togglePlay()
+            assertPlays("x", where)
+            graph.autoDj.stop()
+        }
+    }
+
+    /** "Lanjutkan Mendengarkan" of the song that is only paused: what is loaded of it stays. */
+    @Test
+    fun theCardOfAPausedSongDoesNotMoveIt() {
+        screen.playTracks(songs, 1)
+        real.waitFor("it plays") { current == "b" && player.isPlaying }
+        screen.seekTo(MINUTE / 2)
+        real.waitFor("there") { player.isPlaying && player.currentPosition >= MINUTE / 2 }
+        screen.togglePlay()
+        real.waitFor("paused") { !player.isPlaying && !screen.state.value.showsPause }
+        val at = player.currentPosition
+        val seeks = mutableListOf<Long>()
+        player.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                seeks += newPosition.positionMs
+            }
+        })
+        screen.resume(songs, 1, 5_000)
+        real.waitFor("it plays again") { player.isPlaying }
+        assertEquals("moved", emptyList<Long>(), seeks)
+        assertEquals("b", current)
+        assertTrue("${player.currentPosition} after $at", player.currentPosition in at..at + 5_000)
     }
 
     /** "Lanjutkan Mendengarkan": its card stays in Beranda after the song is over. */

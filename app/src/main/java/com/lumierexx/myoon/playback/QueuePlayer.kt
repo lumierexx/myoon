@@ -99,7 +99,7 @@ class QueuePlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
         override fun getLastIndex() = songs.last
         override fun cloneAndInsert(insertionIndex: Int, insertionCount: Int) = Shuffled(songs.adding(insertionIndex, insertionCount))
         override fun cloneAndMove(indexFrom: Int, indexToExclusive: Int, newIndexFrom: Int) = Shuffled(songs.moved(indexFrom, indexToExclusive, newIndexFrom))
-        override fun cloneAndRemove(indexFrom: Int, indexToExclusive: Int) = Shuffled(songs.removed(indexFrom, indexToExclusive))
+        override fun cloneAndRemove(indexFrom: Int, indexToExclusive: Int) = Shuffled(songs.removed(indexFrom, indexToExclusive, exo.currentMediaItemIndex))
         // A new queue: the song it starts with is the first, or some would never play.
         override fun cloneAndSet(insertionCount: Int, startIndex: Int) = Shuffled(PlayOrder.shuffled(insertionCount, startIndex))
         override fun cloneAndClear() = Shuffled(PlayOrder.shuffled(0))
@@ -121,7 +121,8 @@ class QueuePlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
     }
 
     /** Only "Urungkan" names a place. What is added without one goes to the end, in the shuffled order too. */
-    override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) = add(PlayOrder::putBack) { super.addMediaItems(index, mediaItems) }
+    override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) =
+        add({ at, count -> putBack(at, count, exo.currentMediaItemIndex) }) { super.addMediaItems(index, mediaItems) }
 
     private inline fun add(noinline how: PlayOrder.(at: Int, count: Int) -> PlayOrder, block: () -> Unit) {
         adding = how

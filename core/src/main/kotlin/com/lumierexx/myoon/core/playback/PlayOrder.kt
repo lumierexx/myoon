@@ -13,7 +13,8 @@ class PlayOrder private constructor(
     /** Songs taken out one by one, the latest last, for [putBack]. */
     private val gone: List<Gone>,
 ) {
-    private class Gone(val song: Int, val turn: Int)
+    /** [toCome]: it had not had its turn yet. */
+    private class Gone(val song: Int, val turn: Int, val toCome: Boolean)
 
     /** When each song plays. */
     private val turns = IntArray(songs.size).also { for (turn in songs.indices) it[songs[turn]] = turn }
@@ -31,18 +32,31 @@ class PlayOrder private constructor(
         if (at == size) PlayOrder(songs + IntArray(count) { at + it }, gone) else addedNext(at, count)
 
     /** [count] songs put into the list at [at], to play right after the one before them there. */
-    fun addedNext(at: Int, count: Int): PlayOrder = inserted(at, count, if (at == 0) 0 else turns[at - 1] + 1, emptyList())
+    fun addedNext(at: Int, count: Int): PlayOrder = inserted(at, count, afterTheOneBefore(at), if (at == size) gone else emptyList())
 
-    /** The song last taken out is back at [at]: it plays when it would have. Any other one plays as [added]. */
-    fun putBack(at: Int, count: Int = 1): PlayOrder {
-        val back = gone.lastOrNull()?.takeIf { it.song == at && count == 1 } ?: return added(at, count)
-        return inserted(at, 1, back.turn, gone.dropLast(1))
+    private fun afterTheOneBefore(at: Int): Int = if (at == 0) 0 else turns[at - 1] + 1
+
+    /**
+     * The song last taken out is back at [at] and plays when it would have. If its turn came and went while it was
+     * out, it plays right after [current], the song playing. Any other one plays as [added], but after [current] too.
+     */
+    fun putBack(at: Int, count: Int, current: Int): PlayOrder {
+        val back = gone.lastOrNull()?.takeIf { it.song == at && count == 1 }
+        val now = turns.getOrElse(current) { NONE }
+        val turn = when {
+            back == null -> (if (at == size) size else afterTheOneBefore(at)).coerceAtLeast(now + 1)
+            back.toCome -> back.turn.coerceAtLeast(now + 1)
+            else -> back.turn
+        }
+        return inserted(at, count, turn, if (back == null) emptyList() else gone.dropLast(1))
     }
 
-    fun removed(from: Int, until: Int): PlayOrder {
+    /** [current] is the song playing, as in [putBack]. */
+    fun removed(from: Int, until: Int, current: Int): PlayOrder {
         val count = until - from
         val left = songs.filter { it !in from until until }.map { if (it < from) it else it - count }
-        return PlayOrder(left.toIntArray(), if (count == 1) gone + Gone(from, turns[from]) else emptyList())
+        val one = Gone(from, turns[from], toCome = turns[from] > turns.getOrElse(current) { NONE })
+        return PlayOrder(left.toIntArray(), if (count == 1) gone + one else emptyList())
     }
 
     /** Moved within the list, to begin at [to] once they are out of it. When they play stays the same. */
@@ -62,7 +76,7 @@ class PlayOrder private constructor(
         if (song == current || after(current) == song) return this
         val others = songs.filter { it != song }.toMutableList()
         others.add(others.indexOf(current) + 1, song)
-        return PlayOrder(others.toIntArray(), emptyList())
+        return PlayOrder(others.toIntArray(), gone)
     }
 
     private fun inserted(at: Int, count: Int, turn: Int, gone: List<Gone>): PlayOrder {

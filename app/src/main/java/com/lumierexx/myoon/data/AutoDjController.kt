@@ -56,8 +56,8 @@ class AutoDjController(
 
     private val ids = java.util.concurrent.atomic.AtomicLong()
 
-    /** The build that is still wanted. */
-    private val builds = java.util.concurrent.atomic.AtomicLong()
+    /** Counts what was chosen to play, also outside Auto-DJ. A build is wanted as long as it is the last choice. */
+    private val choices = java.util.concurrent.atomic.AtomicLong()
 
     /** The running station, or null. */
     val sessionId: Long? get() = _state.value.session?.id
@@ -97,8 +97,8 @@ class AutoDjController(
         val avoid: Set<TrackId> = avoidTracks.mapTo(HashSet()) { it.id }
         // Another upload of a song from the previous station counts as the same song.
         val avoidSongs: Set<String> = (avoidTracks + base).mapTo(HashSet(), Mixer::songKey)
-        val build = builds.incrementAndGet()
-        fun dropped() = builds.get() != build
+        val build = choices.incrementAndGet()
+        fun dropped() = !isLastChoice(build)
         _state.update { it.copy(building = true, problem = null) }
         discover.askAgain()
         try {
@@ -146,11 +146,15 @@ class AutoDjController(
         }
     }
 
-    /** Something else was chosen to play: a station still being built is no longer wanted. */
-    fun letGo() {
-        builds.incrementAndGet()
+    /** Something else was chosen to play: a station still being built is no longer wanted. Returns its number for [isLastChoice]. */
+    fun letGo(): Long {
+        val choice = choices.incrementAndGet()
         _state.update { it.copy(building = false) }
+        return choice
     }
+
+    /** Whether nothing was chosen since, nor a station started. */
+    fun isLastChoice(choice: Long): Boolean = choices.get() == choice
 
     /** Marks [queue] (from [build]) as the running station. */
     fun start(base: Track, mood: Mood?, queue: List<Track>) {

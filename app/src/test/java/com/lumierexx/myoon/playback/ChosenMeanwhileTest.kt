@@ -59,6 +59,7 @@ class ChosenMeanwhileTest {
         override suspend fun related(id: TrackId): List<Track> {
             asked += id.value
             held[id.value]?.await()
+            if (id.value.startsWith("nothing")) return emptyList()
             return (1..3).map { song("${id.value}-$it").copy(artist = "Artis ${id.value}$it") }
         }
         override suspend fun resolve(id: TrackId) = ResolvedStream(id, server.address(id.value), null)
@@ -114,6 +115,12 @@ class ChosenMeanwhileTest {
         "one of the queue" to ("c" to { screen.playQueueItem(2) }),
         "the card in Beranda" to ("x" to { screen.resume(listOf(song("x")), 0, 5_000) }),
         "the card of the song that is loaded" to ("a" to { screen.resume(songs, 0, 5_000) }),
+        "\"Lanjutkan\" of what plays already" to ("a" to { scope.launch { screen.resumeLast() } }),
+        "\"Lanjutkan\"" to ("a" to {
+            screen.togglePlay()
+            real.waitFor("paused") { !player.isPlaying && !screen.state.value.showsPause }
+            scope.launch { screen.resumeLast() }
+        }),
         "a link" to ("l" to { scope.launch { screen.playLinked(TrackId("l")) } }),
     )
 
@@ -185,6 +192,33 @@ class ChosenMeanwhileTest {
             answer.complete(Unit)
             assertStays(expected, how)
             assertTrue("$how: nobody waits for it", opening.isCompleted)
+        }
+    }
+
+    /** Whichever of the two is there first, and also if nothing comes of the station. */
+    @Test
+    fun aLinkStillBeingReadGivesWayToAStation() {
+        for ((base, linkFirst) in listOf("late" to true, "early" to false, "nothing late" to true, "nothing early" to false)) {
+            screen.playTracks(songs, 0)
+            real.waitFor("it plays") { current == "a" && player.isPlaying }
+            val page = hold("link of $base")
+            val answer = hold(base)
+            val opening = scope.launch { screen.playLinked(TrackId("link of $base")) }
+            real.waitFor("it is asked for") { "link of $base" in asked }
+            startStation(base)
+            if (linkFirst) {
+                page.complete(Unit)
+                assertStays("a", base)
+                assertTrue("$base: the station is still being built", building)
+            }
+            answer.complete(Unit)
+            val expected = if (base.startsWith("nothing")) "a" else base
+            real.waitFor("$base: $expected plays, not $current") { !building && current == expected && player.isPlaying }
+            page.complete(Unit)
+            aWhile()
+            assertTrue("$base: nobody waits for the link", opening.isCompleted)
+            assertEquals(base, expected, current)
+            assertEquals(base, base.takeIf { it == expected }, graph.autoDj.state.value.session?.base?.id?.value)
         }
     }
 

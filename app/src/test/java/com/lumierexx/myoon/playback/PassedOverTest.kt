@@ -10,6 +10,7 @@ import com.lumierexx.myoon.appGraph
 import com.lumierexx.myoon.core.model.ResolvedStream
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
+import com.lumierexx.myoon.core.provider.CatalogException
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolveException
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
@@ -65,9 +66,16 @@ class PassedOverTest {
             .header("Content-Type", "application/json").body(body.toResponseBody()).build()
     }.build())
 
+    /** What Auto-DJ finds, and nothing while there is no internet. */
+    @Volatile private var offline = false
+
     private val catalog = object : CatalogProvider, StreamResolver {
         override suspend fun search(query: String) = emptyList<Track>()
         override suspend fun track(id: TrackId): Track? = null
+        override suspend fun related(id: TrackId): List<Track> {
+            if (offline) throw CatalogException(Reason.NETWORK, "offline")
+            return (1..8).map { song("more$it").copy(artist = "Artis $it") }
+        }
         override suspend fun resolve(id: TrackId): ResolvedStream {
             asked += id.value
             youTube[id.value]?.let { return provider(id.value, it).resolve(id) }
@@ -262,6 +270,93 @@ class PassedOverTest {
         screen.playTracks(songs.take(1), 0)
         assertStopsAt("a", Reason.UNAVAILABLE)
         assertEquals(1, asked.size)
+    }
+
+    /** A station whose last song cannot be played, before more of them came. */
+    private fun stationStopsAt(reason: Reason, vararg ids: String = arrayOf("b")) {
+        with(app.appGraph.database.openHelper.writableDatabase) {
+            execSQL("DELETE FROM related_fetches")
+            execSQL("DELETE FROM related_tracks")
+        }
+        offline = true
+        without(reason, *ids)
+        val queue = songs.takeWhile { it.id.value <= ids.last() }
+        screen.playTracks(queue, 0)
+        if ("a" !in ids) {
+            waitForPlaying("a")
+            screen.next()
+        }
+        assertStopsAt(ids.last(), reason, "$reason")
+        app.appGraph.autoDj.start(songs[0], null, queue)
+        offline = false
+    }
+
+    private fun moreSongsCome() {
+        val before = player.mediaItemCount
+        app.appGraph.autoDj.askAgain()
+        real.waitFor("more songs") { player.mediaItemCount >= before + 3 }
+    }
+
+    /** The music goes on then, as it does after a song that played to its end: not if that was long ago. */
+    @Test
+    fun theLastSongOfAStationIsPassedOverOnceMoreSongsCome() {
+        stationStopsAt(Reason.UNAVAILABLE)
+        moreSongsCome()
+        waitForPlaying(player.getMediaItemAt(2).mediaId, "soon")
+        assertEquals(said("b"), ShadowToast.getTextOfLatestToast())
+        assertEquals("asked for once", 1, asked.count { it == "b" })
+        app.appGraph.autoDj.stop()
+
+        stationStopsAt(Reason.UNAVAILABLE)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(10))
+        moreSongsCome()
+        assertStopsAt("b", Reason.UNAVAILABLE, "late")
+        assertEquals("nothing is asked for", listOf("b"), asked.dropWhile { it != "b" })
+        screen.togglePlay()
+        waitForPlaying(player.getMediaItemAt(2).mediaId, "one press")
+    }
+
+    /** The hard limit holds here too. */
+    @Test
+    fun moreSongsChangeNothingAboutARefusal() {
+        for (reason in listOf(Reason.BOT_CHECK, Reason.LOGIN_REQUIRED, Reason.REFUSED, Reason.UNKNOWN)) {
+            stationStopsAt(reason)
+            moreSongsCome()
+            assertStopsAt("b", reason, "$reason, and more songs")
+            assertEquals("$reason", listOf("b"), asked.dropWhile { it != "b" })
+            app.appGraph.autoDj.stop()
+        }
+    }
+
+    @Test
+    fun moreSongsChangeNothingAboutThreeInARow() {
+        stationStopsAt(Reason.UNAVAILABLE, "a", "b", "c", "d")
+        moreSongsCome()
+        assertStopsAt("d", Reason.UNAVAILABLE, "three in a row")
+        assertEquals(listOf("a", "b", "c", "d"), asked.toList())
+    }
+
+    /** What is added waits for a press, and does not ask again for the song that stopped the music. */
+    @Test
+    fun aSongAddedAfterTheLastOneStoppedWaits() {
+        val ways: Map<String, () -> Unit> = mapOf("at the end" to { screen.enqueue(song("x")) }, "next" to { screen.playNext(song("x")) })
+        for ((where, add) in ways) for (reason in listOf(Reason.UNAVAILABLE, Reason.BOT_CHECK, Reason.LOGIN_REQUIRED, Reason.REFUSED, Reason.UNKNOWN)) {
+            for (station in listOf(false, true)) {
+                val how = "$where, $reason, station: $station"
+                stationStopsAt(reason)
+                if (!station) app.appGraph.autoDj.stop()
+                ShadowToast.reset()
+                add()
+                real.waitFor("$how: added") { player.mediaItemCount >= if (station) 6 else 3 }
+                assertStopsAt("b", reason, how)
+                assertEquals("$how: nothing is asked for", listOf("b"), asked.dropWhile { it != "b" })
+                if (reason == Reason.UNAVAILABLE) {
+                    screen.togglePlay()
+                    waitForPlaying("x", how)
+                }
+                app.appGraph.autoDj.stop()
+            }
+        }
     }
 
     /** Nobody is listening: it says so when its turn comes, and stays. */
