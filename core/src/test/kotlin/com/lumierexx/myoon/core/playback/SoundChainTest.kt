@@ -82,6 +82,21 @@ class SoundChainTest {
     private fun tone(hz: Double, level: Double, frames: Int, rate: Int = 48_000, channels: Int = 1) =
         ShortArray(frames * channels) { (level * 32768 * sin(2 * PI * hz * (it / channels) / rate)).roundToInt().coerceIn(-32768, 32767).toShort() }
 
+    @Test
+    fun stereoMatchesTwoIndependentMonoChannels() {
+        val left = tone(79.0, 0.15, 5_000)
+        val right = tone(2_350.0, 0.26, 5_000)
+        val stereo = ShortArray(left.size * 2) { if (it % 2 == 0) left[it / 2] else right[it / 2] }
+        val expectedLeft = chain(channels = 1).play(left, rock, channels = 1)
+        val expectedRight = chain(channels = 1).play(right, rock, channels = 1)
+        val actual = chain().play(stereo, rock)
+        assertEquals(stereo.size, actual.size)
+        for (frame in left.indices) {
+            assertTrue("left frame $frame", abs(actual[2 * frame] - expectedLeft[frame]) <= 2)
+            assertTrue("right frame $frame", abs(actual[2 * frame + 1] - expectedRight[frame]) <= 2)
+        }
+    }
+
     /** A song made far too loud and cut off at both ends, as many are. */
     private fun clipped(frames: Int, channels: Int = 2): ShortArray {
         val random = Random(6)
@@ -189,6 +204,7 @@ class SoundChainTest {
             "bass down" to listOf(0 to plan(flat.copy(bass = 1000)), 24_000 to plan(flat)),
             "turned round half way" to listOf(0 to plan(flat), 24_000 to plan(raised), 24_700 to plan(flat), 25_111 to plan(raised)),
             "compare" to listOf(0 to plan(raised), 24_000 to SoundPlan.of(raised, 48_000, compare = true), 30_000 to plan(raised)),
+            "compare to off" to listOf(0 to SoundPlan.of(raised, 48_000, compare = true), 24_000 to plan(raised.copy(enabled = false))),
         )
         val song = tone(1_000.0, 0.2, 60_000)
         for ((name, plans) in changes) {
