@@ -112,6 +112,11 @@ Jarak dalam dp:
 - **Semua layar sudah nyata:** Auto-DJ masuk dock, sedangkan Lirik dibuka dari tiga baris lirik di Pemutar. Tab status di HTML Lirik hanya untuk review desain, karena status dipilih menurut data. Tombol Terjemahan disembunyikan.
 - **Koreksi pengguna (jangan dikembalikan):** dock mengikuti foto rujukan pengguna (kaca lebih transparan, kapsul lensa saat digeser, mengecil saat scroll), dan seluruh layar Pemutar. Tempat lirik di Pemutar selalu ada, termasuk saat lirik tidak tersedia.
 
+### Equalizer
+
+- Cahaya memakai sampul lagu. Kurva punya sepuluh pita berjarak satu oktaf. Chip preset menggeser kurva. Seret titik secara vertikal untuk mendengar perubahan dan lepas untuk menyimpan. Kendali −/+ mengubah pita terpilih sebesar 0,5 dB. Kustom lama yang tertimpa bisa diurungkan.
+- Pada layar mendatar, grafik ada di kiri dan kendali di kanan. TalkBack membaca tiap pita sebagai slider. Saat Equalizer mati, garis rata dan kontrol memakai teks sekunder. Mode Ringan menampilkan kurva tanpa cahaya bergerak.
+
 ## Widget
 
 Widget layar utama (disetujui pengguna 2026-12-27) memakai bahasa yang sama dengan Pemutar: cahaya dari sampul, lengkungan, dan satu tombol putih.

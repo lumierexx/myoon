@@ -147,7 +147,19 @@ class LocalPrefs(
 
     fun setEqEnabled(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_EQ_ON, if (on) "1" else "0")) }
 
-    fun setEqPreset(preset: EqPreset) = write { dao.putSetting(SettingEntity(KEY_EQ_PRESET, preset.key)) }
+    fun selectEqPreset(preset: EqPreset) = write {
+        db.withTransaction {
+            dao.putSetting(SettingEntity(KEY_EQ_ON, "1"))
+            dao.putSetting(SettingEntity(KEY_EQ_PRESET, preset.key))
+        }
+    }
+
+    fun restoreEqCurve(previous: EqSettings) = write {
+        db.withTransaction {
+            dao.putSetting(SettingEntity(KEY_EQ_CURVE, Eq.encode(curvePoints(previous.custom))))
+            dao.putSetting(SettingEntity(KEY_EQ_PRESET, previous.preset.key))
+        }
+    }
 
     /** Saves the custom band levels and selects the custom preset. */
     fun setEqCustom(levels: List<Int>) = write {

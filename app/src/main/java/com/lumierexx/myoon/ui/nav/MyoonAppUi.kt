@@ -932,10 +932,18 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     EqualizerScreen(
                         settings = eq,
                         onEnabled = prefs::setEqEnabled,
-                        onPreset = prefs::setEqPreset,
+                        onPreset = prefs::selectEqPreset,
                         onCustom = prefs::setEqCustom,
+                        onRestore = prefs::restoreEqCurve,
                         onBass = prefs::setEqBass,
                         onClose = { eqOpen = false },
+                        onPreview = tone::preview,
+                        onCompare = tone::compare,
+                        artworkUrl = state.current?.artworkUrl,
+                        playing = state.isPlaying,
+                        beat = beat,
+                        wave = wave,
+                        visible = eqOpen,
                     )
                 }
             }
