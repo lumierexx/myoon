@@ -88,7 +88,8 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
 
 ### Suara dan musik di perangkat (2026-12-20)
 
-- `SoundFx` (app) mengatur setiap pemutar yang terpasang: pemutar utama dan pemutar ekor crossfade. Isinya normalisasi volume (`Loudness` di `:core`; pengurangan lewat volume pemutar, penguatan maksimal +4 dB lewat `LoudnessEnhancer`), `Equalizer`, dan `BassBoost`. Crossfade hanya mengatur level fade, yang dikalikan dengan gain lagu.
+- `SoundFx` mengatur normalisasi volume untuk pemutar utama dan ekor crossfade. Lagu dikecilkan lewat volume pemutar dan dikuatkan maksimal +6 dB lewat `LoudnessEnhancer`. Level fade dikalikan dengan gain lagu.
+- Equalizer 10 pita dan penguat bass berjalan lewat `ToneProcessor` di jalur PCM 16-bit, satu processor per pemutar. `SoundChain` menangani preamp dan pembatas puncak. Saat efek mati dan transisinya selesai, byte audio disalin utuh. Jalur offload dan float tidak memakai efek ini. Equalizer sistem HP tetap bisa ikut memengaruhi suara. Setelan Kustom dari pita perangkat lama dipindahkan ke kurva baru di Room, dengan nilai lama tetap tersimpan untuk versi aplikasi sebelumnya.
 - Loudness lagu dibaca resolver dari `playerConfig.audioConfig.loudnessDb` pada respons pemutar yang sudah diambil NewPipe (field `playerResponse`, dijaga aturan R8). Lagu tanpa data tidak diubah.
 - **Bentuk suara dan bas (1.2 E).** `SoundPrints` membungkus `AudioSink` pemutar utama dan pemutar ekor crossfade, lalu membaca PCM yang lewat tanpa mengubahnya. Tidak perlu izin mikrofon, dan tidak ada yang dikirim ke mana pun.
   - `PcmEar` (`:core`) menghitung keras suara dan bas (di bawah 120 Hz) per 20 ms.

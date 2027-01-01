@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.ui.equalizer
 
-import android.content.Context
-import android.media.AudioManager
-import android.media.audiofx.Equalizer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,12 +33,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lumierexx.myoon.R
-import com.lumierexx.myoon.core.playback.Eq
+import com.lumierexx.myoon.core.playback.EqCurve
 import com.lumierexx.myoon.core.playback.EqPreset
 import com.lumierexx.myoon.core.playback.EqSettings
 import com.lumierexx.myoon.ui.components.BackHeader
 import com.lumierexx.myoon.ui.components.FilterChip
-import com.lumierexx.myoon.ui.components.StatePanel
 import com.lumierexx.myoon.ui.components.Symbols
 import com.lumierexx.myoon.ui.components.card
 import com.lumierexx.myoon.ui.library.ToggleRow
@@ -51,28 +46,7 @@ import com.lumierexx.myoon.ui.theme.MyoonType
 import com.lumierexx.myoon.ui.theme.Space
 import kotlin.math.roundToInt
 
-/** What this device's equalizer offers: band centres (Hz) and the level range (mB). */
-data class EqBands(val centersHz: List<Float>, val range: IntRange, val bassBoost: Boolean)
-
-/**
- * Reads the bands from a short-lived equalizer on a session of its own, so the one on
- * the player is left alone. Null when the device has no equalizer.
- */
-fun probeBands(context: Context): EqBands? = runCatching {
-    val session = context.getSystemService(AudioManager::class.java).generateAudioSessionId()
-    val e = Equalizer(0, session)
-    try {
-        val range = e.bandLevelRange.let { it[0].toInt()..it[1].toInt() }
-        val centers = (0 until e.numberOfBands).map { e.getCenterFreq(it.toShort()) / 1000f }
-        val bass = runCatching { android.media.audiofx.BassBoost(0, session).let { b -> b.strengthSupported.also { b.release() } } }.getOrDefault(false)
-        EqBands(centers, range, bass)
-    } finally {
-        e.release()
-    }
-}.getOrNull()?.takeIf { it.centersHz.isNotEmpty() }
-
-
-/** Equalizer: switch, presets, one slider per device band, bass boost. */
+/** Equalizer controls for the ten fixed frequency bands. */
 @Composable
 fun EqualizerScreen(
     settings: EqSettings,
@@ -83,8 +57,6 @@ fun EqualizerScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val bands = remember { probeBands(context) }
     Column(
         modifier
             .fillMaxSize()
@@ -96,43 +68,37 @@ fun EqualizerScreen(
     ) {
         BackHeader(stringResource(R.string.eq_title), onClose)
         Column(Modifier.padding(horizontal = Space.page), verticalArrangement = Arrangement.spacedBy(Space.xl)) {
-            if (bands == null) {
-                StatePanel(Symbols.Equalizer, stringResource(R.string.eq_unsupported_title), stringResource(R.string.eq_unsupported_body))
-            } else {
-                Card {
-                    ToggleRow(
-                        Symbols.Equalizer,
-                        stringResource(R.string.eq_title),
-                        stringResource(if (settings.enabled) R.string.eq_on else R.string.eq_off),
-                        settings.enabled,
-                        onEnabled,
-                    )
-                }
-                Column(Modifier.alpha(if (settings.enabled) 1f else 0.5f), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        EqPreset.entries.forEach { p ->
-                            FilterChip(stringResource(p.label), p == settings.preset) { if (settings.enabled) onPreset(p) }
-                        }
-                    }
-                    val levels = Eq.levels(settings, bands.centersHz, bands.range)
-                    Card(Modifier.padding(vertical = Space.sm)) {
-                        bands.centersHz.forEachIndexed { i, hz ->
-                            LevelSlider(
-                                label = frequencyLabel(hz),
-                                valueMb = levels[i],
-                                range = bands.range,
-                                enabled = settings.enabled,
-                            ) { mb -> onCustom(levels.toMutableList().also { it[i] = mb }) }
-                        }
-                    }
-                    if (bands.bassBoost) {
-                        Card(Modifier.padding(vertical = Space.sm)) {
-                            StrengthSlider(stringResource(R.string.eq_bass_boost), settings.bass, settings.enabled, onBass)
-                        }
-                    }
-                }
-                Text(stringResource(R.string.eq_headroom_note), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
+            Card {
+                ToggleRow(
+                    Symbols.Equalizer,
+                    stringResource(R.string.eq_title),
+                    stringResource(if (settings.enabled) R.string.eq_on else R.string.eq_off),
+                    settings.enabled,
+                    onEnabled,
+                )
             }
+            Column(Modifier.alpha(if (settings.enabled) 1f else 0.5f), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    EqPreset.entries.forEach { p ->
+                        FilterChip(stringResource(p.label), p == settings.preset) { if (settings.enabled) onPreset(p) }
+                    }
+                }
+                val levels = EqCurve.points(settings)
+                Card(Modifier.padding(vertical = Space.sm)) {
+                    EqCurve.CENTERS_HZ.forEachIndexed { i, hz ->
+                        LevelSlider(
+                            label = frequencyLabel(hz),
+                            valueMb = levels[i],
+                            range = -EqCurve.LIMIT_MB..EqCurve.LIMIT_MB,
+                            enabled = settings.enabled,
+                        ) { mb -> onCustom(levels.toMutableList().also { it[i] = mb }) }
+                    }
+                }
+                Card(Modifier.padding(vertical = Space.sm)) {
+                    StrengthSlider(stringResource(R.string.eq_bass_boost), settings.bass, settings.enabled, onBass)
+                }
+            }
+            Text(stringResource(R.string.eq_headroom_note), style = MyoonType.ArtistName, color = MyoonColors.TextSecondary)
         }
     }
 }

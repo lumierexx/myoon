@@ -21,12 +21,10 @@ class LoudnessTest {
     }
 
     @Test
-    fun cutIsVolumeBoostIsEnhancerAndHeadroomComesOff() {
+    fun cutIsVolumeAndBoostIsEnhancer() {
         val cut = Loudness.split(-6f)
         assertEquals(0.501f, cut.volume, 0.001f)
         assertEquals(0, cut.boostMb)
         assertEquals(Loudness.Split(1f, 300), Loudness.split(3f))
-        // A 4 dB equalizer band turns a 3 dB boost into a 1 dB cut.
-        assertEquals(0.891f, Loudness.split(3f, headroomDb = 4f).volume, 0.001f)
     }
 }

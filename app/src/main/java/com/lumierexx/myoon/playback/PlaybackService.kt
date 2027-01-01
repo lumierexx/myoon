@@ -123,7 +123,7 @@ class PlaybackService : MediaLibraryService() {
             prefs.dataSaver.value && graph.online.mobileData
         }
         val sources = DefaultMediaSourceFactory(tracks).setLoadErrorHandlingPolicy(retries)
-        val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true))
+        val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true, tone = graph.tone))
             .setMediaSourceFactory(sources)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -137,13 +137,14 @@ class PlaybackService : MediaLibraryService() {
             .build()
         exo = player
         queue = QueuePlayer(player)
-        val fx = SoundFx(normalize = { prefs.normalize.value }, eq = { prefs.eq.value })
+        val fx = SoundFx(normalize = { prefs.normalize.value })
         sound = fx
         fx.attach(player)
-        scope.launch { combine(prefs.normalize, prefs.eq) { a, b -> a to b }.collect { fx.refresh() } }
+        scope.launch { prefs.normalize.collect { fx.refresh() } }
+        scope.launch { prefs.eq.collect(graph.tone::set) }
         // "Coba lagi" on the Auto-DJ page: more songs for the running station.
         scope.launch { graph.autoDj.asked.collect { maybeRefillAutoDj() } }
-        crossfader = Crossfader(this, player, graph.soundPrints.renderers(this, beats = false), sources, scope, fx) {
+        crossfader = Crossfader(this, player, graph.soundPrints.renderers(this, beats = false, tone = graph.tone), sources, scope, fx) {
             Crossfader.Settings(
                 enabled = prefs.crossfade.value,
                 inCollections = prefs.crossfadeCollections.value,
