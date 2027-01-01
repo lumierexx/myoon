@@ -46,6 +46,7 @@ import com.lumierexx.myoon.core.playback.NetworkResume
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.data.AutoDjProblem
 import com.lumierexx.myoon.data.PlayModes
+import com.lumierexx.myoon.data.QueueStore
 import com.lumierexx.myoon.data.SavedQueue
 import com.lumierexx.myoon.kind
 import com.lumierexx.myoon.widget.NowPlayingState
@@ -219,6 +220,11 @@ class PlaybackService : MediaLibraryService() {
                 maybeRefillAutoDj()
             }
 
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                // Also when it was moved there while paused.
+                if (playbackState == Player.STATE_ENDED) savePosition()
+            }
+
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 if (!playWhenReady) {
                     networkResume.onUserPaused()
@@ -279,6 +285,8 @@ class PlaybackService : MediaLibraryService() {
             if (saved != null && exo.mediaItemCount == 0) {
                 exo.setMediaItems(saved.tracks.map(Track::toMediaItem), saved.index, saved.positionMs)
                 exo.playWhenReady = false
+                // Shuffled, the others come after it again.
+                queue.ended = saved.ended && !exo.shuffleModeEnabled
                 // Continuing it is the same listen, already in the history.
                 if (saved.positionMs > 0) recordedItemId = saved.tracks.getOrNull(saved.index)?.id?.value
                 Log.i(TAG, "queue restored: ${saved.tracks.size} items, index=${saved.index}, position=${saved.positionMs}")
@@ -302,18 +310,21 @@ class PlaybackService : MediaLibraryService() {
     private fun saveQueue() {
         if (restoring && exo.mediaItemCount == 0) return
         val tracks = List(exo.mediaItemCount) { exo.getMediaItemAt(it).toTrack() }
-        val index = exo.currentMediaItemIndex
-        val position = exo.currentPosition
-        val store = appGraph.queueStore
-        dbWrites.trySend { store.save(tracks, index, position) }
+        savePlace { store, index, position, ended -> store.save(tracks, index, position, ended) }
     }
 
     private fun savePosition() {
-        if (exo.mediaItemCount == 0) return
-        val index = exo.currentMediaItemIndex
-        val position = exo.currentPosition
+        if (exo.mediaItemCount > 0) savePlace(QueueStore::savePosition)
+    }
+
+    /** Where the next press of play goes on. After the end that is the song's beginning, or what was added since. */
+    private fun savePlace(save: suspend (store: QueueStore, index: Int, positionMs: Long, ended: Boolean) -> Unit) {
+        val added = queue.addedSince
+        val ended = queue.ended && added == C.INDEX_UNSET
+        val index = if (added == C.INDEX_UNSET) exo.currentMediaItemIndex else added
+        val position = if (queue.ended) 0L else exo.currentPosition
         val store = appGraph.queueStore
-        dbWrites.trySend { store.savePosition(index, position) }
+        dbWrites.trySend { save(store, index, position, ended) }
     }
 
     /** Adds the song that just started playing to the history, once per start (pause/resume does not count). */
@@ -542,8 +553,12 @@ class PlaybackService : MediaLibraryService() {
          * This stops apps that say who they are. Android believes one that claims to be the system, and sends the
          * keys of any app here while Myōon is closed; only Android could change that.
          */
-        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean =
-            !apps.has(controllerInfo.uid, controllerInfo.packageName)
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
+            if (!apps.has(controllerInfo.uid, controllerInfo.packageName)) return true
+            // After the end there is nothing to pause. Media3 would do so first, and play only at the second press.
+            if (session.player.playbackState == Player.STATE_ENDED && OutsideIntent.isPlayPause(intent)) session.player.pause()
+            return false
+        }
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -628,7 +643,11 @@ class PlaybackService : MediaLibraryService() {
         autoDjJob = scope.launch {
             val more = withContext(Dispatchers.IO) { runCatching { autoDj.refill(artists) }.getOrDefault(emptyList()) }
             // Only the station that asked: "Ganti" or a new one meanwhile leaves these out.
-            if (more.isNotEmpty() && autoDj.sessionId == station) queue.addMediaItems(more.map { it.toMediaItem() })
+            if (more.isNotEmpty() && autoDj.sessionId == station) {
+                queue.addMediaItems(more.map { it.toMediaItem() })
+                // They came after the end, while nobody had paused.
+                if (queue.ended && exo.playWhenReady) queue.play()
+            }
         }.also { it.invokeOnCompletion { scope.launch { if (autoDj.sessionId != station) maybeRefillAutoDj() } } }
     }
 

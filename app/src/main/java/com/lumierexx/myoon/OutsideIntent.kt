@@ -34,10 +34,15 @@ internal object OutsideIntent {
     }
 
     /** Whether a service was started by "play" on a headset. */
-    fun isPlay(start: Intent): Boolean = start.action == Intent.ACTION_MEDIA_BUTTON && read(start) {
+    fun isPlay(start: Intent): Boolean = start.action == Intent.ACTION_MEDIA_BUTTON && keyIn(start) in PLAY_KEYS
+
+    /** Whether [button] is the one key for both play and pause. */
+    fun isPlayPause(button: Intent): Boolean = keyIn(button).let { it in PLAY_KEYS && it != KeyEvent.KEYCODE_MEDIA_PLAY }
+
+    private fun keyIn(button: Intent): Int? = read(button) {
         @Suppress("DEPRECATION")
         getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)?.takeIf { it.action == KeyEvent.ACTION_DOWN }?.keyCode
-    } in PLAY_KEYS
+    }
 
     private fun <T> read(intent: Intent, block: Intent.() -> T?): T? = runCatching {
         intent.setExtrasClassLoader(AndroidTypes)

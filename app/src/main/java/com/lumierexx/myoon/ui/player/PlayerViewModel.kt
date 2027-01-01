@@ -228,6 +228,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /** Continues [tracks] at [index] from [positionMs]; just plays when that song is already loaded. */
     fun resume(tracks: List<Track>, index: Int, positionMs: Long) = withController { c ->
         if (c.currentMediaItem?.mediaId == tracks[index].id.value) {
+            val over = c.playbackState == Player.STATE_ENDED
+            // This song, said outright: after the end, play alone goes on with what was added since.
+            if (over || !c.playWhenReady) c.seekTo(c.currentMediaItemIndex, if (over) positionMs else c.currentPosition)
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
             c.play()
         } else {
