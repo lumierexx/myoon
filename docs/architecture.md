@@ -70,6 +70,10 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - Antrean baru dimulai dari lagu yang dipilih, dan menyalakan acak membuat urutan baru dengan lagu sekarang di depan. Jadi semua lagu lain masih akan diputar. Lagu yang diketuk di halaman antrean dipindah ke giliran berikutnya, dan yang terlewati tetap kebagian.
   - "Putar berikutnya" dikirim sebagai perintah sendiri (`SessionContract.PLAY_NEXT`), karena tempat di daftar saja tidak cukup: kalau yang diputar lagu terakhir di daftar, itu sama dengan "Tambah ke antrean". Yang ditambahkan di akhir daftar diputar paling akhir.
   - Menghapus atau menggeser lagu tidak mengubah giliran lagu lain. "Urungkan" mengembalikan giliran lagunya juga.
+- **Lagu yang sudah tidak ada dilewati (1.3).** Berlaku untuk alasan `UNAVAILABLE` dan `NOT_FOUND`, dan untuk file di HP yang hilang selama izin musik diberikan. Pesannya toast singkat dengan judul lagunya.
+  - Paling banyak 3 lagu berturut-turut (`MAX_PASSED_OVER`), karena tiap lagu bertanya ke YouTube. Hitungannya mulai lagi setelah ada lagu yang berbunyi atau pengguna pindah lagu. Lagu terakhir, dan lagu yang gagal saat dijeda, tetap menampilkan pesannya.
+  - Permintaan login, verifikasi bot, penolakan (403, 429), jaringan putus, dan alasan yang tidak diketahui tidak pernah dilewati.
+  - YouTube menjawab dalam bahasa aplikasi, sedangkan extractor hanya mengenali kalimat Inggris. Jadi `failureReason` membaca sendiri status dan kalimatnya. Apa pun yang mungkin permintaan login, verifikasi bot, atau "coba lagi nanti" dianggap begitu, bukan "tidak tersedia".
 - **Lanjut otomatis setelah jaringan putus (tahap 4).**
   - Aturannya di `NetworkResume` (`:core`, dites di JVM). Yang berlaku hanya kegagalan jaringan, yaitu alasan provider `NETWORK` atau kode error IO jaringan/timeout ExoPlayer. Lagu yang ditolak (HTTP 403) dicoba satu kali di sambungan lain. Verifikasi bot, perlu login, dan lagu tidak tersedia tidak pernah dicoba ulang.
   - Hanya jika `playWhenReady` masih true. Jeda dari pengguna, audio focus, atau headset membatalkannya.
