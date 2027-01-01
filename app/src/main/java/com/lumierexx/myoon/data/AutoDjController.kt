@@ -56,6 +56,9 @@ class AutoDjController(
 
     private val ids = java.util.concurrent.atomic.AtomicLong()
 
+    /** Counts what was chosen to play, also outside Auto-DJ. A build is wanted as long as it is the last choice. */
+    private val choices = java.util.concurrent.atomic.AtomicLong()
+
     /** The running station, or null. */
     val sessionId: Long? get() = _state.value.session?.id
 
@@ -87,18 +90,22 @@ class AutoDjController(
 
     /**
      * The opening queue of a station: [base] then a batch of related songs. [avoid]
-     * leaves out songs of the previous station ("Ganti"). Null when nothing fits.
+     * leaves out songs of the previous station ("Ganti"). Null when nothing fits, or after
+     * [letGo]: then nothing more is asked for it.
      */
     suspend fun build(base: Track, mood: Mood?, avoidTracks: List<Track> = emptyList()): List<Track>? {
         val avoid: Set<TrackId> = avoidTracks.mapTo(HashSet()) { it.id }
         // Another upload of a song from the previous station counts as the same song.
         val avoidSongs: Set<String> = (avoidTracks + base).mapTo(HashSet(), Mixer::songKey)
+        val build = choices.incrementAndGet()
+        fun dropped() = !isLastChoice(build)
         _state.update { it.copy(building = true, problem = null) }
         discover.askAgain()
         try {
             val allowed = allowed(base)
             var related = allowed(discover.related(base.id))
             var picks = AutoDj.pick(listOf(related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
+            if (dropped()) return null
             if (picks.size < AutoDj.BATCH / 2 && avoid.isNotEmpty()) {
                 // "Ganti" used up the cached list: ask for a fresh one once.
                 related = allowed(discover.related(base.id, force = true))
@@ -107,6 +114,7 @@ class AutoDjController(
             // Too few songs that belong with the base (its artist or title style): search for
             // more of that style by the base artist; unrelated songs then go to the back.
             if (picks.count { AutoDj.relevance(base, it) > 0 } < AutoDj.BATCH / 2) {
+                if (dropped()) return null
                 val styled = runCatching { styleSearch(base) }.getOrDefault(emptyList()).let(allowed)
                 if (styled.isNotEmpty()) {
                     picks = AutoDj.pick(listOf(styled, related), mood, avoid + base.id, listOf(base.artist), seenSongs = avoidSongs, base = base)
@@ -115,23 +123,38 @@ class AutoDjController(
             }
             if (picks.isNotEmpty() && picks.size < AutoDj.BATCH) {
                 // A short list: widen with the related songs of the first picks.
-                val more = picks.take(2).map { allowed(discover.related(it.id)) }
+                val more = picks.take(2).map {
+                    if (dropped()) return null
+                    allowed(discover.related(it.id))
+                }
                 val extra = AutoDj.pick(
                     more, mood, avoid + base.id + picks.map { it.id }, listOf(base.artist) + picks.map(Mixer::artistOf),
                     AutoDj.BATCH - picks.size, seenSongs = avoidSongs + picks.map(Mixer::songKey), base = base,
                 )
                 picks = picks + extra
             }
+            if (dropped()) return null
             picks = picks + fill(base, mood, avoid + base.id, listOf(base.artist), picks, avoidSongs)
+            if (dropped()) return null
             if (picks.isEmpty()) {
                 _state.update { it.copy(problem = problem()) }
                 return null
             }
             return listOf(base) + picks
         } finally {
-            _state.update { it.copy(building = false) }
+            if (!dropped()) _state.update { it.copy(building = false) }
         }
     }
+
+    /** Something else was chosen to play: a station still being built is no longer wanted. Returns its number for [isLastChoice]. */
+    fun letGo(): Long {
+        val choice = choices.incrementAndGet()
+        _state.update { it.copy(building = false) }
+        return choice
+    }
+
+    /** Whether nothing was chosen since, nor a station started. */
+    fun isLastChoice(choice: Long): Boolean = choices.get() == choice
 
     /** Marks [queue] (from [build]) as the running station. */
     fun start(base: Track, mood: Mood?, queue: List<Track>) {
@@ -139,8 +162,9 @@ class AutoDjController(
         _state.value = AutoDjState(session = AutoDjSession(base, mood, queue, ids.incrementAndGet()))
     }
 
-    /** A manual play replaced the queue: the station ends (its songs stay in the queue). */
+    /** A manual play replaced the queue: the station ends (its songs stay in the queue), also one still being built. */
     fun stop() {
+        letGo()
         if (_state.value.session != null) Log.i(TAG, "station stop")
         _state.update { it.copy(session = null, problem = null) }
     }

@@ -984,3 +984,11 @@ Fitur dan polesan 1.2 dikunci di alpha21. Bagian ini hanya penggabungan, pemerik
 - **Batasnya:** sampul dan lirik hanya memakai tanda setiap 45 detik. Sesudah HP tidur, yang pertama diminta masih bisa menunggu sambungan lama di Wi-Fi seperti itu.
 - **Belum diuji:** HP atau versi Android lain, dan kembali ke aplikasi sesudah HP tidur di Wi-Fi seperti itu.
 - **Terbit** pada 29 Desember 2026 sebagai pre-release `v1.2.1-beta`, dengan tag di `e907aa7`. APK, arsip sumber, dan `SHA256SUMS` diunduh ulang tanpa login dan sama persis dengan yang dibuat di laptop. README di GitHub dibuka di browser: semua gambar tampil dan animasinya bergerak.
+
+## 2027-01-01: kandidat 1.2.2-beta (146)
+
+- **Pemutaran:** Acak memberi giliran ke semua lagu. Acak dan Ulangi diingat, dan antrean yang habis lanjut dengan satu ketukan. Lagu yang dipastikan sudah tidak tersedia dilewati paling banyak tiga berturut-turut. Alasan yang belum jelas menghentikan pemutaran dengan pesan.
+- **Auto-DJ:** stasiun yang dipilih belakangan menang atas tautan yang masih dibaca. Isi ulang otomatis yang datang sesudah antrean berhenti boleh langsung berbunyi hanya selama 10 menit pertama dan jika pengguna belum menjeda atau menambah lagu sendiri.
+- **Kembali:** satu tekan menutup lapisan teratas. Tes aplikasi memeriksa Profil → Equalizer, Profil → masuk akun, dan Pemutar → Equalizer. Tes logika memeriksa setiap pasangan lapisan.
+- **Verifikasi laptop:** 752 tes lulus, 5 tes jaringan dilewati, 0 gagal. Lint debug 0 error dan 39 peringatan. APK rilis berhasil dibangun, tanda tangannya cocok dengan 1.2.1-beta, dan audio uji debug tidak terbundel. Tidak ada perubahan izin, dependensi, atau skema Room.
+- **HP uji (Android 16):** menunggu izin pemasangan. Periksa pembaruan di atas versi beta sebelumnya, Acak, satu ketukan dari panel media saat antrean habis, tombol Kembali, serta layar mati minimal 15 menit. Crossfade masih bisa memendekkan akhir lagu saat lagu berikutnya ternyata sudah hilang.

@@ -208,6 +208,7 @@ class ForeignControlTest {
             assertFalse(app.packageName, player.playWhenReady)
             // The queue is the person's, the sleep timer Myōon's own screen's.
             controller.setMediaItem(MediaItem.Builder().setMediaId("other").build())
+            controller.sendCustomCommand(SessionContract.PLAY_NEXT, SessionContract.argsOf(TestAudioProvider().tracks[0].toMediaItem()))
             controller.sendCustomCommand(SessionContract.SLEEP_TIMER, Bundle().apply { putInt(SessionContract.ARG_MINUTES, 5) })
             settle()
             assertEquals(app.packageName, 3, player.mediaItemCount)

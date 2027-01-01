@@ -354,24 +354,42 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     val overlay = playerOpen || profileOpen || aboutOpen || lyricsOpen || signInOpen || recapShown || pages.isNotEmpty() || eqOpen
     // Another screen or list always starts with the full dock.
     LaunchedEffect(tab, openPlaylistId, account.open?.first?.id, collectionFilter, profileOpen, pages.size, recapShown) { dockScroll.expand() }
-    BackHandler(enabled = signInOpen) { signInOpen = false }
-    BackHandler(enabled = lyricsOpen) { lyricsOpen = false }
-    BackHandler(enabled = playerOpen && !lyricsOpen) { playerOpen = false }
-    BackHandler(enabled = aboutOpen && !playerOpen) { aboutOpen = false }
-    BackHandler(enabled = eqOpen) { eqOpen = false }
-    BackHandler(enabled = profileOpen && !aboutOpen && !playerOpen) { profileOpen = false }
-    BackHandler(enabled = advancedOpen && !aboutOpen && !playerOpen) { advancedOpen = false }
-    BackHandler(enabled = notSuggestedOpen && !aboutOpen && !playerOpen) { notSuggestedOpen = false }
-    // Above Profil: Recap, then the pages opened from it or from anywhere else.
-    BackHandler(enabled = recapShown && !playerOpen) { recapOpen = false }
-    BackHandler(enabled = pages.isNotEmpty() && !playerOpen) { browseVm.back() }
     fun closePlaylist() {
         openPlaylistId = null
         accountVm.openPlaylist(null)
     }
     val playlistOpen = openPlaylistId != null || account.open != null
-    BackHandler(enabled = !overlay && tab == DockTab.Collection && playlistOpen) { closePlaylist() }
-    BackHandler(enabled = !overlay && tab != DockTab.Home && !(tab == DockTab.Collection && playlistOpen)) { tab = DockTab.Home }
+    val backLayer = topBackLayer(buildSet {
+        if (eqOpen) add(BackLayer.Equalizer)
+        if (lyricsOpen) add(BackLayer.LyricsOrQueue)
+        if (playerOpen) add(BackLayer.Player)
+        if (aboutOpen) add(BackLayer.About)
+        if (signInOpen) add(BackLayer.SignIn)
+        if (pages.isNotEmpty()) add(BackLayer.Browse)
+        if (recapShown) add(BackLayer.Recap)
+        if (profileOpen && notSuggestedOpen) add(BackLayer.NotSuggested)
+        if (profileOpen && advancedOpen) add(BackLayer.Advanced)
+        if (profileOpen) add(BackLayer.Profile)
+        if (tab == DockTab.Collection && playlistOpen) add(BackLayer.Playlist)
+        if (tab != DockTab.Home) add(BackLayer.Tab)
+    })
+    BackHandler(enabled = backLayer != null) {
+        when (backLayer) {
+            BackLayer.Equalizer -> eqOpen = false
+            BackLayer.LyricsOrQueue -> lyricsOpen = false
+            BackLayer.Player -> playerOpen = false
+            BackLayer.About -> aboutOpen = false
+            BackLayer.SignIn -> signInOpen = false
+            BackLayer.Browse -> browseVm.back()
+            BackLayer.Recap -> recapOpen = false
+            BackLayer.NotSuggested -> notSuggestedOpen = false
+            BackLayer.Advanced -> advancedOpen = false
+            BackLayer.Profile -> profileOpen = false
+            BackLayer.Playlist -> closePlaylist()
+            BackLayer.Tab -> tab = DockTab.Home
+            null -> Unit
+        }
+    }
 
     fun openCollection(filter: CollectionFilter, playlist: Long? = null) {
         collectionFilter = filter
@@ -424,9 +442,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     is MusicLink.Song -> {
                         say(R.string.link_opening)
                         leaveTo(null)
-                        vm.playLinked(link.id)
-                        // Unless something else was opened while it loaded.
-                        if (!profileOpen && !signInOpen && browseVm.pages.value.isEmpty()) playerOpen = true
+                        // Unless something else was chosen or opened while it loaded.
+                        if (vm.playLinked(link.id) && !profileOpen && !signInOpen && browseVm.pages.value.isEmpty()) playerOpen = true
                     }
                     is MusicLink.Collection -> {
                         leaveTo(null)
@@ -823,7 +840,7 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
             }
 
             PageOver(aboutOpen, pile, Level.ABOUT) {
-                AboutScreen(onBack = { aboutOpen = false })
+                AboutScreen(onBack = { aboutOpen = false }, handlesBack = backLayer == BackLayer.About)
             }
 
             if ((playerOpen || motion.visible) && current != null) {

@@ -29,6 +29,7 @@ import com.lumierexx.myoon.core.model.CatalogCollection
 import com.lumierexx.myoon.core.model.CatalogItem
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.localization.ContentCountry
@@ -289,8 +290,11 @@ class YouTubeMusicProvider(
                 artworkUrl = runCatching { bestImage(extractor.thumbnails) }.getOrNull(),
             )
         } catch (e: Throwable) {
-            // Bot checks and login stay as they are; "not available" means private or removed here.
-            val reason = failureReason(e).let { if (it == StreamResolveException.Reason.UNAVAILABLE) StreamResolveException.Reason.NOT_FOUND else it }
+            // Bot checks and login stay as they are; "not available" means private or removed here, in any words.
+            val reason = failureReason(e).let {
+                val gone = it == StreamResolveException.Reason.UNAVAILABLE || it == StreamResolveException.Reason.UNKNOWN && e is ContentNotAvailableException
+                if (gone) StreamResolveException.Reason.NOT_FOUND else it
+            }
             throw CatalogException(reason, "Playlist $listId failed: ${e.message}", e)
         }
     }
@@ -306,7 +310,8 @@ class YouTubeMusicProvider(
             throw StreamResolveException(failureReason(e), "Cannot resolve $id: ${e.message}", e)
         }
         val best = pickAudio(audio)
-            ?: throw StreamResolveException(StreamResolveException.Reason.UNAVAILABLE, "No direct audio stream for $id")
+            // YouTube says that the song is there and keeps its address: nothing that says it is gone.
+            ?: throw StreamResolveException(StreamResolveException.Reason.UNKNOWN, "No direct audio stream for $id")
         val light = pickLightAudio(audio)?.takeIf { it !== best }?.let { streamOf(id, it) }
         val stream = streamOf(id, best)
         // The two are kept together, so the address that ends first counts.

@@ -53,14 +53,14 @@ import com.lumierexx.myoon.ui.theme.Space
 
 /** Tentang Myōon: identity, app info, and the row to the open-source licences page. */
 @Composable
-fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier, handlesBack: Boolean = true) {
     val context = LocalContext.current
     val (versionName, versionCode) = remember {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         info.versionName.orEmpty() to PackageInfoCompat.getLongVersionCode(info).toInt()
     }
     var licensesOpen by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = licensesOpen) { licensesOpen = false }
+    BackHandler(enabled = licensesOpen && handlesBack) { licensesOpen = false }
     val pile = remember { PagePile() }
     Box(modifier.fillMaxSize().background(MyoonColors.Surface)) {
         Column(

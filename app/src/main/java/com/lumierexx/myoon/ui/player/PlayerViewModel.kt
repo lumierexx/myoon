@@ -210,11 +210,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /** Lyric lines begin on time, not at the next tick after it. */
     private fun untilNextLine(position: Long): Long = lineStarts.firstOrNull { it > position }?.minus(position) ?: Long.MAX_VALUE
 
+    /** Something is chosen to play. A station or a link still being looked up gives way to it. */
+    private fun choose(): Long = getApplication<Application>().appGraph.autoDj.letGo()
+
     /**
      * A manual play: replaces the queue and ends a running Auto-DJ station.
      * [collection]: started from a playlist or the liked songs (no crossfade unless allowed in Profil).
      */
-    fun playTracks(tracks: List<Track>, index: Int, collection: Boolean = false) = withController { c ->
+    fun playTracks(tracks: List<Track>, index: Int, collection: Boolean = false) = play { c ->
         forgetRemoved()
         Log.i(TAG, "ui play index=$index of ${tracks.size} collection=$collection")
         val graph = getApplication<Application>().appGraph
@@ -226,8 +229,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Continues [tracks] at [index] from [positionMs]; just plays when that song is already loaded. */
-    fun resume(tracks: List<Track>, index: Int, positionMs: Long) = withController { c ->
+    fun resume(tracks: List<Track>, index: Int, positionMs: Long) = play { c ->
         if (c.currentMediaItem?.mediaId == tracks[index].id.value) {
+            val over = c.playbackState == Player.STATE_ENDED
+            // This song, said outright: after the end, play alone goes on with what was added since. Paused midway it
+            // is not over, and moving it would throw away what is loaded of it.
+            val midway = c.playbackState != Player.STATE_IDLE && c.currentPosition > 0
+            if (over || !c.playWhenReady && !midway) c.seekTo(c.currentMediaItemIndex, if (over) positionMs else c.currentPosition)
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
             c.play()
         } else {
@@ -242,6 +250,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /** Plays the last queue again; false when there is nothing to continue. */
     suspend fun resumeLast(): Boolean {
         awaitSong { true } ?: return false
+        choose()
         if (!_state.value.showsPause) togglePlay()
         return true
     }
@@ -249,18 +258,22 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * A song opened from a link. Songs this phone knows keep their stored details. When the
      * details cannot be read in time it is still tried, so the error card can say why (login,
-     * bot check, connection), and they are filled in once it plays.
+     * bot check, connection), and they are filled in once it plays. False when something else was
+     * chosen meanwhile, which plays on.
      */
-    suspend fun playLinked(id: TrackId) {
+    suspend fun playLinked(id: TrackId): Boolean {
+        val choice = choose()
         val app = getApplication<Application>()
         val graph = app.appGraph
         val placeholder = app.getString(R.string.link_song)
         val stored = runCatching { graph.library.knownTrack(id) }.getOrNull()?.takeIf { it.title != placeholder }
         // Apart from this coroutine: the page read cannot be cancelled, only no longer waited for.
         val track = stored ?: withTimeoutOrNull(LINK_WAIT_MS) { viewModelScope.async { graph.catalog.track(id) }.await() }
+        if (!graph.autoDj.isLastChoice(choice)) return false
         playTracks(listOf(track ?: Track(id, placeholder, "")), 0)
         awaitSong { it == id.value }
         if (track == null) viewModelScope.launch { completeLinked(id) }
+        return true
     }
 
     private suspend fun completeLinked(id: TrackId) {
@@ -277,7 +290,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         withTimeoutOrNull(4_000) { state.mapNotNull { it.current }.first { match(it.mediaId) } }
 
     /** Plays an Auto-DJ station's opening queue (built by [com.lumierexx.myoon.data.AutoDjController]). */
-    fun playStation(tracks: List<Track>) = withController { c ->
+    fun playStation(tracks: List<Track>) = play { c ->
         Log.i(TAG, "ui station of ${tracks.size}")
         forgetRemoved()
         getApplication<Application>().appGraph.prefs.setQueueFromCollection(false)
@@ -288,16 +301,20 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun enqueue(track: Track) = withController { c ->
         c.addMediaItem(track.toMediaItem())
-        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        load(c)
         toast(R.string.queue_added, track.shown.title)
     }
 
-    /** Inserts [track] right after the current one. */
+    /** Puts [track] right after the current one, in the list and in the shuffled order. */
     fun playNext(track: Track) = withController { c ->
-        val at = if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1
-        c.addMediaItem(at, track.toMediaItem())
-        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        c.sendCustomCommand(SessionContract.PLAY_NEXT, SessionContract.argsOf(track.toMediaItem()))
+        load(c)
         toast(R.string.queue_play_next, track.shown.title)
+    }
+
+    /** After an addition. A song that could not be played is not asked for again by that, only by a press. */
+    private fun load(c: MediaController) {
+        if (c.playbackState == Player.STATE_IDLE && c.playerError == null) c.prepare()
     }
 
     private fun toast(text: Int, title: String) {
@@ -329,7 +346,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun previous() = withController { it.seekToPrevious() }
 
     /** The swiped-in cover's song; a paused player stays paused. */
-    fun skipTo(index: Int) = withController { c -> if (index in 0 until c.mediaItemCount) c.seekToDefaultPosition(index) }
+    fun skipTo(index: Int) = withController { c ->
+        when (index) {
+            !in 0 until c.mediaItemCount -> Unit
+            // Back and forth, not a song chosen out of turn: shuffled, that one would change what comes after it.
+            c.nextMediaItemIndex -> c.seekToNextMediaItem()
+            c.previousMediaItemIndex -> c.seekToPreviousMediaItem()
+            else -> c.seekToDefaultPosition(index)
+        }
+    }
 
     fun seekToFraction(fraction: Float) = withController { c ->
         val duration = c.duration.takeIf { it > 0 } ?: _state.value.durationMs
@@ -347,7 +372,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun playQueueItem(index: Int) = withController { c ->
+    fun playQueueItem(index: Int) = play { c ->
         c.seekToDefaultPosition(index)
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
         c.play()
@@ -424,6 +449,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
      * Runs [block] once the controller is connected. Taps made before the
      * connection completes used to be dropped silently; now they wait.
      */
+    private fun play(block: (MediaController) -> Unit) {
+        choose()
+        withController(block)
+    }
+
     private fun withController(block: (MediaController) -> Unit) {
         val c = controller
         if (c != null) {

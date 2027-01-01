@@ -2,6 +2,9 @@
 package com.lumierexx.myoon.ui
 
 import android.app.Application
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -34,6 +37,7 @@ class RealApp(private val rule: ComposeContentTestRule) {
     val graph = app.appGraph
     val real = RealPlayer(app)
     private val server = SongServer(app)
+    private lateinit var backDispatcher: OnBackPressedDispatcher
 
     /** What YouTube Music answers. */
     var related: (TrackId) -> List<Track> = { emptyList() }
@@ -53,7 +57,11 @@ class RealApp(private val rule: ComposeContentTestRule) {
         real.open()
         val search = SearchViewModel(app)
         val library = LibraryViewModel(app)
-        rule.setContent { MyoonTheme { MyoonAppUi(real.screen, search, library, graph.prefs) } }
+        rule.setContent {
+            val dispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            SideEffect { backDispatcher = dispatcher }
+            MyoonTheme { MyoonAppUi(real.screen, search, library, graph.prefs) }
+        }
         rule.waitForIdle()
     }
 
@@ -71,6 +79,11 @@ class RealApp(private val rule: ComposeContentTestRule) {
     fun button(name: String): SemanticsNodeInteraction = rule.onAllNodes(named(name)).onFirst()
 
     fun shows(name: String): Boolean = rule.onAllNodes(hasText(name) or hasContentDescription(name)).fetchSemanticsNodes().isNotEmpty()
+
+    fun back() {
+        rule.runOnIdle { backDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
 
     /** As TalkBack does it: also for what must be scrolled to first. */
     fun press(name: String) {
