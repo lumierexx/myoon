@@ -45,6 +45,7 @@ import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.playback.NetworkResume
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.data.AutoDjProblem
+import com.lumierexx.myoon.data.PlayModes
 import com.lumierexx.myoon.data.SavedQueue
 import com.lumierexx.myoon.kind
 import com.lumierexx.myoon.widget.NowPlayingState
@@ -182,7 +183,14 @@ class PlaybackService : MediaLibraryService() {
                 ) publishNowPlaying()
             }
 
-            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = maybeRefillAutoDj()
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                dbWrites.trySend { graph.queueStore.saveShuffle(shuffleModeEnabled) }
+                maybeRefillAutoDj()
+            }
+
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                dbWrites.trySend { graph.queueStore.saveRepeat(repeatMode) }
+            }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
@@ -254,9 +262,16 @@ class PlaybackService : MediaLibraryService() {
 
     // ---------------------------------------------------------------- stage 4
 
-    /** The last queue comes back paused, at the saved song and position. Nothing is resolved until play. */
+    /**
+     * The last queue comes back paused, at the saved song and position. Nothing is resolved until play. Shuffle and
+     * repeat come back also for a queue that was there first: one chosen meanwhile, or a button's.
+     */
     private fun restoreQueue(graph: AppGraph) {
         scope.launch {
+            val modes = withContext(Dispatchers.IO) { runCatching { graph.queueStore.modes() } }.getOrDefault(PlayModes())
+            // What is on already was turned on just now.
+            if (modes.shuffle) queue.shuffleModeEnabled = true
+            if (exo.repeatMode == Player.REPEAT_MODE_OFF) exo.repeatMode = modes.repeat
             val saved = runCatching { withContext(Dispatchers.IO) { graph.queueStore.load() } }
                 .onFailure { Log.w(TAG, "queue restore failed: ${it.kind()}") }
                 .getOrNull()

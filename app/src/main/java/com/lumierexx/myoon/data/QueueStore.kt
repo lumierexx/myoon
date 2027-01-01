@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.data
 
+import androidx.media3.common.Player
 import androidx.room.withTransaction
 import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.data.db.MyoonDatabase
@@ -11,7 +12,10 @@ import com.lumierexx.myoon.data.db.toEntity
 /** The queue as it was when the app was closed. */
 data class SavedQueue(val tracks: List<Track>, val index: Int, val positionMs: Long)
 
-/** Keeps the last queue (IDs plus metadata) and the playback position. */
+/** "Acak" and "Ulangi", the latter as the player counts it. */
+data class PlayModes(val shuffle: Boolean = false, @param:Player.RepeatMode val repeat: Int = Player.REPEAT_MODE_OFF)
+
+/** Keeps the last queue (IDs plus metadata), the playback position and the [PlayModes]. */
 class QueueStore(private val db: MyoonDatabase) {
     private val queue = db.queue()
     private val prefs = db.prefs()
@@ -37,8 +41,19 @@ class QueueStore(private val db: MyoonDatabase) {
         return SavedQueue(tracks, index, position)
     }
 
+    suspend fun saveShuffle(on: Boolean) = prefs.putSetting(SettingEntity(KEY_SHUFFLE, if (on) "1" else "0"))
+
+    suspend fun saveRepeat(@Player.RepeatMode mode: Int) = prefs.putSetting(SettingEntity(KEY_REPEAT, mode.toString()))
+
+    suspend fun modes(): PlayModes {
+        val repeat = prefs.settingNow(KEY_REPEAT)?.toIntOrNull()?.takeIf { it == Player.REPEAT_MODE_ONE || it == Player.REPEAT_MODE_ALL }
+        return PlayModes(prefs.settingNow(KEY_SHUFFLE) == "1", repeat ?: Player.REPEAT_MODE_OFF)
+    }
+
     private companion object {
         const val KEY_INDEX = "queue.index"
         const val KEY_POSITION = "queue.position_ms"
+        const val KEY_SHUFFLE = "queue.shuffle"
+        const val KEY_REPEAT = "queue.repeat"
     }
 }

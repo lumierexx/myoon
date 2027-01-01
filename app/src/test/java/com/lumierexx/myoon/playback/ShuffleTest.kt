@@ -15,11 +15,14 @@ import com.lumierexx.myoon.core.model.Track
 import com.lumierexx.myoon.core.model.TrackId
 import com.lumierexx.myoon.core.provider.CatalogProvider
 import com.lumierexx.myoon.core.provider.StreamResolver
+import com.lumierexx.myoon.data.PlayModes
 import com.lumierexx.myoon.provider.RoutingProvider
 import com.lumierexx.myoon.replace
 import java.time.Duration
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -308,5 +311,64 @@ class ShuffleTest {
         val heard = rest()
         assertEquals("x", heard.last())
         assertEverySongOnce(heard, all + "x")
+    }
+
+    private fun stored() = runBlocking { app.appGraph.queueStore.modes() }
+
+    private fun repeat(mode: Int) {
+        while (player.repeatMode != mode) {
+            val before = player.repeatMode
+            screen.cycleRepeat()
+            real.waitFor("repeat changed") { player.repeatMode != before && screen.state.value.repeatMode == player.repeatMode }
+        }
+    }
+
+    /** Swiped away from the recent apps and opened again. */
+    @Test
+    fun shuffleAndRepeatAreStillOnTheNextTime() {
+        play(songs.lastIndex)
+        shuffle()
+        repeat(Player.REPEAT_MODE_ONE)
+        screen.togglePlay()
+        real.waitFor("paused and stored") { !player.playWhenReady && stored() == PlayModes(shuffle = true, Player.REPEAT_MODE_ONE) }
+        real.close()
+        real.open()
+        real.waitFor("the last queue is back") { queue == all && player.shuffleModeEnabled && player.repeatMode == Player.REPEAT_MODE_ONE }
+        real.waitFor("shown") { with(screen.state.value) { shuffle && repeatMode == Player.REPEAT_MODE_ONE } }
+        assertEquals("l", current)
+        assertFalse(player.playWhenReady)
+        // A new order, with the song it goes on with first.
+        assertEverySongOnce(rest())
+
+        screen.toggleShuffle()
+        repeat(Player.REPEAT_MODE_OFF)
+        real.waitFor("stored") { stored() == PlayModes() }
+        real.close()
+        real.open()
+        real.waitFor("the last queue is back") { queue == all }
+        assertEquals(false to Player.REPEAT_MODE_OFF, player.shuffleModeEnabled to player.repeatMode)
+    }
+
+    @Test
+    fun theyAreThereForAButtonOutsideTheAppAndForAnotherQueueToo() {
+        runBlocking {
+            with(app.appGraph.queueStore) {
+                save(songs, songs.lastIndex, 0)
+                saveShuffle(true)
+                saveRepeat(Player.REPEAT_MODE_ALL)
+            }
+        }
+        real.close()
+        real.open(press = SessionId.playButton(app))
+        real.waitFor("it plays") { current == "l" && player.shuffleModeEnabled && player.repeatMode == Player.REPEAT_MODE_ALL && real.songIsLoaded }
+        repeat(Player.REPEAT_MODE_OFF)
+        assertEverySongOnce(rest())
+
+        real.close()
+        real.open()
+        // At once, before the last queue is back.
+        screen.playTracks(songs.take(6), 5)
+        real.waitFor("the chosen song plays") { current == "f" && player.shuffleModeEnabled && real.songIsLoaded }
+        assertEverySongOnce(rest(), all.take(6))
     }
 }

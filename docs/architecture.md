@@ -61,6 +61,7 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - Saat daftar antrean berubah, service menyimpan ID dan metadata lagu (`QueueStore`).
   - Posisi disimpan saat jeda, saat pindah lagu, setiap 15 detik selama bermain, dan saat service dihancurkan.
   - Saat service dibuat lagi, antrean dipulihkan dalam keadaan jeda tanpa `prepare`, jadi belum ada resolve atau jaringan. Jika controller sudah mengirim antrean baru lebih dulu, antrean baru itu tidak ditimpa.
+  - Acak dan ulangi disimpan begitu berubah (pengaturan `queue.shuffle` dan `queue.repeat`, 1.3) dan dipasang lagi, juga untuk antrean baru itu. Urutan acaknya tidak disimpan: antrean yang dipulihkan mendapat urutan baru dengan lagu sekarang di depan.
 - **Urutan acak (1.3).** `PlayOrder` (`:core`) menyimpan urutannya, `QueuePlayer` (`:app`) memasangnya sebagai `ShuffleOrder` milik ExoPlayer. Crossfade, isi ulang Auto-DJ, widget, notifikasi, dan layar semuanya bertanya ke Media3 soal lagu berikutnya, jadi jawabannya selalu sama.
   - Antrean baru dimulai dari lagu yang dipilih, dan menyalakan acak membuat urutan baru dengan lagu sekarang di depan. Jadi semua lagu lain masih akan diputar. Lagu yang diketuk di halaman antrean dipindah ke giliran berikutnya, dan yang terlewati tetap kebagian.
   - "Putar berikutnya" dikirim sebagai perintah sendiri (`SessionContract.PLAY_NEXT`), karena tempat di daftar saja tidak cukup: kalau yang diputar lagu terakhir di daftar, itu sama dengan "Tambah ke antrean". Yang ditambahkan di akhir daftar diputar paling akhir.
