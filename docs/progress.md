@@ -996,4 +996,5 @@ Fitur dan polesan 1.2 dikunci di alpha21. Bagian ini hanya penggabungan, pemerik
 ## Kandidat 1.2.2-beta (146)
 
 - Kandidat lokal `17351f1` berisi perbaikan Acak, antrean, Auto-DJ, dan tombol Kembali. Dari 757 tes laptop, 752 lulus dan 5 tes jaringan dilewati. Lint debug mencatat 0 error dan 39 peringatan. APK rilis berhasil dibangun dan tanda tangannya cocok dengan 1.2.1-beta yang terpasang di HP uji.
-- **HP uji (Android 17).** Kelima tes instrumentasi `PlaybackServiceTest` lulus pada build debug kandidat. Uji manual Pemutar dengan Ulangi mati dan Acak aktif mengunjungi ketiga nada uji tepat sekali dalam satu putaran. Pemasangan APK rilis di atas 1.2.1-beta dan pengujian data setelah pembaruan menunggu izin.
+- **HP uji (Android 17), build debug.** Kelima tes instrumentasi `PlaybackServiceTest` lulus. Uji manual Pemutar dengan Ulangi mati dan Acak aktif mengunjungi ketiga nada uji tepat sekali dalam satu putaran.
+- **HP uji (Android 17), APK rilis.** Pembaruan langsung dari 1.2.1-beta (145) ke 1.2.2-beta (146) berhasil. Jumlah suka, playlist, dan riwayat, pengaturan yang terlihat di Profil, lagu terpilih, posisi pemutaran, serta urutan baris antrean yang terlihat cocok sebelum dan sesudah. Posisi elemen Profil dan baris antrean yang diperiksa juga cocok. Tes pembaruan ini memakai navigasi aplikasi dan membiarkan pemutar dalam keadaan jeda.
