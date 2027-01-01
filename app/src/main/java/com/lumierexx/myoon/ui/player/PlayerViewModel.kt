@@ -210,11 +210,20 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /** Lyric lines begin on time, not at the next tick after it. */
     private fun untilNextLine(position: Long): Long = lineStarts.firstOrNull { it > position }?.minus(position) ?: Long.MAX_VALUE
 
+    /** Counts what the person chose to play. */
+    private var choices = 0
+
+    /** Something is chosen to play. A station or a link still being looked up gives way to it. */
+    private fun choose(): Int {
+        getApplication<Application>().appGraph.autoDj.letGo()
+        return ++choices
+    }
+
     /**
      * A manual play: replaces the queue and ends a running Auto-DJ station.
      * [collection]: started from a playlist or the liked songs (no crossfade unless allowed in Profil).
      */
-    fun playTracks(tracks: List<Track>, index: Int, collection: Boolean = false) = withController { c ->
+    fun playTracks(tracks: List<Track>, index: Int, collection: Boolean = false) = play { c ->
         forgetRemoved()
         Log.i(TAG, "ui play index=$index of ${tracks.size} collection=$collection")
         val graph = getApplication<Application>().appGraph
@@ -226,7 +235,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Continues [tracks] at [index] from [positionMs]; just plays when that song is already loaded. */
-    fun resume(tracks: List<Track>, index: Int, positionMs: Long) = withController { c ->
+    fun resume(tracks: List<Track>, index: Int, positionMs: Long) = play { c ->
         if (c.currentMediaItem?.mediaId == tracks[index].id.value) {
             val over = c.playbackState == Player.STATE_ENDED
             // This song, said outright: after the end, play alone goes on with what was added since.
@@ -252,18 +261,22 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * A song opened from a link. Songs this phone knows keep their stored details. When the
      * details cannot be read in time it is still tried, so the error card can say why (login,
-     * bot check, connection), and they are filled in once it plays.
+     * bot check, connection), and they are filled in once it plays. False when something else was
+     * chosen meanwhile, which plays on.
      */
-    suspend fun playLinked(id: TrackId) {
+    suspend fun playLinked(id: TrackId): Boolean {
+        val choice = choose()
         val app = getApplication<Application>()
         val graph = app.appGraph
         val placeholder = app.getString(R.string.link_song)
         val stored = runCatching { graph.library.knownTrack(id) }.getOrNull()?.takeIf { it.title != placeholder }
         // Apart from this coroutine: the page read cannot be cancelled, only no longer waited for.
         val track = stored ?: withTimeoutOrNull(LINK_WAIT_MS) { viewModelScope.async { graph.catalog.track(id) }.await() }
+        if (choice != choices) return false
         playTracks(listOf(track ?: Track(id, placeholder, "")), 0)
         awaitSong { it == id.value }
         if (track == null) viewModelScope.launch { completeLinked(id) }
+        return true
     }
 
     private suspend fun completeLinked(id: TrackId) {
@@ -280,7 +293,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         withTimeoutOrNull(4_000) { state.mapNotNull { it.current }.first { match(it.mediaId) } }
 
     /** Plays an Auto-DJ station's opening queue (built by [com.lumierexx.myoon.data.AutoDjController]). */
-    fun playStation(tracks: List<Track>) = withController { c ->
+    fun playStation(tracks: List<Track>) = play { c ->
         Log.i(TAG, "ui station of ${tracks.size}")
         forgetRemoved()
         getApplication<Application>().appGraph.prefs.setQueueFromCollection(false)
@@ -357,7 +370,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun playQueueItem(index: Int) = withController { c ->
+    fun playQueueItem(index: Int) = play { c ->
         c.seekToDefaultPosition(index)
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
         c.play()
@@ -434,6 +447,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
      * Runs [block] once the controller is connected. Taps made before the
      * connection completes used to be dropped silently; now they wait.
      */
+    private fun play(block: (MediaController) -> Unit) {
+        choose()
+        withController(block)
+    }
+
     private fun withController(block: (MediaController) -> Unit) {
         val c = controller
         if (c != null) {
