@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.lumierexx.myoon.data
 
+import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.lumierexx.myoon.data.db.MyoonDatabase
+import com.lumierexx.myoon.data.db.SettingEntity
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -67,5 +69,20 @@ class QueueStoreTest {
         store.save(listOf(track("a")), 0, 0)
         store.save(emptyList(), 0, 0)
         assertNull(store.load())
+    }
+
+    @Test
+    fun shuffleAndRepeatAreKeptApartFromTheQueue() = runTest {
+        assertEquals("nothing stored, as by an older version", PlayModes(), store.modes())
+        store.saveShuffle(true)
+        store.saveRepeat(Player.REPEAT_MODE_ALL)
+        store.save(listOf(track("a")), 0, 0)
+        store.save(emptyList(), 0, 0)
+        assertEquals(PlayModes(shuffle = true, Player.REPEAT_MODE_ALL), store.modes())
+        // Something the player would not take.
+        for (odd in listOf("7", "-1", "x", "")) {
+            db.prefs().putSetting(SettingEntity("queue.repeat", odd))
+            assertEquals(PlayModes(shuffle = true), store.modes())
+        }
     }
 }
