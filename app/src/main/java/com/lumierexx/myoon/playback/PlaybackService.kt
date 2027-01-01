@@ -75,6 +75,9 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: MediaLibrarySession? = null
     private lateinit var exo: ExoPlayer
+
+    /** [exo] as the session has it: songs are added and modes set through this one. */
+    private lateinit var queue: QueuePlayer
     private val apps by lazy { KnownApps(applicationContext) }
     private val notifications by lazy {
         DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) }
@@ -129,6 +132,7 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo = player
+        queue = QueuePlayer(player)
         val fx = SoundFx(normalize = { prefs.normalize.value }, eq = { prefs.eq.value })
         sound = fx
         fx.attach(player)
@@ -221,7 +225,7 @@ class PlaybackService : MediaLibraryService() {
 
         setMediaNotificationProvider(notifications)
 
-        session = MediaLibrarySession.Builder(this, player, SessionCallback(graph, apps, scope, ::setSleepTimer) { continuedItemId = it })
+        session = MediaLibrarySession.Builder(this, queue, SessionCallback(graph, apps, scope, ::setSleepTimer, queue::playNext) { continuedItemId = it })
             .setId(SessionId.of(this))
             // Square covers through Coil for the notification and lock screen.
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this)))
@@ -470,6 +474,7 @@ class PlaybackService : MediaLibraryService() {
         private val apps: KnownApps,
         private val scope: CoroutineScope,
         private val setSleepTimer: (minutes: Int, endOfTrack: Boolean) -> Unit,
+        private val playNext: (MediaItem) -> Unit,
         private val onContinue: (mediaId: String) -> Unit,
     ) : MediaLibrarySession.Callback {
         /**
@@ -504,7 +509,7 @@ class PlaybackService : MediaLibraryService() {
                 controller.uid == Process.myUid() -> {
                     // Also passed on to the system media panel, which needs the library commands to find the last song.
                     val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                    if (!session.isMediaNotificationController(controller)) commands.add(SessionContract.SLEEP_TIMER)
+                    if (!session.isMediaNotificationController(controller)) commands.add(SessionContract.SLEEP_TIMER).add(SessionContract.PLAY_NEXT)
                     result.setAvailableSessionCommands(commands.build()).build()
                 }
                 controller.isTrusted || apps.has(controller.uid, name) -> result.setAvailablePlayerCommands(
@@ -531,10 +536,12 @@ class PlaybackService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            if (customCommand.customAction != SessionContract.ACTION_SLEEP_TIMER) {
-                return super.onCustomCommand(session, controller, customCommand, args)
+            when (customCommand.customAction) {
+                SessionContract.ACTION_SLEEP_TIMER ->
+                    setSleepTimer(args.getInt(SessionContract.ARG_MINUTES, 0), args.getBoolean(SessionContract.ARG_END_OF_TRACK, false))
+                SessionContract.ACTION_PLAY_NEXT -> playNext(SessionContract.songIn(args))
+                else -> return super.onCustomCommand(session, controller, customCommand, args)
             }
-            setSleepTimer(args.getInt(SessionContract.ARG_MINUTES, 0), args.getBoolean(SessionContract.ARG_END_OF_TRACK, false))
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
@@ -606,7 +613,7 @@ class PlaybackService : MediaLibraryService() {
         autoDjJob = scope.launch {
             val more = withContext(Dispatchers.IO) { runCatching { autoDj.refill(artists) }.getOrDefault(emptyList()) }
             // Only the station that asked: "Ganti" or a new one meanwhile leaves these out.
-            if (more.isNotEmpty() && autoDj.sessionId == station) exo.addMediaItems(more.map { it.toMediaItem() })
+            if (more.isNotEmpty() && autoDj.sessionId == station) queue.addMediaItems(more.map { it.toMediaItem() })
         }.also { it.invokeOnCompletion { scope.launch { if (autoDj.sessionId != station) maybeRefillAutoDj() } } }
     }
 

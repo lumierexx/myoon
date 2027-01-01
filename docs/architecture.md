@@ -20,7 +20,7 @@ Pemisahan modul membuat aturan "NewPipe hanya di provider YouTube" ditegakkan ol
 
 ```
 UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService)
-                                     │  MediaSession + ExoPlayer
+                                     │  MediaSession ─▶ QueuePlayer ─▶ ExoPlayer
                                      │  antrean = MediaItem{mediaId = TrackId, uri = myoon://track/<id>}
                                      ▼
                            TrackDataSource (DataSource Media3)
@@ -61,6 +61,10 @@ UI (Compose) ──MediaController──▶ PlaybackService (MediaSessionService
   - Saat daftar antrean berubah, service menyimpan ID dan metadata lagu (`QueueStore`).
   - Posisi disimpan saat jeda, saat pindah lagu, setiap 15 detik selama bermain, dan saat service dihancurkan.
   - Saat service dibuat lagi, antrean dipulihkan dalam keadaan jeda tanpa `prepare`, jadi belum ada resolve atau jaringan. Jika controller sudah mengirim antrean baru lebih dulu, antrean baru itu tidak ditimpa.
+- **Urutan acak (1.3).** `PlayOrder` (`:core`) menyimpan urutannya, `QueuePlayer` (`:app`) memasangnya sebagai `ShuffleOrder` milik ExoPlayer. Crossfade, isi ulang Auto-DJ, widget, notifikasi, dan layar semuanya bertanya ke Media3 soal lagu berikutnya, jadi jawabannya selalu sama.
+  - Antrean baru dimulai dari lagu yang dipilih, dan menyalakan acak membuat urutan baru dengan lagu sekarang di depan. Jadi semua lagu lain masih akan diputar. Lagu yang diketuk di halaman antrean dipindah ke giliran berikutnya, dan yang terlewati tetap kebagian.
+  - "Putar berikutnya" dikirim sebagai perintah sendiri (`SessionContract.PLAY_NEXT`), karena tempat di daftar saja tidak cukup: kalau yang diputar lagu terakhir di daftar, itu sama dengan "Tambah ke antrean". Yang ditambahkan di akhir daftar diputar paling akhir.
+  - Menghapus atau menggeser lagu tidak mengubah giliran lagu lain. "Urungkan" mengembalikan giliran lagunya juga.
 - **Lanjut otomatis setelah jaringan putus (tahap 4).**
   - Aturannya di `NetworkResume` (`:core`, dites di JVM). Yang berlaku hanya kegagalan jaringan, yaitu alasan provider `NETWORK` atau kode error IO jaringan/timeout ExoPlayer. Lagu yang ditolak (HTTP 403) dicoba satu kali di sambungan lain. Verifikasi bot, perlu login, dan lagu tidak tersedia tidak pernah dicoba ulang.
   - Hanya jika `playWhenReady` masih true. Jeda dari pengguna, audio focus, atau headset membatalkannya.

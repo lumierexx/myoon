@@ -3,6 +3,8 @@ package com.lumierexx.myoon.playback
 
 import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaLibraryInfo
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.SessionCommand
 import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
@@ -18,6 +20,20 @@ object SessionContract {
     val SLEEP_TIMER = SessionCommand(ACTION_SLEEP_TIMER, Bundle.EMPTY)
     const val ARG_MINUTES = "minutes"
     const val ARG_END_OF_TRACK = "end_of_track"
+
+    /**
+     * Custom command: "Putar berikutnya". Args: the song, by [argsOf]. In a shuffled queue the place in the list alone
+     * does not say that a song is to be next.
+     */
+    const val ACTION_PLAY_NEXT = "com.lumierexx.myoon.PLAY_NEXT"
+    val PLAY_NEXT = SessionCommand(ACTION_PLAY_NEXT, Bundle.EMPTY)
+
+    @OptIn(UnstableApi::class)
+    fun argsOf(song: MediaItem): Bundle = song.toBundle(MediaLibraryInfo.INTERFACE_VERSION)
+
+    /** The song in [args] again. Its metadata came along; only the URI is lost on the way. */
+    @OptIn(UnstableApi::class)
+    fun songIn(args: Bundle): MediaItem = MediaItem.fromBundle(args, MediaLibraryInfo.INTERFACE_VERSION).toTrack().toMediaItem()
 
     /** Session extra: [Reason] name of the current player error, when the provider gave one. */
     const val EXTRA_ERROR_REASON = "myoon.error_reason"
