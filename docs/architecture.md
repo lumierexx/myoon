@@ -203,6 +203,7 @@ Room 2.8.5 (KSP) dalam satu database `myoon.db` (`MyoonDatabase`, versi 7). Skem
   - `PlaybackService` menambah lagu saat sisa antrean kurang dari 3, sehingga tetap jalan saat layar mati. Lagu baru diambil dari lagu terkait 2 lagu terakhir stasiun ditambah lagu dasarnya.
   - "Mulai Stasiun" meminta konfirmasi bila ada antrean manual. "Ganti" membuat antrean baru tanpa lagu dari stasiun sebelumnya.
   - Pemutaran manual (`playTracks`, Lanjutkan) mengakhiri stasiun. Sesi tidak disimpan setelah proses mati; antreannya tetap kembali lewat `QueueStore`.
+  - Stasiun yang masih disiapkan dan lagu dari tautan yang masih dibaca mengalah pada apa pun yang dipilih sesudahnya: lagu, lagu di antrean, kartu "Lanjutkan", stasiun, atau tautan lain (`PlayerViewModel.choose`, 1.3). Jawaban yang datang terlambat dibuang, dan stasiun itu tidak bertanya lagi ke YouTube.
   - Saat stasiun aktif, tombol utama menjadi Jeda/Putar, supaya tidak ada tombol yang mengulang hal yang sama dengan "Ganti".
 
 ## Keamanan (audit 2026-12-25 dan 2026-12-26)

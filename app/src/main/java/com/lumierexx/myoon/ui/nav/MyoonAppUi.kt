@@ -424,9 +424,8 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
                     is MusicLink.Song -> {
                         say(R.string.link_opening)
                         leaveTo(null)
-                        vm.playLinked(link.id)
-                        // Unless something else was opened while it loaded.
-                        if (!profileOpen && !signInOpen && browseVm.pages.value.isEmpty()) playerOpen = true
+                        // Unless something else was chosen or opened while it loaded.
+                        if (vm.playLinked(link.id) && !profileOpen && !signInOpen && browseVm.pages.value.isEmpty()) playerOpen = true
                     }
                     is MusicLink.Collection -> {
                         leaveTo(null)
