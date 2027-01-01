@@ -338,6 +338,7 @@
     <string name="licenses_myoon">Myōon adalah perangkat lunak bebas: kamu boleh mendistribusikan ulang dan/atau memodifikasinya di bawah GNU General Public License versi 3 atau yang lebih baru. Myōon didistribusikan dengan harapan bermanfaat.</string>
     <string name="licenses_free_distribution">Myōon dibuat untuk dinikmati secara gratis. Jika kamu membagikannya, mohon tetap gratis dan jangan dijual.</string>
     <string name="queue_added">%1$s ditambahkan ke antrean</string>
+    <string name="queue_passed_over">%1$s tidak tersedia, dilewati</string>
     <string name="queue_play_next">%1$s diputar berikutnya</string>
     <!-- Cadangan -->
     <string name="profile_backup">Cadangkan data</string>

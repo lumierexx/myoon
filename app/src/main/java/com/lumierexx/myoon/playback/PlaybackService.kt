@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -49,6 +50,7 @@ import com.lumierexx.myoon.data.PlayModes
 import com.lumierexx.myoon.data.QueueStore
 import com.lumierexx.myoon.data.SavedQueue
 import com.lumierexx.myoon.kind
+import com.lumierexx.myoon.ui.components.shown
 import com.lumierexx.myoon.widget.NowPlayingState
 import com.lumierexx.myoon.widget.isActive
 import kotlinx.coroutines.CoroutineScope
@@ -167,6 +169,7 @@ class PlaybackService : MediaLibraryService() {
                 if (error != null) scheduleResumeCheck() else resumeCheck?.cancel()
                 // Refused while it was loaded ahead, and the connection is another one by now.
                 if (reason == Reason.REFUSED) scope.launch(Dispatchers.Main) { maybeResume() }
+                if (error != null) passOver(error)
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -174,6 +177,9 @@ class PlaybackService : MediaLibraryService() {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && player.playerError != null && player.playWhenReady) player.prepare()
                 // Moved while paused: Myōon may be closed before it plays from there.
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) savePosition()
+                // Somebody else moved on: the count starts again.
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && newPosition.mediaItemIndex != passedTo) passedOver = 0
+                passedTo = C.INDEX_UNSET
             }
 
             override fun onEvents(player: Player, events: Player.Events) {
@@ -196,6 +202,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     played = true
+                    passedOver = 0
                     networkResume.onPlaying()
                     resumeWaitMs = RESUME_CHECK_MS
                     recordCurrentPlay()
@@ -212,6 +219,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) passedOver = 0
                 // Each start of a song counts, including repeats.
                 recordedItemId = continuedItemId?.takeIf { it == mediaItem?.mediaId && reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED }
                 continuedItemId = null
@@ -305,6 +313,33 @@ class PlaybackService : MediaLibraryService() {
         }
         val track = item.toTrack()
         appGraph.nowPlaying.publish(NowPlayingState(track.title, track.artist, track.artworkUrl, playing = exo.isActive && !stopping, track.id.value))
+    }
+
+    /** Songs passed over since the last one that played, and the place in the list the last of them led to. */
+    private var passedOver = 0
+    private var passedTo = C.INDEX_UNSET
+    private var passedToast: Toast? = null
+
+    /**
+     * The song is not there any more: the next one plays, if there is one. Never after a refusal, a login, a bot check
+     * or without internet; those stop, and say why. Nor after [MAX_PASSED_OVER] songs in a row: each one asks YouTube.
+     */
+    private fun passOver(error: PlaybackException) {
+        val song = exo.currentMediaItem ?: return
+        val next = exo.nextMediaItemIndex
+        if (!exo.playWhenReady || passedOver >= MAX_PASSED_OVER || next == C.INDEX_UNSET || next == exo.currentMediaItemIndex || !isGone(song, error)) return
+        passedOver++
+        passedTo = next
+        passedToast?.cancel()
+        passedToast = Toast.makeText(this, getString(R.string.queue_passed_over, song.toTrack().shown.title), Toast.LENGTH_SHORT).apply { show() }
+        exo.seekToNextMediaItem()
+    }
+
+    private fun isGone(song: MediaItem, error: PlaybackException): Boolean = when (SessionContract.providerReason(error)) {
+        Reason.UNAVAILABLE, Reason.NOT_FOUND -> true
+        // A file on the phone. Without access to the music it may well be there, and the player offers to allow it.
+        null -> error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND && TrackId(song.mediaId).isLocal && appGraph.deviceMusic.hasPermission()
+        Reason.LOGIN_REQUIRED, Reason.BOT_CHECK, Reason.REFUSED, Reason.NETWORK, Reason.UNKNOWN -> false
     }
 
     private fun saveQueue() {
@@ -613,6 +648,9 @@ class PlaybackService : MediaLibraryService() {
         const val START_NOTIFICATION = 1002
         const val RESUME_CHECK_MS = 4_000L
         const val POSITION_SAVE_INTERVAL_MS = 15_000L
+
+        /** More than this in a row is more likely YouTube than the songs. */
+        const val MAX_PASSED_OVER = 3
 
         /** A dropped or missing connection: the only failure Myōon may retry by itself. */
         fun isNetworkFailure(error: PlaybackException): Boolean {

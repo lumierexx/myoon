@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.lumierexx.myoon.playback
+
+import android.app.Application
+import android.os.Looper
+import androidx.media3.common.Player
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.appGraph
+import com.lumierexx.myoon.core.model.ResolvedStream
+import com.lumierexx.myoon.core.model.Track
+import com.lumierexx.myoon.core.model.TrackId
+import com.lumierexx.myoon.core.provider.CatalogProvider
+import com.lumierexx.myoon.core.provider.StreamResolveException
+import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
+import com.lumierexx.myoon.core.provider.StreamResolver
+import com.lumierexx.myoon.data.device.DeviceMusic
+import com.lumierexx.myoon.provider.RoutingProvider
+import com.lumierexx.myoon.replace
+import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
+
+/** A song that is not there any more is passed over. YouTube saying no, asking for a login, or no internet never is. */
+@RunWith(AndroidJUnit4::class)
+class PassedOverTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val server = SongServer(app)
+    private val real = RealPlayer(app)
+    private val screen get() = real.screen
+    private val player get() = real.player
+    private val failure get() = screen.state.value.failure?.reason
+
+    /** Why a song cannot be played, by song. */
+    private val broken = ConcurrentHashMap<String, Reason>()
+    private val asked = CopyOnWriteArrayList<String>()
+
+    private val catalog = object : CatalogProvider, StreamResolver {
+        override suspend fun search(query: String) = emptyList<Track>()
+        override suspend fun track(id: TrackId): Track? = null
+        override suspend fun resolve(id: TrackId): ResolvedStream {
+            asked += id.value
+            broken[id.value]?.let { throw StreamResolveException(it, "no") }
+            return ResolvedStream(id, server.address(id.value), null)
+        }
+    }
+
+    // A cover of its own: without one, YouTube's would be asked for.
+    private fun song(id: String) = Track(TrackId(id), "Judul $id", "Artis", durationMs = 60_000, artworkUrl = "file:///android_asset/none.png")
+
+    private val songs = ('a'..'f').map { song("$it") }
+
+    @Before
+    fun open() {
+        app.appGraph.replace("router", RoutingProvider(null, catalog, catalog))
+        real.open()
+        ShadowToast.reset()
+    }
+
+    @After
+    fun close() {
+        real.close()
+        server.close()
+    }
+
+    private val current get() = player.currentMediaItem?.mediaId
+
+    private fun without(reason: Reason, vararg ids: String) {
+        broken.clear()
+        asked.clear()
+        ShadowToast.reset()
+        ids.forEach { broken[it] = reason }
+    }
+
+    private fun waitForPlaying(id: String, how: String = "") =
+        real.waitFor("$how: $id plays, not $current ($failure)") { current == id && player.isPlaying && failure == null }
+
+    private fun aWhile() = repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)); Thread.sleep(10) }
+
+    private fun assertStopsAt(id: String, reason: Reason, how: String = "") {
+        real.waitFor("$how: stops at $id, not $current ($failure)") { current == id && failure == reason }
+        aWhile()
+        assertEquals("$how: and stays there", id to reason, current to failure)
+    }
+
+    private fun said(id: String) = "Judul $id tidak tersedia, dilewati"
+
+    @Test
+    fun aSongThatIsNotThereIsPassedOver() {
+        for (reason in listOf(Reason.UNAVAILABLE, Reason.NOT_FOUND)) {
+            without(reason, "b")
+            screen.playTracks(songs, 0)
+            waitForPlaying("a")
+            screen.next()
+            waitForPlaying("c", "$reason")
+            assertEquals(said("b"), ShadowToast.getTextOfLatestToast())
+            assertEquals("asked for once", 1, asked.count { it == "b" })
+            // The one chosen is not there. One never asked for: the address of a song is kept for a while.
+            without(reason, "$reason")
+            screen.playTracks(listOf(song("$reason"), song("f")), 0)
+            waitForPlaying("f", "$reason, chosen")
+            assertEquals(said("$reason"), ShadowToast.getTextOfLatestToast())
+        }
+    }
+
+    /** By itself, at the end of the song before it, and that one is heard to its end. */
+    @Test
+    fun theSongBeforeItIsHeardToItsEnd() {
+        for (fades in listOf(false, true)) {
+            without(Reason.UNAVAILABLE, "b")
+            screen.playTracks(songs, 0, collection = !fades)
+            waitForPlaying("a")
+            screen.seekTo(40_000)
+            var heard = 0L
+            real.waitFor("the next song plays, not $current") {
+                if (current == "a") heard = maxOf(heard, player.currentPosition)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+                current == "c" && player.isPlaying
+            }
+            assertTrue("fades: $fades, up to $heard", heard >= if (fades) 50_000 else 58_000)
+        }
+    }
+
+    /** The hard limit: these stop, each with its own message, and no other song is asked for. */
+    @Test
+    fun aRefusalALoginABotCheckAndNoInternetAreNeverPassedOver() {
+        for (reason in listOf(Reason.BOT_CHECK, Reason.LOGIN_REQUIRED, Reason.REFUSED, Reason.NETWORK, Reason.UNKNOWN)) {
+            without(reason, "b")
+            screen.playTracks(songs, 0)
+            waitForPlaying("a")
+            asked.clear()
+            screen.next()
+            assertStopsAt("b", reason, "$reason")
+            assertEquals("$reason", emptyList<String>(), asked.filter { it != "b" })
+            assertNull("$reason", ShadowToast.getLatestToast())
+        }
+    }
+
+    @Test
+    fun aStreamThatIsRefusedIsNeverPassedOver() {
+        for (status in listOf(403, 429)) {
+            without(Reason.UNKNOWN)
+            server.status = status
+            screen.playTracks(songs, 1)
+            assertStopsAt("b", Reason.REFUSED, "$status")
+            assertEquals("$status", emptyList<String>(), asked.filter { it != "b" })
+            assertNull("$status", ShadowToast.getLatestToast())
+        }
+    }
+
+    /** One that is not there, and then YouTube says no: it stops right there. */
+    @Test
+    fun aRefusalAfterASongThatIsNotThereStops() {
+        for (reason in listOf(Reason.BOT_CHECK, Reason.LOGIN_REQUIRED, Reason.REFUSED, Reason.NETWORK)) {
+            without(Reason.UNAVAILABLE, "a")
+            broken["b"] = reason
+            screen.playTracks(songs, 0)
+            assertStopsAt("b", reason, "$reason")
+            assertFalse("$reason", "c" in asked)
+        }
+    }
+
+    @Test
+    fun atMostThreeInARow() {
+        without(Reason.UNAVAILABLE, "a", "b", "c", "d")
+        screen.playTracks(songs, 0)
+        assertStopsAt("d", Reason.UNAVAILABLE)
+        assertEquals(listOf("a", "b", "c", "d"), asked.toList())
+        assertEquals("one message at a time", said("c"), ShadowToast.getTextOfLatestToast())
+        // "Coba lagi" asks for that song, and goes no further.
+        screen.retry()
+        real.waitFor("asked for again") { asked.count { it == "d" } == 2 }
+        assertStopsAt("d", Reason.UNAVAILABLE)
+        // The person goes on, and three more may be passed over.
+        broken["e"] = Reason.UNAVAILABLE
+        screen.next()
+        waitForPlaying("f")
+    }
+
+    @Test
+    fun aSongThatPlayedStartsTheCountAgain() {
+        without(Reason.UNAVAILABLE, "a", "b", "d", "e")
+        screen.playTracks(songs, 0)
+        waitForPlaying("c")
+        screen.next()
+        waitForPlaying("f")
+    }
+
+    @Test
+    fun theLastSongStillShowsItsMessage() {
+        without(Reason.UNAVAILABLE, "f")
+        screen.playTracks(songs, 4)
+        waitForPlaying("e")
+        screen.next()
+        assertStopsAt("f", Reason.UNAVAILABLE)
+        assertNull(ShadowToast.getLatestToast())
+        // The only one, and repeated.
+        without(Reason.UNAVAILABLE, "a")
+        player.repeatMode = Player.REPEAT_MODE_ALL
+        screen.playTracks(songs.take(1), 0)
+        assertStopsAt("a", Reason.UNAVAILABLE)
+        assertEquals(1, asked.size)
+    }
+
+    /** Nobody is listening: it says so when its turn comes, and stays. */
+    @Test
+    fun whilePausedNothingIsPassedOver() {
+        without(Reason.UNAVAILABLE, "b")
+        screen.playTracks(songs, 0)
+        waitForPlaying("a")
+        screen.togglePlay()
+        real.waitFor("paused") { !player.playWhenReady }
+        screen.next()
+        assertStopsAt("b", Reason.UNAVAILABLE)
+    }
+
+    /** Deleted from the phone. Without access to music it may well be there, and the player offers to allow it. */
+    @Test
+    fun aMissingFileOfThePhoneIsPassedOverOnlyWithAccess() {
+        val queue = listOf(song("local:7"), song("b"))
+        screen.playTracks(queue, 0)
+        assertStopsAt("local:7", Reason.UNAVAILABLE, "without access")
+        shadowOf(app).grantPermissions(DeviceMusic.PERMISSION)
+        screen.playTracks(queue, 0)
+        waitForPlaying("b", "with access")
+        assertEquals(said("local:7"), ShadowToast.getTextOfLatestToast())
+    }
+}
