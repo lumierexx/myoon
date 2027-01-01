@@ -10,6 +10,7 @@ class Tone {
     internal class Snapshot(val settings: EqSettings, val comparing: Boolean, val plan: SoundPlan)
 
     @Volatile private var sampleRate = 48_000
+    @Volatile var quick = false
     @Volatile internal var snapshot = Snapshot(EqSettings(), false, SoundPlan.of(EqSettings(), sampleRate))
         private set
 

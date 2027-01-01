@@ -9,6 +9,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
@@ -83,12 +84,18 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
     fun of(trackId: String): Flow<SoundPrint?> = prints.map { it[trackId] }.distinctUntilChanged().onStart { song(trackId) }
 
     /** Players built with this are heard. [beats]: this one also moves the light. */
-    fun renderers(context: Context, beats: Boolean, tone: Tone): RenderersFactory = object : DefaultRenderersFactory(context) {
+    internal fun renderers(
+        context: Context,
+        beats: Boolean,
+        tone: Tone,
+        outputProvider: () -> AudioOutputProvider = { QuickOutput.provider(context, tone) },
+    ): RenderersFactory = object : DefaultRenderersFactory(context) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink {
             val processor = ToneProcessor(tone, mainPlayer = beats)
             val sink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioOutputProvider(outputProvider())
                 .setAudioProcessors(arrayOf(processor))
                 .build()
             return Tap(sink, beats, processor)

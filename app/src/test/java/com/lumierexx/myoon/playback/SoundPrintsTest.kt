@@ -16,17 +16,24 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioOffloadSupport
+import androidx.media3.exoplayer.audio.AudioOutput
+import androidx.media3.exoplayer.audio.AudioOutputProvider.OutputConfig
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.core.playback.EqSettings
 import com.lumierexx.myoon.core.playback.SoundPrint
 import com.lumierexx.myoon.data.LibraryRepository
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.db.SoundPrintDao
 import com.lumierexx.myoon.data.db.SoundPrintEntity
 import com.lumierexx.myoon.data.testDatabase
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
@@ -70,20 +77,23 @@ class SoundPrintsTest {
 
     // ---------------------------------------------------------------- helpers
 
-    /** 16-bit stereo WAV: seconds to loudness (dB below full scale), a 220 Hz tone. */
-    private fun wav(vararg sections: Pair<Int, Float>, rate: Int = 44_100): Uri {
+    /** 16-bit WAV: seconds to loudness (dB below full scale), a 220 Hz tone. */
+    private fun wav(vararg sections: Pair<Int, Float>, rate: Int = 44_100, channels: Int = 2): Uri {
         val frames = sections.sumOf { it.first } * rate
-        val b = ByteBuffer.allocate(44 + frames * 4).order(ByteOrder.LITTLE_ENDIAN)
-        b.put("RIFF".toByteArray()).putInt(36 + frames * 4).put("WAVEfmt ".toByteArray()).putInt(16)
-        b.putShort(1).putShort(2).putInt(rate).putInt(rate * 4).putShort(4).putShort(16)
-        b.put("data".toByteArray()).putInt(frames * 4)
+        val frameSize = channels * 2
+        val dataSize = frames * frameSize
+        val b = ByteBuffer.allocate(44 + dataSize).order(ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray()).putInt(36 + dataSize).put("WAVEfmt ".toByteArray()).putInt(16)
+        b.putShort(1).putShort(channels.toShort()).putInt(rate).putInt(rate * frameSize)
+        b.putShort(frameSize.toShort()).putShort(16)
+        b.put("data".toByteArray()).putInt(dataSize)
         var n = 0
         for ((seconds, db) in sections) {
             // A sine is 3 dB below its peak.
             val peak = 10.0.pow((db + 3.01) / 20) * 32_767
             repeat(seconds * rate) {
                 val v = (peak * sin(2 * PI * 220 * n++ / rate)).toInt().toShort()
-                b.putShort(v).putShort(v)
+                repeat(channels) { b.putShort(v) }
             }
         }
         return Uri.fromFile(File.createTempFile("sound", ".wav").apply { writeBytes(b.array()); deleteOnExit() })
@@ -142,13 +152,81 @@ class SoundPrintsTest {
         return ExoPlayer.Builder(context, renderers).build().also(players::add)
     }
 
+    /** Let Media3 configure and feed the sink as usual and collect the PCM at its final output. */
+    private class PcmCapture(context: Context) :
+        ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
+        val bytes = ByteArrayOutputStream()
+        val afterSeek = ByteArrayOutputStream()
+        @Volatile var hold = false
+        @Volatile var blocked = false
+        private var outputs = 0
+
+        override fun getAudioOutput(config: OutputConfig): AudioOutput {
+            val first = ++outputs == 1
+            val frameSize = Integer.bitCount(config.channelMask) * 2
+            var frames = 0L
+            return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(AudioOutput::class.java)) { _, method, args ->
+                when (method.name) {
+                    "write" -> {
+                        if (hold && first && frames > 0) {
+                            blocked = true
+                            false
+                        } else {
+                            val buffer = args[0] as ByteBuffer
+                            val data = ByteArray(buffer.remaining()).also(buffer::get)
+                            frames += data.size / frameSize
+                            bytes.write(data)
+                            if (!first) afterSeek.write(data)
+                            true
+                        }
+                    }
+                    "flush" -> { frames = 0; null }
+                    "getPositionUs" -> frames * 1_000_000 / config.sampleRate
+                    "getSampleRate" -> config.sampleRate
+                    "getBufferSizeInFrames" -> (config.bufferSize / frameSize).toLong()
+                    "getAudioSessionId" -> config.audioSessionId
+                    "getPlaybackParameters" -> PlaybackParameters.DEFAULT
+                    "canReuseAudioOutput" -> args[0] == args[2]
+                    "isOffloadedPlayback", "isStalled" -> false
+                    else -> null
+                }
+            } as AudioOutput
+        }
+    }
+
+    private fun pcmPlayer(capture: PcmCapture, tone: Tone? = null, main: Boolean = true): ExoPlayer {
+        val renderers = if (tone != null) {
+            prints.renderers(context, beats = main, tone = tone) { capture }
+        } else {
+            object : DefaultRenderersFactory(context) {
+                override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean) =
+                    DefaultAudioSink.Builder(context).setAudioOutputProvider(capture).build()
+            }
+        }
+        return ExoPlayer.Builder(context, renderers).build().also(players::add)
+    }
+
+    private fun capture(items: List<MediaItem>, tone: Tone? = null, main: Boolean = true): ByteArray {
+        val output = PcmCapture(context)
+        pcmPlayer(output, tone, main).apply {
+            setMediaItems(items)
+            playToEnd()
+            release()
+        }
+        return output.bytes.toByteArray()
+    }
+
     private fun song(id: String, uri: Uri) = MediaItem.Builder().setMediaId(id).setUri(uri).build()
 
     private fun ExoPlayer.playToEnd() {
         prepare()
         play()
+        awaitPlayback { playbackState == Player.STATE_ENDED }
+    }
+
+    private fun ExoPlayer.awaitPlayback(done: () -> Boolean) {
         val until = System.nanoTime() + 20_000_000_000
-        while (playbackState != Player.STATE_ENDED) {
+        while (!done()) {
             assertNull(playerError)
             assertTrue("still at $currentPosition ms of song $currentMediaItemIndex", System.nanoTime() < until)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
@@ -162,6 +240,76 @@ class SoundPrintsTest {
     private fun SoundPrint.rounded() = (0 until steps).map { i -> db(i).let { if (it.isNaN()) null else Math.round(it) } }
 
     // ---------------------------------------------------------------- tests
+
+    @Test
+    fun disabledEqualizerMatchesTheRealSinkAcrossTracksAndFormats() {
+        for (rate in listOf(44_100, 48_000)) {
+            for (channels in listOf(1, 2)) {
+                val uri = wav(1 to -18f, rate = rate, channels = channels)
+                val queue = listOf(song("first", uri), song("second", uri))
+                val baseline = capture(queue)
+                assertEquals(2 * rate * channels * 2, baseline.size)
+                assertArrayEquals(baseline, capture(queue, Tone()))
+            }
+        }
+    }
+
+    @Test
+    fun equalizedToneContinuesAcrossTracksWithoutDroppingFrames() {
+        val tone = Tone().apply { set(EqSettings(enabled = true, bass = 500)) }
+        val oneSecond = wav(1 to -24f, rate = 48_000)
+        val queue = listOf(song("first", oneSecond), song("second", oneSecond))
+        val joined = capture(listOf(song("joined", wav(2 to -24f, rate = 48_000))), tone)
+        val split = capture(queue, tone)
+        assertEquals(2 * 48_000 * 4, split.size)
+        assertArrayEquals(joined, split)
+        val dry = capture(listOf(song("dry", wav(2 to -24f, rate = 48_000))), Tone())
+        assertTrue(!dry.contentEquals(joined))
+        assertEquals(print("dry") { it.known() >= 4 }.rounded(), print("joined") { it.known() >= 4 }.rounded())
+    }
+
+    @Test
+    fun seekIntoSilenceDiscardsEqualizerHistory() {
+        val output = PcmCapture(context).apply { hold = true }
+        val tone = Tone().apply { set(EqSettings(enabled = true, bass = 1_000)) }
+        val p = pcmPlayer(output, tone)
+        p.setMediaItem(song("seek", wav(2 to -12f, 1 to Float.NEGATIVE_INFINITY, rate = 48_000)))
+        p.prepare()
+        p.play()
+        p.awaitPlayback { output.blocked }
+        p.seekTo(2_000)
+        p.awaitPlayback { p.playbackState == Player.STATE_ENDED }
+        val silent = output.afterSeek.toByteArray()
+        assertEquals(48_000 * 4, silent.size)
+        val samples = ByteBuffer.wrap(silent).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        while (samples.hasRemaining()) assertTrue(samples.get().toInt() in -1..1)
+    }
+
+    @Test
+    fun mainAndCrossfadeTailCanRenderTogetherAtSeparateRates() {
+        val tone = Tone().apply { set(EqSettings(enabled = true, bass = 500)) }
+        val mainItem = song("main", wav(2 to -20f, rate = 48_000))
+        val tailItem = song("tail", wav(2 to -35f, rate = 44_100))
+        val mainBaseline = capture(listOf(mainItem), tone)
+        val tailBaseline = capture(listOf(tailItem), tone, main = false)
+        val mainOutput = PcmCapture(context).apply { hold = true }
+        val tailOutput = PcmCapture(context).apply { hold = true }
+        val main = pcmPlayer(mainOutput, tone)
+        val tail = pcmPlayer(tailOutput, tone, main = false)
+        main.setMediaItem(mainItem)
+        tail.setMediaItem(tailItem)
+        main.prepare()
+        tail.prepare()
+        main.play()
+        tail.play()
+        main.awaitPlayback { mainOutput.blocked && tailOutput.blocked }
+        mainOutput.hold = false
+        tailOutput.hold = false
+        main.awaitPlayback { main.playbackState == Player.STATE_ENDED }
+        tail.awaitPlayback { tail.playbackState == Player.STATE_ENDED }
+        assertArrayEquals(mainBaseline, mainOutput.bytes.toByteArray())
+        assertArrayEquals(tailBaseline, tailOutput.bytes.toByteArray())
+    }
 
     @Test
     fun eachSongOfAQueueGetsItsOwnShapeAtTheRightPlace() {

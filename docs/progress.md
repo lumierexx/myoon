@@ -984,3 +984,10 @@ Fitur dan polesan 1.2 dikunci di alpha21. Bagian ini hanya penggabungan, pemerik
 - **Batasnya:** sampul dan lirik hanya memakai tanda setiap 45 detik. Sesudah HP tidur, yang pertama diminta masih bisa menunggu sambungan lama di Wi-Fi seperti itu.
 - **Belum diuji:** HP atau versi Android lain, dan kembali ke aplikasi sesudah HP tidur di Wi-Fi seperti itu.
 - **Terbit** pada 29 Desember 2026 sebagai pre-release `v1.2.1-beta`, dengan tag di `e907aa7`. APK, arsip sumber, dan `SHA256SUMS` diunduh ulang tanpa login dan sama persis dengan yang dibuat di laptop. README di GitHub dibuka di browser: semua gambar tampil dan animasinya bergerak.
+
+## 1.3 T3b — Equalizer dan percobaan buffer
+
+- **Pemutar.** Equalizer 10 pita dan penguat bass sudah berjalan di jalur PCM. Percobaan ini meminta buffer 120 ms ketika Equalizer terlihat jika buffer awal lebih besar. Ukuran awal diminta kembali saat audio ditulis setelah Equalizer ditutup atau aplikasi masuk latar. Percobaan disimpan dalam satu commit lokal agar bisa dicabut bila uji HP menemukan masalah.
+- **Tes laptop.** Dengan ExoPlayer dan sink Media3 asli serta keluaran PCM tiruan, EQ mati menghasilkan byte yang sama dengan sink standar untuk mono dan stereo pada 44,1 dan 48 kHz. EQ aktif mempertahankan jumlah frame dan menyambung dua lagu uji seperti satu berkas utuh. Bentuk suara tetap sama, seek ke bagian sunyi bersih sejak frame pertama, dan dua pemutar yang berjalan bersamaan pada laju berbeda menghasilkan PCM yang sama seperti saat dijalankan sendiri. Tes seek gagal saat pembersihan riwayat filter dilepas dan lulus setelah kode dipulihkan.
+- **Toolchain dan build.** Gradle offline dengan JDK 21. APK debug berhasil dibangun. Dari 800 tes, 795 lulus dan 5 tes jaringan dilewati. Lint debug mencatat 0 error, 39 peringatan, dan 2 petunjuk.
+- **HP uji (Android 16).** Uji manual masih menunggu izin pemasangan. Bandingkan respons EQ dan underrun dengan buffer awal memakai audio uji yang sama, termasuk speaker, earphone, crossfade, dan 15 menit layar mati. Periksa juga pengaturan EQ lama, CPU, dan baterai. Pertahankan percobaan untuk rilis jika respons membaik dan pemutaran tetap stabil.

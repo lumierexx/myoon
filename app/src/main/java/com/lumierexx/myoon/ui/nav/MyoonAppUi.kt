@@ -80,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.lumierexx.myoon.data.LocalPrefs
@@ -402,6 +403,13 @@ fun MyoonAppUi(vm: PlayerViewModel, search: SearchViewModel, library: LibraryVie
     // Opened by a shortcut, the widget or a link: go there from whatever was open.
     var focusSearch by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val tone = context.appGraph.tone
+    if (eqOpen) {
+        LifecycleStartEffect(tone) {
+            tone.quick = true
+            onStopOrDispose { tone.quick = false }
+        }
+    }
     LaunchedEffect(requests) {
         fun say(text: Int) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         fun leaveTo(target: DockTab?) {
