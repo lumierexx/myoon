@@ -88,12 +88,13 @@ class EndedQueueTest {
 
     /** Swiped away from the recent apps, and opened again or started by a [press] outside the app. */
     private fun reopen(press: Intent? = null) {
-        real.waitFor("stored") { saved()?.tracks?.map { it.id.value } == queue }
         val before = queue
+        fun stored() = saved()?.tracks?.map { it.id.value } == before
+        real.waitFor("stored") { stored() }
+        // Taken away, to see when the service has stored it for the last time.
+        runBlocking { graph.database.queue().clear() }
         real.close()
-        // What the service stores last.
-        real.settle()
-        Thread.sleep(200)
+        real.waitFor("stored at the end") { stored() }
         real.open(press)
         real.waitFor("the last queue is back") { queue == before }
     }
@@ -159,16 +160,15 @@ class EndedQueueTest {
         // Without one, the place is the one where the player stopped: past the last sound.
         val ends = listOf(MINUTE to MINUTE, MINUTE - 900 to MINUTE, MINUTE to MINUTE - 800, MINUTE + 500 to null)
         for ((position, length) in ends) for ((how, press) in buttons) {
+            // Of an empty queue nothing more is stored at the end.
+            real.waitFor("nothing is stored") { saved() == null }
             real.close()
-            real.settle()
-            Thread.sleep(200)
             storedBefore(songs.dropLast(1) + songs.last().copy(durationMs = length), position)
             real.open()
             real.waitFor("the last queue is back") { queue.size == 3 && current == "c" }
             press()
             assertPlays("c", "$position of $length, $how")
             real.player.clearMediaItems()
-            real.settle()
         }
     }
 

@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.Looper
 import android.view.KeyEvent
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -238,6 +239,13 @@ class ShuffleTest {
     /** With the fade into the next song and without it, and with a button outside the app. */
     @Test
     fun whateverGoesOnGoesToTheSongTheScreenShowsAsNext() {
+        // The fade goes to the next song itself, shortly before the end. Without it, the player does at the end.
+        val moves = mutableListOf<Int>()
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                moves += reason
+            }
+        })
         for (fades in listOf(true, false)) {
             screen.playTracks(songs, 4, collection = !fades)
             real.waitFor("playing") { current == "e" && real.songIsLoaded }
@@ -245,12 +253,16 @@ class ShuffleTest {
             repeat(2) {
                 val expected = next
                 val before = current
-                // A song has a minute.
-                repeat(70) {
-                    if (current == before) shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-                    Thread.sleep(5)
+                moves.clear()
+                // A song has a minute. In small steps, or its ending is not loaded in time for the fade.
+                screen.seekTo(40_000)
+                real.waitFor("fades: $fades, $before is over") {
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+                    current != before
                 }
                 assertEquals("fades: $fades", expected, current)
+                val how = if (fades) Player.MEDIA_ITEM_TRANSITION_REASON_SEEK else Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+                assertEquals("fades: $fades", listOf(how), moves)
                 real.waitFor("playing") { real.songIsLoaded }
             }
         }
