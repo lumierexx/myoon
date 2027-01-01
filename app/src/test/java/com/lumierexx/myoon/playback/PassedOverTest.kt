@@ -247,13 +247,29 @@ class PassedOverTest {
         waitForPlaying("f")
     }
 
+    /** It plays to its end by itself. Going on by hand, and the fade too, start the count again anyway. */
     @Test
     fun aSongThatPlayedStartsTheCountAgain() {
         without(Reason.UNAVAILABLE, "a", "b", "d", "e")
-        screen.playTracks(songs, 0)
+        screen.playTracks(songs, 0, collection = true)
         waitForPlaying("c")
-        screen.next()
-        waitForPlaying("f")
+        real.waitFor("f plays after c, not $current ($failure)") {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+            current == "f" && player.isPlaying
+        }
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), asked.toList())
+    }
+
+    /** Repeated, there is always a next song. It stops all the same. */
+    @Test
+    fun ofAQueueThatIsGoneAltogetherOnlyFourAreAskedFor() {
+        player.repeatMode = Player.REPEAT_MODE_ALL
+        for ((queue, last) in listOf(songs to "d", songs.take(2) to "b")) {
+            without(Reason.UNAVAILABLE, *songs.map { it.id.value }.toTypedArray())
+            screen.playTracks(queue, 0)
+            assertStopsAt(last, Reason.UNAVAILABLE, "${queue.size} songs")
+            assertEquals((0..3).map { queue[it % queue.size].id.value }, asked.toList())
+        }
     }
 
     @Test
