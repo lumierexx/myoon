@@ -292,10 +292,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         toast(R.string.queue_added, track.shown.title)
     }
 
-    /** Inserts [track] right after the current one. */
+    /** Puts [track] right after the current one, in the list and in the shuffled order. */
     fun playNext(track: Track) = withController { c ->
-        val at = if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1
-        c.addMediaItem(at, track.toMediaItem())
+        c.sendCustomCommand(SessionContract.PLAY_NEXT, SessionContract.argsOf(track.toMediaItem()))
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
         toast(R.string.queue_play_next, track.shown.title)
     }
@@ -329,7 +328,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun previous() = withController { it.seekToPrevious() }
 
     /** The swiped-in cover's song; a paused player stays paused. */
-    fun skipTo(index: Int) = withController { c -> if (index in 0 until c.mediaItemCount) c.seekToDefaultPosition(index) }
+    fun skipTo(index: Int) = withController { c ->
+        when (index) {
+            !in 0 until c.mediaItemCount -> Unit
+            // Back and forth, not a song chosen out of turn: shuffled, that one would change what comes after it.
+            c.nextMediaItemIndex -> c.seekToNextMediaItem()
+            c.previousMediaItemIndex -> c.seekToPreviousMediaItem()
+            else -> c.seekToDefaultPosition(index)
+        }
+    }
 
     fun seekToFraction(fraction: Float) = withController { c ->
         val duration = c.duration.takeIf { it > 0 } ?: _state.value.durationMs
