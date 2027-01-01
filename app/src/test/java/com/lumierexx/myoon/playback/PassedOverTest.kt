@@ -16,10 +16,15 @@ import com.lumierexx.myoon.core.provider.StreamResolveException.Reason
 import com.lumierexx.myoon.core.provider.StreamResolver
 import com.lumierexx.myoon.data.device.DeviceMusic
 import com.lumierexx.myoon.provider.RoutingProvider
+import com.lumierexx.myoon.provider.youtube.YouTubeMusicProvider
 import com.lumierexx.myoon.replace
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,11 +50,27 @@ class PassedOverTest {
     private val broken = ConcurrentHashMap<String, Reason>()
     private val asked = CopyOnWriteArrayList<String>()
 
+    /** What YouTube answers about a song, by song. Goes through the real provider and its extractor. */
+    private val youTube = ConcurrentHashMap<String, String>()
+
+    private fun provider(id: String, answer: String) = YouTubeMusicProvider(OkHttpClient.Builder().addInterceptor { chain ->
+        val path = chain.request().url.encodedPath
+        val body = when {
+            path.endsWith("/player") -> """{$answer,"videoDetails":{"videoId":"$id","title":"Judul","lengthSeconds":"60","author":"Artis"}}"""
+            // The extractor reads the site's version from here.
+            path == "/results" -> """var ytInitialData = {"responseContext":{"serviceTrackingParams":[{"service":"CSI","params":[{"key":"cver","value":"2.20260101.00.00"}]}]}};</script>"""
+            else -> """{"responseContext":{"visitorData":"a visitor"},"contents":{},"filler":"the extractor wants 50 characters"}"""
+        }
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("")
+            .header("Content-Type", "application/json").body(body.toResponseBody()).build()
+    }.build())
+
     private val catalog = object : CatalogProvider, StreamResolver {
         override suspend fun search(query: String) = emptyList<Track>()
         override suspend fun track(id: TrackId): Track? = null
         override suspend fun resolve(id: TrackId): ResolvedStream {
             asked += id.value
+            youTube[id.value]?.let { return provider(id.value, it).resolve(id) }
             broken[id.value]?.let { throw StreamResolveException(it, "no") }
             return ResolvedStream(id, server.address(id.value), null)
         }
@@ -144,6 +165,37 @@ class PassedOverTest {
             assertEquals("$reason", emptyList<String>(), asked.filter { it != "b" })
             assertNull("$reason", ShadowToast.getLatestToast())
         }
+    }
+
+    /**
+     * "Not available" is also what YouTube tells an app it does not want, and it can keep a song's address to itself.
+     * Only when it names what became of the song, that one is passed over. The rest stops, and nothing asks again.
+     */
+    @Test
+    fun onlyASongThatYouTubeSaysIsGoneIsPassedOver() {
+        fun said(status: String, words: String) = """"playabilityStatus":{"status":"$status","reason":"$words"}"""
+        val stops = listOf(
+            said("ERROR", "Video tidak tersedia"), said("UNPLAYABLE", "Kalimat baru dari YouTube"), said("SOMETHING_NEW", "Video ini telah dihapus oleh pengupload"),
+            said("ERROR", "Konten berikut tidak tersedia di aplikasi ini. Tonton di YouTube versi terbaru."),
+            """"playabilityStatus":{"status":"OK"},"streamingData":{"expiresInSeconds":"21540","formats":[],"adaptiveFormats":[]}""",
+        )
+        stops.forEachIndexed { i, answer ->
+            val id = "stopstops-$i"
+            youTube[id] = answer
+            asked.clear()
+            ShadowToast.reset()
+            screen.playTracks(listOf(song(id), song("f")), 0)
+            assertStopsAt(id, Reason.UNKNOWN, answer)
+            // The phone lies there for half an hour.
+            repeat(30) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1)); Thread.sleep(10) }
+            assertEquals(answer, id to Reason.UNKNOWN, current to failure)
+            assertEquals("$answer: asked for once", listOf(id), asked.toList())
+            assertNull(answer, ShadowToast.getLatestToast())
+        }
+        youTube["gonegone-00"] = said("ERROR", "Video ini telah dihapus oleh pengupload")
+        screen.playTracks(listOf(song("gonegone-00"), song("f")), 0)
+        waitForPlaying("f")
+        assertEquals(said("gonegone-00"), ShadowToast.getTextOfLatestToast())
     }
 
     @Test
