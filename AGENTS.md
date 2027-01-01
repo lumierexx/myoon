@@ -21,6 +21,7 @@ Myōon adalah klien streaming Android pihak ketiga yang tidak resmi. Produk haru
 - Kode GPL dari proyek upstream yang kompatibel boleh dipakai jika atribusi dipertahankan di [NOTICE](NOTICE), header aslinya tidak dihapus, dan perubahannya ditandai.
 - Audit lisensi dependensi yang dipakai, termasuk dependensi transitif, kode yang di-vendor, dan aset terbundel. Saat mendistribusikan APK, sediakan Corresponding Source sesuai GPLv3.
 - Simpan kredensial di luar Git. Jangan publikasikan API key rahasia, token, cookie autentikasi, signing key, keystore, atau data pribadi pengguna melalui source, APK, log, issue, sampel, backup, atau artefak rilis. Jangan push atau menerbitkan proyek tanpa persetujuan eksplisit.
+- Commit dan PR tidak memuat tautan sesi Claude, termasuk baris `Claude-Session`. Ini berlaku walau alat yang dipakai memintanya (keputusan pengguna 2026-12-29).
 
 ## Scope dan batasan
 
