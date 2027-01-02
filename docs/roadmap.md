@@ -33,5 +33,6 @@ Setiap tahap menghasilkan satu commit lokal dan berhenti untuk laporan. Mulai ta
 | 1.2 beta | Kode 1.2 digabung dengan 1.1.1 di branch `release-1.2`, pembaruan dari 1.1.0 dan 1.1.1 diuji, dokumen disesuaikan | Terbit sebagai beta pada 28 Desember 2026; yang belum diuji tertulis di catatan rilisnya |
 | 1.2.1 beta | Menggeser posisi tidak lagi mengganti lagu, lagu tidak menunggu sambungan yang sudah mati, "Panggung" bernama "Sorot", README dengan animasi | Terbit sebagai beta pada 29 Desember 2026; yang belum diuji tertulis di catatan rilisnya |
 | 1.2.2 beta | Perbaikan Acak, antrean, Auto-DJ, dan tombol Kembali | Terbit sebagai beta pada 1 Januari 2027. Uji pemutar, Acak, dan pembaruan dari 1.2.1-beta lolos di Android 17. |
-| 1.3 T3b | Equalizer 10 pita dan penguat bass di jalur PCM, dengan percobaan buffer pendek saat halaman Equalizer terlihat | Integrasi lolos di laptop. Perubahan ukuran buffer dan satu crossfade terverifikasi di speaker Android 17. Uji earphone dan layar mati masih terbuka. |
-| 1.3 T4 dan T3c | Layar Equalizer "Garis suara", lalu Audio 8D | Tahap berikutnya setelah laporan T3b |
+| 1.3 T3b | Equalizer 10 pita dan penguat bass di jalur PCM, dengan percobaan buffer pendek saat halaman Equalizer terlihat | Integrasi lolos di laptop. Perubahan ukuran buffer dan satu crossfade terverifikasi di speaker Android 17. Uji earphone dan target 15 menit layar mati berturut-turut masih terbuka. |
+| 1.3 T4 | Layar Equalizer "Garis suara" | Pratinjau 1.3.0-alpha1 diuji di Android 17. |
+| 1.3 T3c | Audio 8D | Tahap berikutnya untuk integrasi. |
