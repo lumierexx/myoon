@@ -25,10 +25,4 @@ class EqTest {
         assertEquals(listOf(300, -150, 0), Eq.decode(Eq.encode(listOf(300, -150, 0))))
     }
 
-    @Test
-    fun headroomOnlyWhenOnAndForRaisedBands() {
-        assertEquals(0f, Eq.headroomDb(EqSettings(enabled = false, bass = 1000), listOf(600)), 0f)
-        assertEquals(6f, Eq.headroomDb(EqSettings(enabled = true), listOf(600, -200)), 0.001f)
-        assertEquals(0f, Eq.headroomDb(EqSettings(enabled = true, bass = 500), listOf(-200)), 0.001f)
-    }
 }

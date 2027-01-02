@@ -4,6 +4,7 @@ package com.lumierexx.myoon
 import android.content.Context
 import java.io.File
 import com.lumierexx.myoon.playback.SoundPrints
+import com.lumierexx.myoon.playback.Tone
 import com.lumierexx.myoon.core.discover.Mixer
 import com.lumierexx.myoon.core.search.SearchScope
 import com.lumierexx.myoon.core.discover.TitleStyle
@@ -62,7 +63,8 @@ class AppGraph(private val app: Context) {
         NowPlaying(app, appScope) { queueStore.load()?.run { tracks[index] } ?: library.recentTracks(1).first().firstOrNull() }
     }
     val database by lazy { MyoonDatabase.open(app) }
-    val prefs by lazy { LocalPrefs(database, appScope, LocalPrefs.legacyPrefs(app)) }
+    val prefs by lazy { LocalPrefs(database, appScope, LocalPrefs.legacyPrefs(app), readEqBands = { LocalPrefs.deviceEqBands(app) }) }
+    val tone by lazy { Tone() }
     val library by lazy { LibraryRepository(database) }
     /** Shape of each song's sound for the seek bar, and the beats for Pemutar's light. */
     val soundPrints by lazy { SoundPrints(database.soundPrints(), appScope) }

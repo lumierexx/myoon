@@ -41,12 +41,6 @@ object Eq {
         return raw.map { it.coerceIn(range.first, range.last) }
     }
 
-    /** dB the output is turned down by: exactly the most raised band, nothing more. */
-    fun headroomDb(settings: EqSettings, levelsMb: List<Int>): Float {
-        if (!settings.enabled) return 0f
-        return (levelsMb.maxOrNull() ?: 0).coerceAtLeast(0) / 100f
-    }
-
     /** Custom levels as stored ("300,-150,0"). */
     fun encode(levels: List<Int>): String = levels.joinToString(",")
 

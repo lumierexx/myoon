@@ -985,10 +985,24 @@ Fitur dan polesan 1.2 dikunci di alpha21. Bagian ini hanya penggabungan, pemerik
 - **Belum diuji:** HP atau versi Android lain, dan kembali ke aplikasi sesudah HP tidur di Wi-Fi seperti itu.
 - **Terbit** pada 29 Desember 2026 sebagai pre-release `v1.2.1-beta`, dengan tag di `e907aa7`. APK, arsip sumber, dan `SHA256SUMS` diunduh ulang tanpa login dan sama persis dengan yang dibuat di laptop. README di GitHub dibuka di browser: semua gambar tampil dan animasinya bergerak.
 
-## 2027-01-01: kandidat 1.2.2-beta (146)
+## 1.3 T3b — Equalizer dan percobaan buffer
 
-- **Pemutaran:** Acak memberi giliran ke semua lagu. Acak dan Ulangi diingat, dan antrean yang habis lanjut dengan satu ketukan. Lagu yang dipastikan sudah tidak tersedia dilewati paling banyak tiga berturut-turut. Alasan yang belum jelas menghentikan pemutaran dengan pesan.
-- **Auto-DJ:** stasiun yang dipilih belakangan menang atas tautan yang masih dibaca. Isi ulang otomatis yang datang sesudah antrean berhenti boleh langsung berbunyi hanya selama 10 menit pertama dan jika pengguna belum menjeda atau menambah lagu sendiri.
-- **Kembali:** satu tekan menutup lapisan teratas. Tes aplikasi memeriksa Profil → Equalizer, Profil → masuk akun, dan Pemutar → Equalizer. Tes logika memeriksa setiap pasangan lapisan.
-- **Verifikasi laptop:** 752 tes lulus, 5 tes jaringan dilewati, 0 gagal. Lint debug 0 error dan 39 peringatan. APK rilis berhasil dibangun, tanda tangannya cocok dengan 1.2.1-beta, dan audio uji debug tidak terbundel. Tidak ada perubahan izin, dependensi, atau skema Room.
-- **HP uji (Android 16):** menunggu izin pemasangan. Periksa pembaruan di atas versi beta sebelumnya, Acak, satu ketukan dari panel media saat antrean habis, tombol Kembali, serta layar mati minimal 15 menit. Crossfade masih bisa memendekkan akhir lagu saat lagu berikutnya ternyata sudah hilang.
+- **Pemutar.** Equalizer 10 pita dan penguat bass sudah berjalan di jalur PCM. Percobaan ini meminta buffer 120 ms ketika Equalizer terlihat jika buffer awal lebih besar. Ukuran awal diminta kembali saat audio ditulis setelah Equalizer ditutup atau aplikasi masuk latar. Percobaan disimpan dalam satu commit lokal agar bisa dicabut bila uji HP menemukan masalah.
+- **Tes laptop.** Dengan ExoPlayer dan sink Media3 asli serta keluaran PCM tiruan, EQ mati menghasilkan byte yang sama dengan sink standar untuk mono dan stereo pada 44,1 dan 48 kHz. EQ aktif mempertahankan jumlah frame dan menyambung dua lagu uji seperti satu berkas utuh. Bentuk suara tetap sama, seek ke bagian sunyi bersih sejak frame pertama, dan dua pemutar yang berjalan bersamaan pada laju berbeda menghasilkan PCM yang sama seperti saat dijalankan sendiri. Tes seek gagal saat pembersihan riwayat filter dilepas dan lulus setelah kode dipulihkan.
+- **Toolchain dan build.** Gradle offline dengan JDK 21. APK debug berhasil dibangun. Dari 800 tes, 795 lulus dan 5 tes jaringan dilewati. Lint debug mencatat 0 error, 39 peringatan, dan 2 petunjuk.
+- **HP uji (Android 17).** Dengan nada uji di speaker 48 kHz, buffer yang dilaporkan AudioFlinger turun dari 24.000 frame (500 ms) ke 5.760 frame (120 ms) saat Equalizer terlihat dan kembali ke ukuran awal setelah ditutup. Build pembanding `0d6e379` tetap 24.000 frame saat Equalizer terbuka. Satu crossfade selesai ketika Equalizer terbuka. Sampel speaker dan log pemutar utama mencatat 0 underrun selama pengamatan. Preset Bass dan keadaan sakelar tetap terbaca saat berganti build debug.
+- **Uji tersisa.** Jeda respons saat perubahan EQ terdengar, earphone, serta playback, CPU, dan baterai selama 15 menit layar mati. Android 16 belum diuji untuk tahap ini. Keputusan memasukkan buffer pendek ke rilis masih menunggu hasilnya.
+
+## 1.2.2-beta (146)
+
+- Commit rilis `17351f1` berisi perbaikan Acak, antrean, Auto-DJ, dan tombol Kembali. Dari 757 tes laptop, 752 lulus dan 5 tes jaringan dilewati. Lint debug mencatat 0 error dan 39 peringatan. APK rilis berhasil dibangun dan tanda tangannya cocok dengan 1.2.1-beta yang terpasang di HP uji.
+- **HP uji (Android 17), build debug.** Kelima tes instrumentasi `PlaybackServiceTest` lulus. Uji manual Pemutar dengan Ulangi mati dan Acak aktif mengunjungi ketiga nada uji tepat sekali dalam satu putaran.
+- **HP uji (Android 17), APK rilis.** Pembaruan langsung dari 1.2.1-beta (145) ke 1.2.2-beta (146) berhasil. Jumlah suka, playlist, dan riwayat, pengaturan yang terlihat di Profil, lagu terpilih, posisi pemutaran, serta urutan baris antrean yang terlihat cocok sebelum dan sesudah. Posisi elemen Profil dan baris antrean yang diperiksa juga cocok. Tes pembaruan ini memakai navigasi aplikasi dan membiarkan pemutar dalam keadaan jeda.
+- **Rilis.** `v1.2.2-beta` terbit sebagai pre-release pada 1 Januari 2027 dengan tag di `17351f1`. Seluruh isi arsip sumber cocok dengan commit itu. APK rilis, arsip sumber, dan `SHA256SUMS` diunduh ulang tanpa login dan diverifikasi. [Rilis 1.2.2-beta](https://github.com/lumierexx/myoon/releases/tag/v1.2.2-beta)
+
+## 1.3.0-alpha1 (147) — Pratinjau Equalizer
+
+- Layar Equalizer menampilkan kurva sepuluh pita dengan pratinjau saat digeser, simpan saat dilepas, tombol pembanding suara, dan Urungkan untuk Kustom lama.
+- Build debug Equalizer lulus 17 tes terkait. Di Android 17, geser mendatar mempertahankan 0 dB. Geser tegak di 125 Hz tersimpan sebagai +11,0 dB dan nilainya kembali setelah Urungkan.
+- Buffer speaker kembali dari 5.760 ke 24.000 frame saat layar mati. Pemutaran teramati aktif selama setidaknya 13 menit 41 detik dengan layar mati. Target 15 menit berturut-turut dan uji dengar dengan earphone masih terbuka. Selama sesi uji tercatat 11 crossfade selesai dan 0 underrun.
+- APK bertanda tangan dari `7c8350b` berhasil dipasang di atas 1.2.2-beta di HP uji. Jumlah koleksi dan riwayat, pengaturan Profil, lagu terpilih, dan posisi pemutaran cocok. Layar Equalizer baru berhasil dibuka melalui Profil.

@@ -25,13 +25,9 @@ object Loudness {
     /** How a total gain is applied: a player volume (0..1) and an enhancer gain in millibels (≥ 0). */
     data class Split(val volume: Float, val boostMb: Int)
 
-    /**
-     * [gainDb] of the song minus [headroomDb] (kept free for equalizer bands that are raised),
-     * split into a volume cut or an enhancer boost.
-     */
-    fun split(gainDb: Float, headroomDb: Float = 0f): Split {
-        val total = gainDb - headroomDb.coerceAtLeast(0f)
-        return if (total <= 0f) Split(10f.pow(total / 20f).coerceIn(0f, 1f), 0)
-        else Split(1f, (total * 100).toInt())
+    /** Splits [gainDb] into a volume cut or an enhancer boost. */
+    fun split(gainDb: Float): Split {
+        return if (gainDb <= 0f) Split(10f.pow(gainDb / 20f).coerceIn(0f, 1f), 0)
+        else Split(1f, (gainDb * 100).toInt())
     }
 }

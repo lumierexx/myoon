@@ -115,9 +115,9 @@ class SoundWave {
 
     companion object {
         const val POINTS = 25
-        private const val ATTACK_S = 0.07f
-        private const val RELEASE_S = 0.42f
-        private const val RISE_S = 0.5f
+        internal const val ATTACK_S = 0.07f
+        internal const val RELEASE_S = 0.42f
+        internal const val RISE_S = 0.5f
         const val SETTLE_S = 0.6f
         private const val SWAY_PER_S = 0.55
     }

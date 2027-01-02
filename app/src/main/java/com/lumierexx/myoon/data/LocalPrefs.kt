@@ -3,6 +3,8 @@ package com.lumierexx.myoon.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.media.AudioManager
+import android.media.audiofx.Equalizer
 import android.util.Log
 import androidx.room.withTransaction
 import com.lumierexx.myoon.data.db.MyoonDatabase
@@ -16,10 +18,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import com.lumierexx.myoon.core.playback.Eq
+import com.lumierexx.myoon.core.playback.EqCurve
 import com.lumierexx.myoon.core.playback.EqPreset
 import com.lumierexx.myoon.core.playback.EqSettings
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /** How Pemutar is arranged: "Busur" or "Sorot". [key] is what is stored, and stays when a name changes. */
@@ -33,6 +38,8 @@ enum class PlayerLook(val key: String) {
     }
 }
 
+data class DeviceEqBands(val centersHz: List<Float>, val range: IntRange)
+
 /**
  * "Mode ringan" and recent searches, stored in the Room database. Values
  * from before stage 4 (SharedPreferences "myoon_prefs") are moved over once
@@ -42,6 +49,7 @@ class LocalPrefs(
     private val db: MyoonDatabase,
     private val scope: CoroutineScope,
     private val legacy: SharedPreferences? = null,
+    private val readEqBands: () -> DeviceEqBands? = { null },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val dao = db.prefs()
@@ -85,9 +93,9 @@ class LocalPrefs(
 
     /** Equalizer (Profil and Pemutar ⋮ → Equalizer); off unless turned on. */
     val eq: StateFlow<EqSettings> = combine(
-        dao.setting(KEY_EQ_ON), dao.setting(KEY_EQ_PRESET), dao.setting(KEY_EQ_CUSTOM), dao.setting(KEY_EQ_BASS),
+        dao.setting(KEY_EQ_ON), dao.setting(KEY_EQ_PRESET), dao.setting(KEY_EQ_CURVE), dao.setting(KEY_EQ_BASS),
     ) { on, preset, custom, bass ->
-        EqSettings(on == "1", EqPreset.of(preset), Eq.decode(custom), bass?.toIntOrNull() ?: 0)
+        EqSettings(on == "1", EqPreset.of(preset), custom?.let(::decodeCurve).orEmpty(), bass?.toIntOrNull()?.coerceIn(0, 1000) ?: 0)
     }.stateIn(scope, SharingStarted.Eagerly, EqSettings())
 
     /** The audio permission of "Di perangkat" was asked once already (it is never asked on its own again). */
@@ -116,6 +124,7 @@ class LocalPrefs(
             for (write in writes) runCatching { write() }.onFailure { Log.w(TAG, "prefs write failed: ${it.kind()}") }
         }
         if (legacy != null) write { migrateLegacy() }
+        write { migrateEqCurve() }
     }
 
     private fun write(block: suspend () -> Unit) {
@@ -138,12 +147,37 @@ class LocalPrefs(
 
     fun setEqEnabled(on: Boolean) = write { dao.putSetting(SettingEntity(KEY_EQ_ON, if (on) "1" else "0")) }
 
-    fun setEqPreset(preset: EqPreset) = write { dao.putSetting(SettingEntity(KEY_EQ_PRESET, preset.key)) }
+    fun selectEqPreset(preset: EqPreset) = write {
+        db.withTransaction {
+            dao.putSetting(SettingEntity(KEY_EQ_ON, "1"))
+            dao.putSetting(SettingEntity(KEY_EQ_PRESET, preset.key))
+        }
+    }
+
+    fun restoreEqCurve(previous: EqSettings) = write {
+        db.withTransaction {
+            dao.putSetting(SettingEntity(KEY_EQ_CURVE, Eq.encode(curvePoints(previous.custom))))
+            dao.putSetting(SettingEntity(KEY_EQ_PRESET, previous.preset.key))
+        }
+    }
 
     /** Saves the custom band levels and selects the custom preset. */
     fun setEqCustom(levels: List<Int>) = write {
-        dao.putSetting(SettingEntity(KEY_EQ_CUSTOM, Eq.encode(levels)))
-        dao.putSetting(SettingEntity(KEY_EQ_PRESET, EqPreset.Custom.key))
+        db.withTransaction {
+            dao.putSetting(SettingEntity(KEY_EQ_CURVE, Eq.encode(curvePoints(levels))))
+            dao.putSetting(SettingEntity(KEY_EQ_PRESET, EqPreset.Custom.key))
+        }
+    }
+
+    private suspend fun migrateEqCurve() {
+        if (dao.settingNow(KEY_EQ_CURVE) != null) return
+        val stored = dao.settingNow(KEY_EQ_CUSTOM)?.takeIf(String::isNotBlank) ?: return
+        val levels = stored.split(',').map { it.trim().toIntOrNull() ?: 0 }
+        val bands = withContext(Dispatchers.IO) { readEqBands() } ?: FALLBACK_BANDS.takeIf { levels.size == it.centersHz.size } ?: return
+        val curve = EqCurve.fromDeviceBands(levels, bands.centersHz, bands.range)
+        db.withTransaction {
+            if (dao.settingNow(KEY_EQ_CURVE) == null) dao.putSetting(SettingEntity(KEY_EQ_CURVE, Eq.encode(curve)))
+        }
     }
 
     fun setEqBass(strength: Int) = write { dao.putSetting(SettingEntity(KEY_EQ_BASS, strength.coerceIn(0, 1000).toString())) }
@@ -214,8 +248,30 @@ class LocalPrefs(
         private const val KEY_QUEUE_MOVED = "queue_moved"
         private const val KEY_EQ_PRESET = "eq_preset"
         private const val KEY_EQ_CUSTOM = "eq_custom"
+        private const val KEY_EQ_CURVE = "eq_curve"
         private const val KEY_EQ_BASS = "eq_bass"
         private const val MIGRATION_OFFSET_MS = 1_000L
+        private val FALLBACK_BANDS = DeviceEqBands(listOf(60f, 230f, 910f, 3_600f, 14_000f), -1500..1500)
+
+        private fun curvePoints(values: List<Int>) = List(EqCurve.CENTERS_HZ.size) { index ->
+            values.getOrElse(index) { 0 }.coerceIn(-EqCurve.LIMIT_MB, EqCurve.LIMIT_MB)
+        }
+
+        private fun decodeCurve(value: String) = curvePoints(
+            value.split(',', limit = EqCurve.CENTERS_HZ.size + 1).map { it.trim().toIntOrNull() ?: 0 },
+        )
+
+        internal fun deviceEqBands(context: Context): DeviceEqBands? = runCatching {
+            val session = context.getSystemService(AudioManager::class.java).generateAudioSessionId()
+            val equalizer = Equalizer(0, session)
+            try {
+                val range = equalizer.bandLevelRange.let { it[0].toInt()..it[1].toInt() }
+                val centers = (0 until equalizer.numberOfBands).map { equalizer.getCenterFreq(it.toShort()) / 1_000f }
+                DeviceEqBands(centers, range).takeIf { centers.isNotEmpty() && !range.isEmpty() }
+            } finally {
+                equalizer.release()
+            }
+        }.getOrNull()
 
         fun legacyPrefs(context: Context): SharedPreferences =
             context.getSharedPreferences(LEGACY_FILE, Context.MODE_PRIVATE)

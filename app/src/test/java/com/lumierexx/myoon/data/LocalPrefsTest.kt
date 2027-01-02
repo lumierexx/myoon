@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.lumierexx.myoon.core.playback.EqCurve
+import com.lumierexx.myoon.core.playback.EqPreset
+import com.lumierexx.myoon.core.playback.EqSettings
 import com.lumierexx.myoon.data.db.MyoonDatabase
 import com.lumierexx.myoon.data.db.SettingEntity
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +55,34 @@ class LocalPrefsTest {
 
     private fun <T> StateFlow<T>.await(expected: T): T = runBlocking {
         withTimeout(5_000) { first { it == expected } }
+    }
+
+    @Test
+    fun legacyDeviceLevelsBecomeAStoredCurveOnce() = runBlocking {
+        val bands = DeviceEqBands(listOf(48f, 180f, 700f, 2_900f, 11_000f), -1200..1200)
+        val old = listOf(300, 600, -350, 0, -200)
+        db.prefs().putSetting(SettingEntity("eq_custom", old.joinToString(",")))
+        db.prefs().putSetting(SettingEntity("eq_preset", "rock"))
+        val expected = EqCurve.fromDeviceBands(old, bands.centersHz, bands.range)
+        val p = LocalPrefs(db, scope, readEqBands = { bands })
+        p.eq.await(EqSettings(preset = EqPreset.Rock, custom = expected))
+        assertEquals(old.joinToString(","), db.prefs().settingNow("eq_custom"))
+        LocalPrefs(db, scope, readEqBands = { error("an existing curve does not probe the device") })
+            .eq.await(EqSettings(preset = EqPreset.Rock, custom = expected))
+        p.setEqCustom(listOf(2_000, -3_000))
+        p.eq.await(EqSettings(preset = EqPreset.Custom, custom = listOf(1500, -1500) + List(8) { 0 }))
+        assertEquals(old.joinToString(","), db.prefs().settingNow("eq_custom"))
+    }
+
+    @Test
+    fun fallbackIsOnlyForTheKnownFiveBandLayout(): Unit = runBlocking {
+        db.prefs().putSetting(SettingEntity("eq_custom", "600,0,-400,0,200"))
+        val expected = EqCurve.fromDeviceBands(
+            listOf(600, 0, -400, 0, 200), listOf(60f, 230f, 910f, 3_600f, 14_000f), -1500..1500,
+        )
+        LocalPrefs(db, scope).eq.await(EqSettings(custom = expected))
+        db.prefs().putSetting(SettingEntity("eq_curve", "1750,broken,-1700"))
+        LocalPrefs(db, scope).eq.await(EqSettings(custom = listOf(1500, 0, -1500) + List(7) { 0 }))
     }
 
     /** Exactly the format stage 3 wrote: newest first, newline separated. */

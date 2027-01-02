@@ -25,6 +25,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.CacheBitmapLoader
@@ -123,7 +124,7 @@ class PlaybackService : MediaLibraryService() {
             prefs.dataSaver.value && graph.online.mobileData
         }
         val sources = DefaultMediaSourceFactory(tracks).setLoadErrorHandlingPolicy(retries)
-        val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true))
+        val player = ExoPlayer.Builder(this, graph.soundPrints.renderers(this, beats = true, tone = graph.tone))
             .setMediaSourceFactory(sources)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -135,15 +136,26 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioUnderrun(
+                eventTime: AnalyticsListener.EventTime,
+                bufferSize: Int,
+                bufferSizeMs: Long,
+                elapsedSinceLastFeedMs: Long,
+            ) {
+                Log.i("MyoonSound", "underrun bufferMs=$bufferSizeMs")
+            }
+        })
         exo = player
         queue = QueuePlayer(player)
-        val fx = SoundFx(normalize = { prefs.normalize.value }, eq = { prefs.eq.value })
+        val fx = SoundFx(normalize = { prefs.normalize.value })
         sound = fx
         fx.attach(player)
-        scope.launch { combine(prefs.normalize, prefs.eq) { a, b -> a to b }.collect { fx.refresh() } }
+        scope.launch { prefs.normalize.collect { fx.refresh() } }
+        scope.launch { prefs.eq.collect(graph.tone::set) }
         // "Coba lagi" on the Auto-DJ page: more songs for the running station.
         scope.launch { graph.autoDj.asked.collect { maybeRefillAutoDj() } }
-        crossfader = Crossfader(this, player, graph.soundPrints.renderers(this, beats = false), sources, scope, fx) {
+        crossfader = Crossfader(this, player, graph.soundPrints.renderers(this, beats = false, tone = graph.tone), sources, scope, fx) {
             Crossfader.Settings(
                 enabled = prefs.crossfade.value,
                 inCollections = prefs.crossfadeCollections.value,

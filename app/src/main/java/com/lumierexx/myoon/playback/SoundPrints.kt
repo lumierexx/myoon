@@ -9,7 +9,9 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import com.lumierexx.myoon.core.playback.BassBeat
 import com.lumierexx.myoon.core.playback.BeatTrack
@@ -82,9 +84,22 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
     fun of(trackId: String): Flow<SoundPrint?> = prints.map { it[trackId] }.distinctUntilChanged().onStart { song(trackId) }
 
     /** Players built with this are heard. [beats]: this one also moves the light. */
-    fun renderers(context: Context, beats: Boolean): RenderersFactory = object : DefaultRenderersFactory(context) {
-        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
-            super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)?.let { tap(it, beats) }
+    internal fun renderers(
+        context: Context,
+        beats: Boolean,
+        tone: Tone,
+        outputProvider: () -> AudioOutputProvider = { QuickOutput.provider(context, tone) },
+    ): RenderersFactory = object : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink {
+            val processor = ToneProcessor(tone, mainPlayer = beats)
+            val sink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioOutputProvider(outputProvider())
+                .setAudioProcessors(arrayOf(processor))
+                .build()
+            return Tap(sink, beats, processor)
+        }
     }
 
     internal fun tap(sink: AudioSink, beats: Boolean): AudioSink = Tap(sink, beats)
@@ -177,7 +192,11 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
      * Runs on a player's own thread, between the decoder and the speaker: a wait here can be
      * heard. So nothing in it takes a lock, and nothing that runs for every buffer allocates.
      */
-    private inner class Tap(sink: AudioSink, private val withBeats: Boolean) : ForwardingAudioSink(sink) {
+    private inner class Tap(
+        sink: AudioSink,
+        private val withBeats: Boolean,
+        private val tone: ToneProcessor? = null,
+    ) : ForwardingAudioSink(sink) {
         private val heard = Heard().also(queues::add)
         private val beat = BassBeat()
         private var song: String? = null
@@ -237,11 +256,13 @@ class SoundPrints(private val dao: SoundPrintDao, private val scope: CoroutineSc
         }
 
         override fun flush() {
+            tone?.clear()
             super.flush()
             jump()
         }
 
         override fun reset() {
+            tone?.clear()
             super.reset()
             rest()
             jump()
